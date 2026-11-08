@@ -1,0 +1,5 @@
+# minimal config for the noconf / twotrees fixtures
+[[tag]]
+branch = "Hdr"
+field  = "x"
+edges  = [0, 1]

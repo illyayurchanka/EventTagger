@@ -1,0 +1,12 @@
+# fixture nodot.root: branch "Hdr" written without the trailing dot
+[[tag]]
+name   = "x"
+branch = "Hdr"
+field  = "x"
+edges  = [0, 1, 2, 3]
+
+[[tag]]
+name   = "k"
+branch = "Hdr"
+field  = "k"
+edges  = [0, 2, 4]

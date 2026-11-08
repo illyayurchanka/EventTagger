@@ -1,0 +1,5 @@
+# VtxTracks is a track branch, not an event header
+[[tag]]
+branch = "VtxTracks"
+field  = "chi2"
+edges  = [0, 1]

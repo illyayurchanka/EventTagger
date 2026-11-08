@@ -188,6 +188,16 @@ static void ProcessFile(const std::string& in_path, Config& cfg, const fs::path&
     if (headers.count(tag.branch)) continue;
     const std::string bname = TreeBranchName(*tree, tag.branch);
     tree->SetBranchStatus((bname + "*").c_str(), true);// "Name.*": the split sub-branches must be enabled too
+    if (bname.back() != '.') {// undotted branch: split members are named without the "<name>." prefix
+      auto enable = [&](auto& self, TBranch* b) -> void {// recursive: members sit under a base-class sub-branch
+        for (auto* o : *b->GetListOfBranches()) {
+          auto* sub = static_cast<TBranch*>(o);
+          tree->SetBranchStatus(sub->GetName(), true);
+          self(self, sub);
+        }
+      };
+      enable(enable, tree->GetBranch(bname.c_str()));
+    }
     headers[tag.branch] = nullptr;
     tree->SetBranchAddress(bname.c_str(), &headers[tag.branch]);
   }
@@ -233,6 +243,7 @@ static void ProcessFile(const std::string& in_path, Config& cfg, const fs::path&
 
 // ---------------------------------------------------------------- main
 
+#ifndef EVENTTAGGER_NO_MAIN// tests include this file and bring their own main()
 int main(int argc, char** argv) {
   std::string cfg_path, list_path, out_dir;
   for (int i = 1; i < argc; ++i) {
@@ -291,3 +302,4 @@ int main(int argc, char** argv) {
   }
   return 0;
 }
+#endif// EVENTTAGGER_NO_MAIN

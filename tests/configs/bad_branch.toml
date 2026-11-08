@@ -1,0 +1,4 @@
+[[tag]]
+branch = "NoSuchBranch"
+field  = "b"
+edges  = [0, 1]

@@ -1,0 +1,22 @@
+# Config for the end-to-end tests on example_data/00001 (same tags as EventTagger/config.toml).
+[output]
+csv = "evtag.db.csv"
+
+[[tag]]
+name   = "b"
+branch = "SimEventHeader"
+field  = "b"
+range  = [0.0, 16.0]
+width  = 2.0
+
+[[tag]]
+name   = "psi"
+branch = "SimEventHeader"
+field  = "psi_RP"
+edges  = [0.0, 1.5708, 3.1416, 4.7124, 6.2832]
+
+[[tag]]
+name   = "M"
+branch = "RecEventHeader"
+field  = "M"
+edges  = [0, 50, 100, 200, 400, 1000]
