@@ -16,7 +16,6 @@ find_package(AnalysisTree REQUIRED)
 
 add_executable(EventTagger EventTagger.cpp)
 target_link_directories(EventTagger PRIVATE ${ROOT_LIBRARY_DIR})  # AnalysisTree exports bare "EG"
-target_include_directories(EventTagger PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/..)  # toml.hpp
 target_link_libraries(EventTagger PRIVATE AnalysisTreeBase ROOT::Core ROOT::RIO ROOT::Tree)
 set_target_properties(EventTagger PROPERTIES BUILD_RPATH "${AnalysisTree_LIBRARY_DIR}")
 

@@ -3,7 +3,7 @@
 # Bin index: 1..N for the bins, 0 = underflow, N+1 = overflow. Bins are [lo, hi).
 
 [input]
-filelist = "files.txt"  # list of AnalysisTree files, one per line; -f overrides
+filelist = "/Users/kuwe/projects/eventTagger/files.txt"  # list of AnalysisTree files, one per line; -f overrides
 # tree = "rTree"          # optional; default: the only TTree in the file
 
 [output]

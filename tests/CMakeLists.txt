@@ -14,7 +14,6 @@ set(RUN ${CMAKE_CURRENT_SOURCE_DIR}/run_expect.cmake)
 function(et_test_exe name)
   add_executable(${name} ${name}.cpp)
   target_link_directories(${name} PRIVATE ${ROOT_LIBRARY_DIR})
-  target_include_directories(${name} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../..)  # toml.hpp
   target_link_libraries(${name} PRIVATE AnalysisTreeBase ROOT::Core ROOT::RIO ROOT::Tree)
   set_target_properties(${name} PROPERTIES BUILD_RPATH "${AnalysisTree_LIBRARY_DIR}")
 endfunction()
