@@ -1,0 +1,30 @@
+# EventTagger example config.
+# Each [[tag]] -> one element of the evtag vector, in this order.
+# Bin index: 1..N for the bins, 0 = underflow, N+1 = overflow. Bins are [lo, hi).
+
+[input]
+filelist = "files.txt"  # list of AnalysisTree files, one per line; -f overrides
+# tree = "rTree"          # optional; default: the only TTree in the file
+
+[output]
+dir = "evtag_out"       # output folder; -o overrides
+csv = "evtag.db.csv"      # written into the -o folder
+
+[[tag]]
+name   = "b"
+branch = "SimEventHeader"
+field  = "b"
+range  = [0.0, 16.0]
+width  = 2.0
+
+[[tag]]
+name   = "psi"
+branch = "SimEventHeader"
+field  = "psi_RP"         # psi_RP is in [0, 2pi)
+edges  = [0.0, 1.5708, 3.1416, 4.7124, 6.2832]
+
+[[tag]]
+name   = "M"
+branch = "RecEventHeader"
+field  = "M"
+edges  = [0, 50, 100, 200, 400, 1000]
