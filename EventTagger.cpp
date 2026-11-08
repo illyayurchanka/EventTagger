@@ -103,9 +103,10 @@ static std::vector<std::string> ReadFileList(const std::string& path) {
   if (!in) throw std::runtime_error("cannot open file list " + path);
   std::vector<std::string> files;
   for (std::string line; std::getline(in, line);) {
+    if (auto h = line.find('#'); h != std::string::npos) line.erase(h);// strip comment
     line.erase(0, line.find_first_not_of(" \t"));
     line.erase(line.find_last_not_of(" \t\r") + 1);
-    if (!line.empty() && line[0] != '#') files.push_back(line);
+    if (!line.empty()) files.push_back(line);
   }
   return files;
 }
@@ -261,10 +262,17 @@ int main(int argc, char** argv) {
     Config cfg = ReadConfig(cfg_path);
     if (list_path.empty()) list_path = cfg.filelist;// flag wins over config
     if (out_dir.empty()) out_dir = cfg.output_dir;
-    if (list_path.empty() || out_dir.empty()) {
-      std::cerr << "EventTagger: no file list (-f or [input] filelist) or output dir (-o or [output] dir)\n" << usage;
+    if (list_path.empty() && out_dir.empty()) {
+      std::cerr << "EventTagger: no file list (-f or [input] filelist in config) and output dir (-o or [output] dir in config)\n" << usage;
+      return 1;
+    } else if(list_path.empty()){
+        std::cerr << "EventTagger: no file list (-f or [input] filelist in config)\n" << usage;
+        return 1;
+    } else if(out_dir.empty()){
+      std::cerr << "EventTagger: no output dir (-0 or [output] in config)\n" << usage;
       return 1;
     }
+
     const auto files = ReadFileList(list_path);
     fs::create_directories(out_dir);
 
