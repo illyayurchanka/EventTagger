@@ -1,11 +1,13 @@
-// End-to-end check of one EventTagger output file against its input.
+// End-to-end check of one EventTagEncoder output file against its input.
 //   check_output <config.toml> <input.root> <output_dir>
 // Verifies the tagged copy evtag.<input>, its Configuration, and the CSV rows for it.
 // Exit code 0 = all checks passed; every failure is printed.
 #define EVENTTAGGER_NO_MAIN
-#include "../EventTagger.cpp"
+#include "../EventTagEncoder.cpp"
 
 #include <cstdio>
+
+using AnalysisTree::Types;
 
 static int g_fail = 0;
 #define EXPECT(cond, msg)                                                                     \

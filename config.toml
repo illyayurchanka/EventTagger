@@ -4,7 +4,7 @@
 
 [input]
 filelist = "/Users/kuwe/projects/eventTagger/files.txt"  # list of AnalysisTree files, one per line; -f overrides
-# tree = "rTree"          # optional; default: the only TTree in the file
+tree = "rTree"            # required: name of the TTree in each input file
 
 [output]
 dir = "evtag_out"       # output folder; -o overrides

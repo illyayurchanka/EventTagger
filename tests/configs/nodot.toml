@@ -1,4 +1,7 @@
 # fixture nodot.root: branch "Hdr" written without the trailing dot
+[input]
+tree = "rTree"
+
 [[tag]]
 name   = "x"
 branch = "Hdr"

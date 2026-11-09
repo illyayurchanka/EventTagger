@@ -1,4 +1,7 @@
 # Config for the end-to-end tests on example_data/00001 (same tags as EventTagger/config.toml).
+[input]
+tree = "rTree"
+
 [output]
 csv = "evtag.db.csv"
 

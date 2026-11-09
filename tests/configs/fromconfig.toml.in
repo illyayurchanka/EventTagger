@@ -1,5 +1,6 @@
 # filelist and dir come from the config (no -f / -o); paths are filled in by CMake
 [input]
+tree = "rTree"
 filelist = "@ET_TEST_DIR@/example.list"
 
 [output]

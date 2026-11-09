@@ -1,8 +1,11 @@
 # EventTagger tests. Run from the build folder:  ctest --output-on-failure
 #   unit    doctest unit tests of Tag::Bin, ReadConfig, ReadFileList (no ROOT file needed)
+#           and TagDistance (test_distance)
 #   cli     command-line handling
 #   e2e     full runs on example_data/00001, checked entry by entry by check_output
 #   errors  error paths on bad configs and tiny generated files (make_fixtures)
+#   decode  EventTagDecoder: unit tests (test_decoder), CLI, and a real-data round trip (check_decode)
+#   viz     EventTagViz: CLI, and a run on example data that must write evtag_viz.pdf/.png
 
 set(ET_TEST_DIR ${CMAKE_CURRENT_BINARY_DIR}/work)
 file(MAKE_DIRECTORY ${ET_TEST_DIR})
@@ -20,11 +23,33 @@ endfunction()
 et_test_exe(test_unit)
 et_test_exe(check_output)
 et_test_exe(make_fixtures)
+et_test_exe(test_decoder)
+et_test_exe(check_decode)
 
-# et_expect(<test> <exit code> <regex or ""> <args...>): run EventTagger with args
+# et_expect(<test> <exit code> <regex or ""> <args...>): run EventTagEncoder with args
 function(et_expect name rc regex)
   string(REPLACE ";" "$<SEMICOLON>" joined "${ARGN}")  # keep the command one -D argument
-  set(args "-DCMD=$<TARGET_FILE:EventTagger>$<SEMICOLON>${joined}" -DEXPECT_RC=${rc} -DWORKDIR=${ET_TEST_DIR})
+  set(args "-DCMD=$<TARGET_FILE:EventTagEncoder>$<SEMICOLON>${joined}" -DEXPECT_RC=${rc} -DWORKDIR=${ET_TEST_DIR})
+  if(regex)
+    list(APPEND args "-DEXPECT_OUT=${regex}")
+  endif()
+  add_test(NAME ${name} COMMAND ${CMAKE_COMMAND} ${args} -P ${RUN})
+endfunction()
+
+# ed_expect(<test> <exit code> <regex or ""> <args...>): same for EventTagDecoder
+function(ed_expect name rc regex)
+  string(REPLACE ";" "$<SEMICOLON>" joined "${ARGN}")
+  set(args "-DCMD=$<TARGET_FILE:EventTagDecoder>$<SEMICOLON>${joined}" -DEXPECT_RC=${rc} -DWORKDIR=${ET_TEST_DIR})
+  if(regex)
+    list(APPEND args "-DEXPECT_OUT=${regex}")
+  endif()
+  add_test(NAME ${name} COMMAND ${CMAKE_COMMAND} ${args} -P ${RUN})
+endfunction()
+
+# vz_expect(<test> <exit code> <regex or ""> <args...>): same for EventTagViz
+function(vz_expect name rc regex)
+  string(REPLACE ";" "$<SEMICOLON>" joined "${ARGN}")
+  set(args "-DCMD=$<TARGET_FILE:EventTagViz>$<SEMICOLON>${joined}" -DEXPECT_RC=${rc} -DWORKDIR=${ET_TEST_DIR})
   if(regex)
     list(APPEND args "-DEXPECT_OUT=${regex}")
   endif()
@@ -34,15 +59,34 @@ endfunction()
 # ---------------------------------------------------------------- unit
 add_test(NAME unit COMMAND test_unit)
 
+# TagDistance (EventTagCommon.hpp): no ROOT file needed, AnalysisTree headers only
+et_test_exe(test_distance)
+add_test(NAME unit.distance COMMAND test_distance)
+
 # ---------------------------------------------------------------- cli
-add_test(NAME cli.no_args COMMAND ${CMAKE_COMMAND} -DCMD=$<TARGET_FILE:EventTagger> -DEXPECT_RC=1 -DEXPECT_OUT=Usage: -P ${RUN})
+add_test(NAME cli.no_args COMMAND ${CMAKE_COMMAND} -DCMD=$<TARGET_FILE:EventTagEncoder> -DEXPECT_RC=1 -DEXPECT_OUT=Usage: -P ${RUN})
 et_expect(cli.unknown_flag 1 "unknown option -x" -x)
 et_expect(cli.missing_value 1 "missing value for -i" -i)
 et_expect(cli.no_list_no_dir 1 "no file list.*and output dir" -i ${CFG}/example.toml)
 et_expect(cli.no_dir 1 "no output dir" -i ${CFG}/example.toml -f ${ET_TEST_DIR}/example.list)
 et_expect(cli.no_list 1 "no file list" -i ${CFG}/example.toml -o ${ET_TEST_DIR}/out_x)
-et_expect(cli.missing_config 1 "EventTagger:" -i ${ET_TEST_DIR}/does_not_exist.toml -f x -o y)
+et_expect(cli.missing_config 1 "EventTagEncoder:" -i ${ET_TEST_DIR}/does_not_exist.toml -f x -o y)
 et_expect(cli.missing_list 1 "cannot open file list" -i ${CFG}/example.toml -f ${ET_TEST_DIR}/no_such.list -o ${ET_TEST_DIR}/out_x)
+
+# ---------------------------------------------------------------- decoder
+add_test(NAME decode.unit COMMAND test_decoder)
+add_test(NAME decode.no_args COMMAND ${CMAKE_COMMAND} -DCMD=$<TARGET_FILE:EventTagDecoder> -DEXPECT_RC=1 -DEXPECT_OUT=Usage: -P ${RUN})
+ed_expect(decode.tag 0 "12 <= b < 14.*4.7124 <= psi < 6.2832.*0 <= M < 50" -i ${CFG}/example.toml 7,4,1)
+ed_expect(decode.tag_flow 0 "b < 0  .underflow.*M >= 1000  .overflow" -i ${CFG}/example.toml 0,1,6)
+ed_expect(decode.bad_index 1 "bin index 9 outside 0..5" -i ${CFG}/example.toml 1,9,1)
+ed_expect(decode.wrong_length 1 "tag has 2 indices, config defines 3" -i ${CFG}/example.toml 1,1)
+ed_expect(decode.no_tags 1 "Usage:" -i ${CFG}/example.toml)
+ed_expect(decode.unknown_flag 1 "unknown option -c" -i ${CFG}/example.toml -c x.csv)
+
+# ---------------------------------------------------------------- viz
+add_test(NAME viz.no_args COMMAND ${CMAKE_COMMAND} -DCMD=$<TARGET_FILE:EventTagViz> -DEXPECT_RC=1 -DEXPECT_OUT=Usage: -P ${RUN})
+vz_expect(viz.no_list 1 "no file list" -i ${CFG}/example.toml -o ${ET_TEST_DIR}/out_viz)
+vz_expect(viz.no_dir 1 "no output dir" -i ${CFG}/example.toml -f x.list)
 
 # ---------------------------------------------------------------- e2e on example data
 if(EXISTS ${ET_EXAMPLE_FILE})
@@ -56,6 +100,10 @@ if(EXISTS ${ET_EXAMPLE_FILE})
   add_test(NAME e2e.check_flags COMMAND check_output ${CFG}/example.toml ${ET_EXAMPLE_FILE} ${ET_TEST_DIR}/out_flags/a/b)
   set_tests_properties(e2e.run_flags PROPERTIES FIXTURES_SETUP run_flags)
   set_tests_properties(e2e.check_flags PROPERTIES FIXTURES_REQUIRED run_flags)
+
+  # decoder round trip on the same output: every original value lies in the interval decoded from evtag
+  add_test(NAME decode.e2e_roundtrip COMMAND check_decode ${CFG}/example.toml ${ET_EXAMPLE_FILE} ${ET_TEST_DIR}/out_flags/a/b)
+  set_tests_properties(decode.e2e_roundtrip PROPERTIES FIXTURES_REQUIRED run_flags)
 
   # filelist and dir from the config
   et_expect(e2e.run_config 0 "events ->" -i ${ET_TEST_DIR}/fromconfig.toml)
@@ -76,8 +124,15 @@ if(EXISTS ${ET_EXAMPLE_FILE})
   set_tests_properties(e2e.run_two PROPERTIES FIXTURES_SETUP run_two)
   set_tests_properties(e2e.check_two_first e2e.check_two_second PROPERTIES FIXTURES_REQUIRED run_two)
 
+  # visualizer on the real file: both images written
+  vz_expect(viz.e2e_run 0 "evtag_viz.png" -i ${CFG}/example.toml -f ${ET_TEST_DIR}/example.list -o ${ET_TEST_DIR}/out_viz)
+  add_test(NAME viz.e2e_files COMMAND ${CMAKE_COMMAND} -E cat ${ET_TEST_DIR}/out_viz/evtag_viz.pdf ${ET_TEST_DIR}/out_viz/evtag_viz.png)
+  set_tests_properties(viz.e2e_run PROPERTIES FIXTURES_SETUP run_viz)
+  set_tests_properties(viz.e2e_files PROPERTIES FIXTURES_REQUIRED run_viz)
+  vz_expect(viz.unknown_field 1 "no field no_such_field" -i ${CFG}/bad_field.toml -f ${ET_TEST_DIR}/example.list -o ${ET_TEST_DIR}/out_err)
+
   # bad tag definitions against the real file
-  et_expect(errors.unknown_branch 1 "EventTagger:" -i ${CFG}/bad_branch.toml -f ${ET_TEST_DIR}/example.list -o ${ET_TEST_DIR}/out_err)
+  et_expect(errors.unknown_branch 1 "EventTagEncoder:" -i ${CFG}/bad_branch.toml -f ${ET_TEST_DIR}/example.list -o ${ET_TEST_DIR}/out_err)
   et_expect(errors.unknown_field 1 "no field no_such_field" -i ${CFG}/bad_field.toml -f ${ET_TEST_DIR}/example.list -o ${ET_TEST_DIR}/out_err)
   et_expect(errors.not_event_header 1 "not an event header" -i ${CFG}/not_header.toml -f ${ET_TEST_DIR}/example.list -o ${ET_TEST_DIR}/out_err)
 else()
@@ -96,11 +151,12 @@ foreach(f nodot noconf twotrees)
 endforeach()
 
 et_expect(errors.no_configuration 1 "no Configuration" -i ${CFG}/hdr.toml -f ${ET_TEST_DIR}/noconf.list -o ${ET_TEST_DIR}/out_err)
-et_expect(errors.two_trees 1 "several trees" -i ${CFG}/hdr.toml -f ${ET_TEST_DIR}/twotrees.list -o ${ET_TEST_DIR}/out_err)
+et_expect(errors.no_tree 1 "tree is required" -i ${CFG}/no_tree.toml -f ${ET_TEST_DIR}/twotrees.list -o ${ET_TEST_DIR}/out_err)
+et_expect(errors.wrong_tree 1 "tree 'NoSuchTree' not found in" -i ${CFG}/wrong_tree.toml -f ${ET_TEST_DIR}/twotrees.list -o ${ET_TEST_DIR}/out_err)
 et_expect(fixtures.two_trees_named 0 "5 events" -i ${CFG}/hdr_named_tree.toml -f ${ET_TEST_DIR}/twotrees.list -o ${ET_TEST_DIR}/out_named)
 et_expect(fixtures.run_nodot 0 "5 events" -i ${CFG}/nodot.toml -f ${ET_TEST_DIR}/nodot.list -o ${ET_TEST_DIR}/out_nodot)
 add_test(NAME fixtures.check_nodot COMMAND check_output ${CFG}/nodot.toml ${FIX}/nodot.root ${ET_TEST_DIR}/out_nodot)
-set_tests_properties(errors.no_configuration errors.two_trees fixtures.two_trees_named fixtures.run_nodot
+set_tests_properties(errors.no_configuration errors.no_tree errors.wrong_tree fixtures.two_trees_named fixtures.run_nodot
                      PROPERTIES FIXTURES_REQUIRED generated)
 set_tests_properties(fixtures.run_nodot PROPERTIES FIXTURES_SETUP run_nodot)
 set_tests_properties(fixtures.check_nodot PROPERTIES FIXTURES_REQUIRED "generated;run_nodot")

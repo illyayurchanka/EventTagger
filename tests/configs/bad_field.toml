@@ -1,3 +1,6 @@
+[input]
+tree = "rTree"
+
 [[tag]]
 branch = "SimEventHeader"
 field  = "no_such_field"

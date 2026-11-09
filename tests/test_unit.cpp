@@ -1,12 +1,12 @@
-// Unit tests for the parts of EventTagger.cpp that need no ROOT file:
+// Unit tests for the parts of EventTagEncoder.cpp that need no ROOT file:
 // Tag::Bin, ReadConfig and ReadFileList.
-// EventTagger.cpp is included directly (its functions are static); main() is
+// EventTagEncoder.cpp is included directly (its functions are static); main() is
 // compiled out with EVENTTAGGER_NO_MAIN, so the tool stays a single source file.
 #define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN
 #include "doctest.h"
 
 #define EVENTTAGGER_NO_MAIN
-#include "../EventTagger.cpp"
+#include "../EventTagEncoder.cpp"
 
 #include <limits>
 
