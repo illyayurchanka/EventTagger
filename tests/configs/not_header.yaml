@@ -1,0 +1,6 @@
+# VtxTracks is a track branch, not an event header
+input:
+  tree: rTree
+
+tags:
+  - {branch: VtxTracks, field: chi2, edges: [0, 1]}

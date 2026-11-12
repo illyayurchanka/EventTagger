@@ -1,12 +1,12 @@
 // EventTagViz — draws the tag binning of a config over the data.
 //
-// For every [[tag]] in the TOML config: one pad with a fine histogram of the raw field values
+// For every entry of tags in the YAML config: one pad with a fine histogram of the raw field values
 // from the input files, a dashed line at every bin edge, and the tag number (bin index) written
 // in each section: 1..N between the edges, 0 (underflow) left and N+1 (overflow) right of them.
 // All pads sit on one TCanvas, saved as <output_dir>/evtag_viz.pdf and .png.
 //
-// Usage: EventTagViz -i config.toml [-f files.txt] [-o output_dir]
-// -f / -o override [input] filelist / [output] dir from the config (same as EventTagEncoder).
+// Usage: EventTagViz -i config.yaml [-f files.txt] [-o output_dir]
+// -f / -o override input.filelist / output.dir from the config (same as EventTagEncoder).
 
 #include <cmath>
 #include <filesystem>
@@ -134,8 +134,8 @@ int main(int argc, char** argv) {
       return 1;
     }
   }
-  const std::string usage = std::string("Usage: ") + argv[0] + " -i config.toml [-f files.txt] [-o output_dir]\n"
-                            "  -f / -o override [input] filelist / [output] dir in the config\n";
+  const std::string usage = std::string("Usage: ") + argv[0] + " -i config.yaml [-f files.txt] [-o output_dir]\n"
+                            "  -f / -o override input.filelist / output.dir in the config\n";
   if (cfg_path.empty()) {
     std::cerr << usage;
     return 1;
@@ -146,11 +146,11 @@ int main(int argc, char** argv) {
     if (list_path.empty()) list_path = cfg.filelist;// flag wins over config
     if (out_dir.empty()) out_dir = cfg.output_dir;
     if (list_path.empty()) {
-      std::cerr << "EventTagViz: no file list (-f or [input] filelist in config)\n" << usage;
+      std::cerr << "EventTagViz: no file list (-f or input.filelist in config)\n" << usage;
       return 1;
     }
     if (out_dir.empty()) {
-      std::cerr << "EventTagViz: no output dir (-o or [output] dir in config)\n" << usage;
+      std::cerr << "EventTagViz: no output dir (-o or output.dir in config)\n" << usage;
       return 1;
     }
 

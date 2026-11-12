@@ -1,7 +1,7 @@
 // End-to-end round trip on real data: decode the evtag branch that EventTagEncoder wrote and
 // check that every event's original field value (read from the input file) lies in the
 // decoded interval.
-//   check_decode <config.toml> <input.root> <output_dir>
+//   check_decode <config.yaml> <input.root> <output_dir>
 // Exit code 0 = all checks passed.
 #define EVENTTAGGER_NO_MAIN
 #include "../EventTagEncoder.cpp"
@@ -10,7 +10,7 @@
 
 int main(int argc, char** argv) {
   if (argc != 4) {
-    std::cerr << "usage: check_decode config.toml input.root output_dir\n";
+    std::cerr << "usage: check_decode config.yaml input.root output_dir\n";
     return 2;
   }
   int fail = 0;

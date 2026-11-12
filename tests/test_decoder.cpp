@@ -26,11 +26,12 @@ Tag MakeTag(std::vector<double> edges, std::string name = "x") {
   return t;
 }
 
-// same tags as EventTagger/config.toml
+// same tags as EventTagger/config.yaml
 const char* kExample =
-    "[[tag]]\nname = \"b\"\nbranch = \"SimEventHeader\"\nfield = \"b\"\nrange = [0.0, 16.0]\nwidth = 2.0\n"
-    "[[tag]]\nname = \"psi\"\nbranch = \"SimEventHeader\"\nfield = \"psi_RP\"\nedges = [0.0, 1.5708, 3.1416, 4.7124, 6.2832]\n"
-    "[[tag]]\nname = \"M\"\nbranch = \"RecEventHeader\"\nfield = \"M\"\nedges = [0, 50, 100, 200, 400, 1000]\n";
+    "tags:\n"
+    "  - {name: b,   branch: SimEventHeader, field: b,      range: [0.0, 16.0], width: 2.0}\n"
+    "  - {name: psi, branch: SimEventHeader, field: psi_RP, edges: [0.0, 1.5708, 3.1416, 4.7124, 6.2832]}\n"
+    "  - {name: M,   branch: RecEventHeader, field: M,      edges: [0, 50, 100, 200, 400, 1000]}\n";
 
 constexpr double kInf = std::numeric_limits<double>::infinity();
 }// namespace
@@ -70,7 +71,7 @@ TEST_CASE("DecodeBin: indices outside 0..N+1 are rejected") {
 // ---------------------------------------------------------------- round trip
 
 TEST_CASE("round trip: value -> Bin -> DecodeBin contains the value") {
-  const Config c = ReadConfig(TempFile("ex.toml", kExample));
+  const Config c = ReadConfig(TempFile("ex.yaml", kExample));
   std::mt19937 rng(12345);
   for (const auto& t : c.tags) {
     const double lo = t.edges.front(), hi = t.edges.back(), span = hi - lo;
@@ -90,7 +91,7 @@ TEST_CASE("round trip: value -> Bin -> DecodeBin contains the value") {
 }
 
 TEST_CASE("round trip: bin -> DecodeBin -> any value inside -> Bin gives the bin back") {
-  const Config c = ReadConfig(TempFile("ex2.toml", kExample));
+  const Config c = ReadConfig(TempFile("ex2.yaml", kExample));
   for (const auto& t : c.tags) {
     const int nb = int(t.edges.size()) - 1;
     for (int bin = 0; bin <= nb + 1; ++bin) {
@@ -103,7 +104,7 @@ TEST_CASE("round trip: bin -> DecodeBin -> any value inside -> Bin gives the bin
 }
 
 TEST_CASE("Decode: whole tag in config order") {
-  const Config c = ReadConfig(TempFile("ex3.toml", kExample));
+  const Config c = ReadConfig(TempFile("ex3.yaml", kExample));
   const auto d = Decode(c, {7, 4, 1});
   REQUIRE(d.size() == 3);
   CHECK(d[0].tag->name == "b");

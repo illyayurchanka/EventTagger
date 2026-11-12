@@ -1,0 +1,7 @@
+# fixture nodot.root: branch "Hdr" written without the trailing dot
+input:
+  tree: rTree
+
+tags:
+  - {name: x, branch: Hdr, field: x, edges: [0, 1, 2, 3]}
+  - {name: k, branch: Hdr, field: k, edges: [0, 2, 4]}

@@ -1,0 +1,10 @@
+# filelist and dir come from the config (no -f / -o); paths are filled in by CMake
+input:
+  tree: rTree
+  filelist: "@ET_TEST_DIR@/example.list"
+
+output:
+  dir: "@ET_TEST_DIR@/out_fromconfig"
+
+tags:
+  - {name: b, branch: SimEventHeader, field: b, range: [0.0, 16.0], width: 2.0}

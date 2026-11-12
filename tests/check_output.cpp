@@ -1,5 +1,5 @@
 // End-to-end check of one EventTagEncoder output file against its input.
-//   check_output <config.toml> <input.root> <output_dir>
+//   check_output <config.yaml> <input.root> <output_dir>
 // Verifies the tagged copy evtag.<input>, its Configuration, and the CSV rows for it.
 // Exit code 0 = all checks passed; every failure is printed.
 #define EVENTTAGGER_NO_MAIN
@@ -29,7 +29,7 @@ static std::vector<std::string> Split(const std::string& s, char d) {
 
 int main(int argc, char** argv) {
   if (argc != 4) {
-    std::cerr << "usage: check_output config.toml input.root output_dir\n";
+    std::cerr << "usage: check_output config.yaml input.root output_dir\n";
     return 2;
   }
   try {

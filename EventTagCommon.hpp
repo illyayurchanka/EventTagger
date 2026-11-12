@@ -1,13 +1,14 @@
 // EventTagCommon.hpp — logic shared by the encoder (EventTagEncoder.cpp) and the decoder
 // (EventTagDecoder.cpp), so both agree on:
-//   - the TOML config:      Tag, Config, ReadConfig
+//   - the YAML config:      Tag, Config, ReadConfig
 //   - the bin convention:   Tag::Bin (0 underflow, 1..N bins [e_i, e_i+1), N+1 overflow incl. NaN)
-//   - the tag text format:  FormatTag / ParseTag ("7;4;1", one bin index per [[tag]] in TOML order)
+//   - the tag text format:  FormatTag / ParseTag ("7;4;1", one bin index per entry of tags, in config order)
 //   - the CSV database:     CsvHeader ("file,entry,evtag,evtag_<name>...")
 //   - comparing tags:       TagDistance (Euclidean, in bin units)
 // and the encoder and EventTagViz.cpp read the input files the same way:
 //   - ReadFileList, FindTree, TreeBranchName, ReadField, ResolveFields, AttachHeaders
-#pragma once
+#ifndef EVENTTAGGER_EVENTTAGCOMMON_HPP  // include guard, not #pragma once: ROOT macros may reach this file by two paths
+#define EVENTTAGGER_EVENTTAGCOMMON_HPP
 
 #include <algorithm>
 #include <cmath>
@@ -27,7 +28,7 @@
 #include <AnalysisTree/Constants.hpp>
 #include <AnalysisTree/EventHeader.hpp>
 
-#include "toml.hpp"
+#include <yaml-cpp/yaml.h>
 
 // ---------------------------------------------------------------- config
 
@@ -44,50 +45,63 @@ struct Tag {
 };
 
 struct Config {
-  std::string tree;// [input] tree, required by FindTree
+  std::string tree;// input.tree, required by FindTree
   std::string csv{"evtag.db.csv"};
-  std::string filelist;  // [input] filelist, overridden by -f
-  std::string output_dir;// [output] dir, overridden by -o
+  std::string filelist;  // input.filelist, overridden by -f
+  std::string output_dir;// output.dir, overridden by -o
   std::vector<Tag> tags;
 };
 
+// value of an optional key, `def` if the key (or the parent node) is missing; a wrong type throws
+template <class T>
+T YamlGet(const YAML::Node& n, const char* key, T def) {
+  return n && n[key] ? n[key].as<T>() : def;
+}
+
 inline Config ReadConfig(const std::string& path) {
-  toml::table t = toml::parse_file(path);
-  Config c;
-  c.tree = t["input"]["tree"].value_or(std::string{});
-  c.filelist = t["input"]["filelist"].value_or(std::string{});
-  c.output_dir = t["output"]["dir"].value_or(std::string{});
-  c.csv = t["output"]["csv"].value_or(c.csv);
+  try {
+    const YAML::Node t = YAML::LoadFile(path);
+    Config c;
+    const YAML::Node in = t["input"], out = t["output"];
+    c.tree = YamlGet<std::string>(in, "tree", "");
+    c.filelist = YamlGet<std::string>(in, "filelist", "");
+    c.output_dir = YamlGet<std::string>(out, "dir", "");
+    c.csv = YamlGet<std::string>(out, "csv", c.csv);
 
-  auto* arr = t["tag"].as_array();
-  if (!arr || arr->empty()) throw std::runtime_error("config: no [[tag]] blocks");
+    const YAML::Node tags = t["tags"];
+    if (!tags || !tags.IsSequence() || tags.size() == 0) throw std::runtime_error("no 'tags' list");
 
-  for (auto& node : *arr) {
-    auto& tb = *node.as_table();
-    Tag tag;
-    tag.branch = tb["branch"].value_or(std::string{});
-    tag.field = tb["field"].value_or(std::string{});
-    tag.name = tb["name"].value_or(tag.field);
-    if (tag.branch.empty() || tag.field.empty()) throw std::runtime_error("config: [[tag]] needs branch and field");
+    for (const auto& tb : tags) {
+      Tag tag;
+      tag.branch = YamlGet<std::string>(tb, "branch", "");
+      tag.field = YamlGet<std::string>(tb, "field", "");
+      tag.name = YamlGet<std::string>(tb, "name", tag.field);
+      if (tag.branch.empty() || tag.field.empty()) throw std::runtime_error("every entry in 'tags' needs branch and field");
 
-    if (auto* e = tb["edges"].as_array()) {
-      for (auto& v : *e) tag.edges.push_back(v.value<double>().value());
-    } else if (auto* r = tb["range"].as_array(); r && r->size() == 2) {
-      const double lo = (*r)[0].value<double>().value(), hi = (*r)[1].value<double>().value();
-      const double w = tb["width"].value<double>().value_or(0.);
-      if (w <= 0 || hi <= lo) throw std::runtime_error("config: tag '" + tag.name + "' needs range=[lo,hi] with hi>lo and width>0");
-      const int n = int(std::lround((hi - lo) / w));
-      for (int i = 0; i <= n; ++i) tag.edges.push_back(lo + i * w);
+      if (tb["edges"]) {
+        tag.edges = tb["edges"].as<std::vector<double>>();
+      } else if (tb["range"]) {
+        const auto r = tb["range"].as<std::vector<double>>();
+        const double w = YamlGet<double>(tb, "width", 0.);
+        if (r.size() != 2 || w <= 0 || r[1] <= r[0])
+          throw std::runtime_error("tag '" + tag.name + "' needs range: [lo, hi] with hi > lo and width > 0");
+        const int n = int(std::lround((r[1] - r[0]) / w));
+        for (int i = 0; i <= n; ++i) tag.edges.push_back(r[0] + i * w);
+      }
+      if (tag.edges.size() < 2 || !std::is_sorted(tag.edges.begin(), tag.edges.end()))
+        throw std::runtime_error("tag '" + tag.name + "' needs sorted edges or range + width");
+      c.tags.push_back(std::move(tag));
     }
-    if (tag.edges.size() < 2 || !std::is_sorted(tag.edges.begin(), tag.edges.end()))
-      throw std::runtime_error("config: tag '" + tag.name + "' needs sorted edges or range+width");
-    c.tags.push_back(std::move(tag));
+    return c;
+  } catch (const YAML::Exception& e) {// syntax errors, wrong value types; message has line:column
+    throw std::runtime_error("config " + path + ": " + e.what());
+  } catch (const std::runtime_error& e) {
+    throw std::runtime_error("config " + path + ": " + e.what());
   }
-  return c;
 }
 
 // ---------------------------------------------------------------- input (AnalysisTree files)
-// Used by the encoder and EventTagViz: read the [[tag]] fields event by event.
+// Used by the encoder and EventTagViz: read the tag fields event by event.
 
 // one path per line, '#' comments and blank lines skipped
 inline std::vector<std::string> ReadFileList(const std::string& path) {
@@ -103,9 +117,9 @@ inline std::vector<std::string> ReadFileList(const std::string& path) {
   return files;
 }
 
-// the tree named by [input] tree; never returns nullptr
+// the tree named by input.tree; never returns nullptr
 inline TTree* FindTree(TFile& f, const std::string& name) {
-  if (name.empty()) throw std::runtime_error("config: [input] tree is required");
+  if (name.empty()) throw std::runtime_error("config: input.tree is required");
   auto* tree = f.Get<TTree>(name.c_str());
   if (!tree) throw std::runtime_error("tree '" + name + "' not found in " + f.GetName());
   return tree;
@@ -224,3 +238,5 @@ double TagDistance(const std::vector<T>& a, const std::vector<T>& b) {
   }
   return std::sqrt(sum);
 }
+
+#endif  // EVENTTAGGER_EVENTTAGCOMMON_HPP

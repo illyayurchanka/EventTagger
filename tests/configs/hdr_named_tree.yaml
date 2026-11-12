@@ -1,0 +1,6 @@
+# twotrees.root works once the tree is named
+input:
+  tree: rTree
+
+tags:
+  - {branch: Hdr, field: x, edges: [0, 1]}

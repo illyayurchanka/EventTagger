@@ -1,0 +1,5 @@
+input:
+  tree: rTree
+
+tags:
+  - {branch: SimEventHeader, field: no_such_field, edges: [0, 1]}

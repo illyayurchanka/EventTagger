@@ -1,16 +1,16 @@
 // EventTagEncoder — tag-encoder for AnalysisTree files.
 //
-// For every event, each [[tag]] in the TOML config turns one event-header field into a
+// For every event, each entry of tags in the YAML config turns one event-header field into a
 // histogram-style bin index (1..N for the bins, 0 = underflow, N+1 = overflow).
-// The indices form a std::vector<int> (TOML order). Each input file is copied in full to
+// The indices form a std::vector<int> (config order). Each input file is copied in full to
 //   <output_dir>/evtag.<input_name>
 // with two extra branches:
 //   EventTag.  AnalysisTree::EventHeader with int fields evtag_<name> (added to the Configuration)
 //   evtag      std::vector<int>
 // and one CSV database <output_dir>/<csv> maps (file, entry) -> tags.
 //
-// Usage: EventTagEncoder -i config.toml [-f files.txt] [-o output_dir]
-// -f / -o override [input] filelist / [output] dir from the config.
+// Usage: EventTagEncoder -i config.yaml [-f files.txt] [-o output_dir]
+// -f / -o override input.filelist / output.dir from the config.
 
 // #include <algorithm>
 // #include <cmath>
@@ -139,8 +139,8 @@ int main(int argc, char** argv) {
       return 1;
     }
   }
-  const std::string usage = std::string("Usage: ") + argv[0] + " -i config.toml [-f files.txt] [-o output_dir]\n"
-                            "  -f / -o override [input] filelist / [output] dir in the config\n";
+  const std::string usage = std::string("Usage: ") + argv[0] + " -i config.yaml [-f files.txt] [-o output_dir]\n"
+                            "  -f / -o override input.filelist / output.dir in the config\n";
   if (cfg_path.empty()) {
     std::cerr << usage;
     return 1;
@@ -151,13 +151,13 @@ int main(int argc, char** argv) {
     if (list_path.empty()) list_path = cfg.filelist;// flag wins over config
     if (out_dir.empty()) out_dir = cfg.output_dir;
     if (list_path.empty() && out_dir.empty()) {
-      std::cerr << "EventTagEncoder: no file list (-f or [input] filelist in config) and output dir (-o or [output] dir in config)\n" << usage;
+      std::cerr << "EventTagEncoder: no file list (-f or input.filelist in config) and output dir (-o or output.dir in config)\n" << usage;
       return 1;
     } else if(list_path.empty()){
-        std::cerr << "EventTagEncoder: no file list (-f or [input] filelist in config)\n" << usage;
+        std::cerr << "EventTagEncoder: no file list (-f or input.filelist in config)\n" << usage;
         return 1;
     } else if(out_dir.empty()){
-      std::cerr << "EventTagEncoder: no output dir (-0 or [output] in config)\n" << usage;
+      std::cerr << "EventTagEncoder: no output dir (-o or output.dir in config)\n" << usage;
       return 1;
     }
 

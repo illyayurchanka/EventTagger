@@ -1,8 +1,0 @@
-# minimal config for the noconf / twotrees fixtures
-[input]
-tree = "rTree"
-
-[[tag]]
-branch = "Hdr"
-field  = "x"
-edges  = [0, 1]

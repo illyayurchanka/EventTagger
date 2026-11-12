@@ -1,8 +1,0 @@
-# [input] tree names a tree that is not in the file
-[input]
-tree = "NoSuchTree"
-
-[[tag]]
-branch = "Hdr"
-field  = "x"
-edges  = [0, 1]

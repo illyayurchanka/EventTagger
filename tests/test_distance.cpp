@@ -24,7 +24,7 @@ TEST_CASE("TagDistance: symmetric and sign-independent") {
 }
 
 TEST_CASE("TagDistance: underflow/overflow bins count like any other index") {
-  // config.toml: b has 8 bins -> overflow 9; underflow is 0
+  // config.yaml: b has 8 bins -> overflow 9; underflow is 0
   CHECK(TagDistance(std::vector<int>{0, 1, 1}, std::vector<int>{9, 1, 1}) == doctest::Approx(9.0));
 }
 

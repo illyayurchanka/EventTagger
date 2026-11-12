@@ -8,7 +8,9 @@ Three command-line tools for tagging events in [AnalysisTree](https://github.com
 | `EventTagDecoder` | Turns tags given on the command line back into value intervals                    |
 | `EventTagViz`     | Plots each tagged field with the bin edges and tag numbers drawn on top           |
 
-All three read the same TOML config, parsed by the shared header `EventTagCommon.hpp`.
+All three read the same YAML config, parsed by the shared header `EventTagCommon.hpp`.
+
+The encoder is also available as an AnalysisTree task, `EventTagTask` (library `libEventTagTask`). The AnalysisTree `TaskManager` runs it, the same way dileptonanalysis runs `DileptonTask`. See [EventTagTask](#eventtagtask-taskmanager).
 
 ---
 
@@ -18,6 +20,7 @@ All three read the same TOML config, parsed by the shared header `EventTagCommon
 
 - C++17 compiler, CMake ≥ 3.16
 - ROOT 6, with the components Core, RIO, Tree, Hist, Gpad and Graf. It was tested with ROOT 6.40 from Homebrew.
+- yaml-cpp, for the config file (`brew install yaml-cpp` on macOS). dileptonanalysis uses the same library.
 - AnalysisTree, installed to `../AT/install`. That's the default; other locations are covered below.
 
 ### 1. Install AnalysisTree (once)
@@ -62,43 +65,43 @@ The end-to-end tests use `../example_data/00001/00001.analysistree.root`. If tha
 
 ---
 
-## The config file (TOML)
+## The config file (YAML)
 
-All three tools take `-i config.toml`. Here's an example (`config.toml`):
+All three tools take `-i config.yaml`. The config is parsed with [yaml-cpp](https://github.com/jbeder/yaml-cpp). Here's an example (`config.yaml`):
 
-```toml
-[input]
-filelist = "files.txt"     # list of AnalysisTree files, one per line; -f overrides
-tree     = "rTree"         # required: name of the TTree in each input file
+```yaml
+input:
+  filelist: files.txt   # list of AnalysisTree files, one per line; -f overrides
+  tree: rTree           # required: name of the TTree in each input file
 
-[output]
-dir = "evtag_out"          # output folder; -o overrides; created if missing
-csv = "evtag.db.csv"       # name of the CSV database inside the output folder
+output:
+  dir: evtag_out        # output folder; -o overrides; created if missing
+  csv: evtag.db.csv     # name of the CSV database inside the output folder
 
-[[tag]]                    # uniform bins: range + width
-name   = "b"
-branch = "SimEventHeader"
-field  = "b"
-range  = [0.0, 16.0]
-width  = 2.0               # -> 8 bins: [0,2) [2,4) ... [14,16)
-
-[[tag]]                    # explicit edges
-name   = "psi"
-branch = "SimEventHeader"
-field  = "psi_RP"
-edges  = [0.0, 1.5708, 3.1416, 4.7124, 6.2832]
-
-[[tag]]
-name   = "M"
-branch = "RecEventHeader"
-field  = "M"
-edges  = [0, 50, 100, 200, 400, 1000]
+tags:
+  # uniform bins: range + width -> 8 bins: [0,2) [2,4) ... [14,16)
+  - {name: b,   branch: SimEventHeader, field: b,      range: [0.0, 16.0], width: 2.0}
+  # explicit edges
+  - {name: psi, branch: SimEventHeader, field: psi_RP, edges: [0.0, 1.5708, 3.1416, 4.7124, 6.2832]}
+  - {name: M,   branch: RecEventHeader, field: M,      edges: [0, 50, 100, 200, 400, 1000]}
 ```
 
-- Each `[[tag]]` block becomes one element of the tag, in the order the blocks appear in the file.
+A tag entry can also be written in block style:
+
+```yaml
+tags:
+  - name: b
+    branch: SimEventHeader
+    field: b
+    range: [0.0, 16.0]
+    width: 2.0
+```
+
+- Each entry of `tags` becomes one element of the tag, in the order the entries appear in the file.
 - `branch` must be an event-header branch, and `field` must be one of its fields. Fields can be float, double, int or bool. To list the available branches and fields, print the file's `Configuration`.
 - `name` is optional and defaults to the field name.
-- Give the binning either as `range = [lo, hi]` plus `width = w`, or as sorted `edges = [e0, ..., eN]`.
+- Give the binning either as `range: [lo, hi]` plus `width: w`, or as sorted `edges: [e0, ..., eN]`. If both are given, `edges` wins.
+- A value of the wrong type (for example a non-number in `edges`) is an error, reported with its line and column.
 
 ### Tag numbering
 
@@ -129,14 +132,14 @@ The file list has one AnalysisTree file path per line. Blank lines are skipped, 
 This tool tags every event in every input file.
 
 ```text
-EventTagEncoder -i config.toml [-f files.txt] [-o output_dir]
+EventTagEncoder -i config.yaml [-f files.txt] [-o output_dir]
 ```
 
 | Flag | Meaning                                                          |
 |------|------------------------------------------------------------------|
-| `-i` | TOML config (required)                                           |
-| `-f` | file list; overrides `[input] filelist`                          |
-| `-o` | output folder; overrides `[output] dir`; created if missing      |
+| `-i` | YAML config (required)                                           |
+| `-f` | file list; overrides `input.filelist`                          |
+| `-o` | output folder; overrides `output.dir`; created if missing      |
 
 You need a file list and an output folder, either from these flags or from the config.
 
@@ -158,12 +161,12 @@ evtag.00001.analysistree.root,1,7;4;1,7,4,1
 ### Example
 
 ```bash
-./build/EventTagEncoder -i config.toml -f files.txt -o evtag_out
+./build/EventTagEncoder -i config.yaml -f files.txt -o evtag_out
 # Tagging ../example_data/00001/00001.analysistree.root
 #   1000 events -> evtag_out/evtag.00001.analysistree.root
 ```
 
-If `[input] filelist` and `[output] dir` are both set in the config, `./build/EventTagEncoder -i config.toml` is enough.
+If `input.filelist` and `output.dir` are both set in the config, `./build/EventTagEncoder -i config.yaml` is enough.
 
 > ROOT may print `TStreamerInfo` checksum warnings for the example data. They come from
 > the AnalysisTree version that wrote the file. The tagged event-header fields are read correctly,
@@ -176,20 +179,20 @@ If `[input] filelist` and `[output] dir` are both set in the config, `./build/Ev
 This tool maps tags back to the value ranges they stand for. Use the same config that the encoder used.
 
 ```text
-EventTagDecoder -i config.toml TAG [TAG ...]
+EventTagDecoder -i config.yaml TAG [TAG ...]
 ```
 
 | Flag | Meaning                                                          |
 |------|------------------------------------------------------------------|
-| `-i` | TOML config (required)                                           |
+| `-i` | YAML config (required)                                           |
 | `-h` | help                                                             |
 
-A TAG has one index per `[[tag]]` block, separated by `;`, `,` or spaces (put it in quotes if it contains `;` or spaces), for example `7,4,1`, `"7;4;1"` or `"7 4 1"`. You can copy a tag straight from the `evtag` column of the encoder's CSV database.
+A TAG has one index per entry of `tags`, separated by `;`, `,` or spaces (put it in quotes if it contains `;` or spaces), for example `7,4,1`, `"7;4;1"` or `"7 4 1"`. You can copy a tag straight from the `evtag` column of the encoder's CSV database.
 
 ### Decoding tags on the command line
 
 ```bash
-./build/EventTagDecoder -i config.toml 7,4,1 "0;1;6"
+./build/EventTagDecoder -i config.yaml 7,4,1 "0;1;6"
 ```
 ```text
 tag 7,4,1
@@ -211,12 +214,12 @@ The decoder stops with an error if a tag has the wrong number of indices or an i
 This tool shows how a config's binning splits the actual data. Use it to check or tune bin edges before encoding.
 
 ```text
-EventTagViz -i config.toml [-f files.txt] [-o output_dir]
+EventTagViz -i config.yaml [-f files.txt] [-o output_dir]
 ```
 
 The flags are the same as for `EventTagEncoder`.
 
-For each `[[tag]]`, it draws one pad containing:
+For each entry of `tags`, it draws one pad containing:
 - a 200-bin histogram of the raw field values from all input files
 - a dashed line at every bin edge
 - the tag number written in each section: `0` to the left, `1..N` between the edges, `N+1` to the right
@@ -224,7 +227,7 @@ For each `[[tag]]`, it draws one pad containing:
 The plot's x axis extends 10% beyond the outermost edges, so the underflow and overflow regions are visible. All pads go on one canvas, saved as `<output_dir>/evtag_viz.pdf` and `<output_dir>/evtag_viz.png`.
 
 ```bash
-./build/EventTagViz -i config.toml -f files.txt -o evtag_out
+./build/EventTagViz -i config.yaml -f files.txt -o evtag_out
 # Reading ../example_data/00001/00001.analysistree.root
 #   1000 events
 # ... evtag_viz.pdf has been created
@@ -233,12 +236,60 @@ The plot's x axis extends 10% beyond the outermost edges, so the underflow and o
 
 ---
 
+## EventTagTask (TaskManager)
+
+`EventTagTask` (`EventTagTask.hpp/.cpp`) is an `AnalysisTree::Task` that does the encoder's job inside the AnalysisTree `TaskManager`. It reads the same config and uses the same bin convention. Use it when the tagging should run in the same event loop as other tasks, or when you want one merged output file that later tasks read.
+
+Run it with the macro `macro/run_evtag.C`:
+
+```bash
+source build/evtag_env.sh     # library and header paths for ROOT (like dileptonanalysis' config.sh)
+root -l -b -q 'macro/run_evtag.C("config.yaml")'                               # file list / dir from the config
+root -l -b -q 'macro/run_evtag.C("config.yaml", "files.txt", "evtag_out", 1000)' # explicit, first 1000 events
+```
+
+It writes these files into the output folder:
+
+| File                       | Content |
+|----------------------------|---------|
+| `evtag.analysistree.root`  | one tree for **all** input files, named like `input.tree`, holding every input branch plus `EventTag.` (int fields `evtag_<name>`) and the updated `Configuration` |
+| `<output.csv>`             | CSV database `file,entry,evtag,evtag_<name>...`, where `entry` is the entry in the merged tree |
+| `evtag.filelist.txt`       | the input list as passed to the `TaskManager`; the macro removes `#` comments and blank lines, because AnalysisTree's `Chain` can't skip them |
+
+The task's output differs from `EventTagEncoder`'s in three ways:
+- one merged file instead of one `evtag.<input>` copy per input file
+- no `evtag` `std::vector<int>` branch, because the `TaskManager` only creates AnalysisTree branches. The tag is in the `EventTag.` fields.
+- the top-level objects of the input files other than `Configuration`/`DataHeader` are not copied
+
+How the macro uses it (the same steps as `run_dilepton.C`):
+
+```cpp
+auto* task = new EventTagTask();
+task->SetYamlCfg("config.yaml");             // loads the config NOW: the tag branches become the task's input branches
+task->SetOutputFileName(out_file);           // only for the CSV 'file' column
+task->SetCsvFileName("evtag_out/evtag.db.csv"); // optional, empty = no CSV
+
+auto* man = AnalysisTree::TaskManager::GetInstance();
+man->SetOutputName(out_file, "rTree");
+man->SetWriteMode(AnalysisTree::eBranchWriteMode::kCopyTree); // copy every input branch
+man->AddTask(task);                          // the TaskManager owns the task
+man->Init({"files.txt"}, {"rTree"});         // -> EventTagTask::Init(): resolve fields, AddBranch(EventTag)
+man->Run(-1);                                // -> EventTagTask::Exec() per event; TaskManager fills the tree
+man->Finish();                               // -> EventTagTask::Finish(), then the file is written
+```
+
+To combine it with other tasks, add them with `AddTask` before `man->Init(...)`. They run in the order they were added, so a task added after `EventTagTask` can read the current tag with `GetTag()`. A later job can read the tags from the output file by field name, e.g. `GetBranchConfig("EventTag").GetFieldId("evtag_b")`.
+
+**Input that is already tagged** (e.g. the task's own output) has an `EventTag` branch already. `run_evtag.C` detects this and calls `man->SetBranchesExclude({"EventTag"})` before `Init()`, so the old tags are replaced. In your own macro, do the same, or `EventTagTask::Init()` stops with an error instead of writing two `EventTag.` branches.
+
+---
+
 ## Typical workflow
 
 ```bash
-./build/EventTagViz     -i config.toml -f files.txt -o evtag_out   # 1. check the binning, adjust config.toml
-./build/EventTagEncoder -i config.toml -f files.txt -o evtag_out   # 2. tag the events
-./build/EventTagDecoder -i config.toml 7,4,1                        # 3. decode a tag
+./build/EventTagViz     -i config.yaml -f files.txt -o evtag_out   # 1. check the binning, adjust config.yaml
+./build/EventTagEncoder -i config.yaml -f files.txt -o evtag_out   # 2. tag the events
+./build/EventTagDecoder -i config.yaml 7,4,1                        # 3. decode a tag
 ```
 
 ## Using the shared code
