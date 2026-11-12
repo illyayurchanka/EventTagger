@@ -113,7 +113,7 @@ Each tag element is a bin index, following the ROOT convention:
 | `1..N`  | bin i: e(i-1) ≤ value < e(i)                    |
 | `N+1`   | overflow: value ≥ eN, and also NaN              |
 
-No event is ever dropped. A full tag is written like `7;4;1`, which means b in bin 7, psi in bin 4 and M in bin 1.
+No event is ever dropped. A full tag is written as two digits per tag, zero-padded, in config order (`XXYYZZ...`): `070401` means b in bin 7, psi in bin 4 and M in bin 1. So each tag can have at most 98 bins (the overflow index N+1 must fit in two digits); the config is rejected otherwise.
 
 ### File list
 
@@ -154,8 +154,8 @@ It also writes one CSV database for all input files, `<output_dir>/<csv>`:
 
 ```text
 file,entry,evtag,evtag_b,evtag_psi,evtag_M
-evtag.00001.analysistree.root,0,7;4;1,7,4,1
-evtag.00001.analysistree.root,1,7;4;1,7,4,1
+evtag.00001.analysistree.root,0,070401,7,4,1
+evtag.00001.analysistree.root,1,070401,7,4,1
 ```
 
 ### Example
@@ -187,25 +187,25 @@ EventTagDecoder -i config.yaml TAG [TAG ...]
 | `-i` | YAML config (required)                                           |
 | `-h` | help                                                             |
 
-A TAG has one index per entry of `tags`, separated by `;`, `,` or spaces (put it in quotes if it contains `;` or spaces), for example `7,4,1`, `"7;4;1"` or `"7 4 1"`. You can copy a tag straight from the `evtag` column of the encoder's CSV database.
+A TAG has exactly two digits per entry of `tags`, in config order, with a leading `0` for indices 0–9 (`XXYYZZ...`), for example `070401` for bins 7, 4, 1. No separators. You can copy a tag straight from the `evtag` column of the encoder's CSV database.
 
 ### Decoding tags on the command line
 
 ```bash
-./build/EventTagDecoder -i config.yaml 7,4,1 "0;1;6"
+./build/EventTagDecoder -i config.yaml 070401 000106
 ```
 ```text
-tag 7,4,1
+tag 070401
   SimEventHeader.b       12 <= b < 14  (bin 7 of 8)
   SimEventHeader.psi_RP  4.7124 <= psi < 6.2832  (bin 4 of 4)
   RecEventHeader.M       0 <= M < 50  (bin 1 of 5)
-tag 0;1;6
+tag 000106
   SimEventHeader.b       b < 0  (underflow)
   SimEventHeader.psi_RP  0 <= psi < 1.5708  (bin 1 of 4)
   RecEventHeader.M       M >= 1000  (overflow or NaN)
 ```
 
-The decoder stops with an error if a tag has the wrong number of indices or an index is out of range.
+The decoder stops with an error if a tag has non-digits, an odd length, the wrong number of indices or an index is out of range.
 
 ---
 
@@ -297,7 +297,7 @@ To combine it with other tasks, add them with `AddTask` before `man->Init(...)`.
 If you write your own code, `EventTagCommon.hpp` gives you the logic all three tools use:
 - `ReadConfig`: reads the config
 - `Tag::Bin`: value → index
-- `FormatTag` and `ParseTag`: convert between a tag and its `"7;4;1"` text form
+- `FormatTag` and `ParseTag`: convert between a tag and its `"070401"` text form (2 digits per element)
 - `CsvHeader`: the CSV database header line
 - `TagDistance(a, b)`: Euclidean distance between two tags, in bin units
 - the AnalysisTree input helpers (`ReadFileList`, `FindTree`, …)

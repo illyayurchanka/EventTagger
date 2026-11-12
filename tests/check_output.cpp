@@ -144,7 +144,9 @@ int main(int argc, char** argv) {
       if (col.size() != 3 + ntag) continue;
       const Long64_t entry = std::stoll(col[1]);
       EXPECT(entry == rows, "CSV entries not in order: " << entry << " at row " << rows);
-      const auto packed = Split(col[2], ';');
+      std::vector<std::string> packed;
+      for (size_t p = 0; p + 1 < col[2].size(); p += 2) packed.push_back(std::to_string(std::stoi(col[2].substr(p, 2))));
+      EXPECT(col[2].size() == 2 * ntag, "CSV evtag '" << col[2] << "' is not 2 digits per tag");
       EXPECT(packed.size() == ntag, "CSV evtag '" << col[2] << "' has wrong length");
       for (size_t k = 0; k < ntag && k < packed.size(); ++k) {
         EXPECT(packed[k] == col[3 + k], "CSV row " << entry << ": packed and column differ");

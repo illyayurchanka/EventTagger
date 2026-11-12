@@ -129,25 +129,32 @@ TEST_CASE("Describe: readable text") {
 
 // ---------------------------------------------------------------- ParseTag
 
-TEST_CASE("ParseTag: separators") {
-  const std::vector<int> want{7, 4, 1};
-  CHECK(ParseTag("7;4;1") == want);// encoder CSV evtag column
-  CHECK(ParseTag("7,4,1") == want);
-  CHECK(ParseTag("7 4 1") == want);
-  CHECK(ParseTag(" 7 ; 4 ;1 ") == want);
-  CHECK(ParseTag("12") == std::vector<int>{12});
+TEST_CASE("ParseTag: two digits per element") {
+  CHECK(ParseTag("070401") == std::vector<int>{7, 4, 1});// encoder CSV evtag column
+  CHECK(ParseTag("120003") == std::vector<int>{12, 0, 3});
+  CHECK(ParseTag(" 0704 \n") == std::vector<int>{7, 4});
+  CHECK(ParseTag("99") == std::vector<int>{99});
+  CHECK(ParseTag("00") == std::vector<int>{0});
 }
 
 TEST_CASE("ParseTag: bad input") {
   CHECK_THROWS_AS(ParseTag(""), std::runtime_error);
-  CHECK_THROWS_AS(ParseTag(";;"), std::runtime_error);
-  CHECK_THROWS_AS(ParseTag("7;a;1"), std::runtime_error);
-  CHECK_THROWS_AS(ParseTag("7;4.5;1"), std::runtime_error);
+  CHECK_THROWS_AS(ParseTag("   "), std::runtime_error);
+  CHECK_THROWS_AS(ParseTag("7"), std::runtime_error);      // odd length
+  CHECK_THROWS_AS(ParseTag("07041"), std::runtime_error);  // odd length
+  CHECK_THROWS_AS(ParseTag("7;4;1"), std::runtime_error);  // old format
+  CHECK_THROWS_AS(ParseTag("07 04"), std::runtime_error);  // no separators
+  CHECK_THROWS_AS(ParseTag("07a4"), std::runtime_error);
+  CHECK_THROWS_AS(ParseTag("-704"), std::runtime_error);
 }
 
 TEST_CASE("FormatTag: encoder format, inverse of ParseTag") {
   const std::vector<int> bins{7, 0, 12};
-  CHECK(FormatTag(bins) == "7;0;12");
-  CHECK(FormatTag({3}) == "3");
+  CHECK(FormatTag(bins) == "070012");
+  CHECK(FormatTag({3}) == "03");
+  CHECK(FormatTag({99}) == "99");
+  CHECK(FormatTag({}) == "");
   CHECK(ParseTag(FormatTag(bins)) == bins);
+  CHECK_THROWS_AS(FormatTag({100}), std::out_of_range);
+  CHECK_THROWS_AS(FormatTag({-1}), std::out_of_range);
 }

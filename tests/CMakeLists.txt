@@ -79,12 +79,14 @@ et_expect(cli.missing_list 1 "cannot open file list" -i ${CFG}/example.yaml -f $
 # ---------------------------------------------------------------- decoder
 add_test(NAME decode.unit COMMAND test_decoder)
 add_test(NAME decode.no_args COMMAND ${CMAKE_COMMAND} -DCMD=$<TARGET_FILE:EventTagDecoder> -DEXPECT_RC=1 -DEXPECT_OUT=Usage: -P ${RUN})
-ed_expect(decode.tag 0 "12 <= b < 14.*4.7124 <= psi < 6.2832.*0 <= M < 50" -i ${CFG}/example.yaml 7,4,1)
-ed_expect(decode.tag_flow 0 "b < 0  .underflow.*M >= 1000  .overflow" -i ${CFG}/example.yaml 0,1,6)
-ed_expect(decode.bad_index 1 "bin index 9 outside 0..5" -i ${CFG}/example.yaml 1,9,1)
-ed_expect(decode.wrong_length 1 "tag has 2 indices, config defines 3" -i ${CFG}/example.yaml 1,1)
+ed_expect(decode.tag 0 "12 <= b < 14.*4.7124 <= psi < 6.2832.*0 <= M < 50" -i ${CFG}/example.yaml 070401)
+ed_expect(decode.tag_flow 0 "b < 0  .underflow.*M >= 1000  .overflow" -i ${CFG}/example.yaml 000106)
+ed_expect(decode.bad_index 1 "bin index 9 outside 0..5" -i ${CFG}/example.yaml 010901)
+ed_expect(decode.wrong_length 1 "tag has 2 indices, config defines 3" -i ${CFG}/example.yaml 0101)
 ed_expect(decode.no_tags 1 "Usage:" -i ${CFG}/example.yaml)
 ed_expect(decode.unknown_flag 1 "unknown option -c" -i ${CFG}/example.yaml -c x.csv)
+ed_expect(decode.old_format 1 "only digits allowed" -i ${CFG}/example.yaml 7,4,1)
+ed_expect(decode.odd_length 1 "not a multiple of 2" -i ${CFG}/example.yaml 07041)
 
 # ---------------------------------------------------------------- viz
 add_test(NAME viz.no_args COMMAND ${CMAKE_COMMAND} -DCMD=$<TARGET_FILE:EventTagViz> -DEXPECT_RC=1 -DEXPECT_OUT=Usage: -P ${RUN})

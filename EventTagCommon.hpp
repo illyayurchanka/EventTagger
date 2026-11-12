@@ -2,7 +2,7 @@
 // (EventTagDecoder.cpp), so both agree on:
 //   - the YAML config:      Tag, Config, ReadConfig
 //   - the bin convention:   Tag::Bin (0 underflow, 1..N bins [e_i, e_i+1), N+1 overflow incl. NaN)
-//   - the tag text format:  FormatTag / ParseTag ("7;4;1", one bin index per entry of tags, in config order)
+//   - the tag text format:  FormatTag / ParseTag ("070401", two digits per entry of tags, in config order)
 //   - the CSV database:     CsvHeader ("file,entry,evtag,evtag_<name>...")
 //   - comparing tags:       TagDistance (Euclidean, in bin units)
 // and the encoder and EventTagViz.cpp read the input files the same way:
@@ -34,7 +34,7 @@
 
 struct Tag {
   std::string name, branch, field;
-  std::vector<double> edges;// N+1 edges -> N bins [e_i, e_i+1)
+  std::vector<double> edges;// N+1 edges -> N bins [e_i, e_i+1). change to type ULong64_t
   AnalysisTree::Types type{AnalysisTree::Types::kFloat};
   int field_id{0};   // id inside the input branch
   int out_field_id{0};// id inside EventTag
@@ -58,6 +58,10 @@ T YamlGet(const YAML::Node& n, const char* key, T def) {
   return n && n[key] ? n[key].as<T>() : def;
 }
 
+// tag text format (see FormatTag / ParseTag): two decimal digits per tag element
+constexpr int kTagDigits = 2;   // digits per tag element
+constexpr int kMaxTagBin = 99;  // largest index that fits in kTagDigits digits
+
 inline Config ReadConfig(const std::string& path) {
   try {
     const YAML::Node t = YAML::LoadFile(path);
@@ -70,6 +74,7 @@ inline Config ReadConfig(const std::string& path) {
 
     const YAML::Node tags = t["tags"];
     if (!tags || !tags.IsSequence() || tags.size() == 0) throw std::runtime_error("no 'tags' list");
+    if (tags.size() >= 10) throw std::runtime_error("no more than 9 tags are supported");
 
     for (const auto& tb : tags) {
       Tag tag;
@@ -90,6 +95,9 @@ inline Config ReadConfig(const std::string& path) {
       }
       if (tag.edges.size() < 2 || !std::is_sorted(tag.edges.begin(), tag.edges.end()))
         throw std::runtime_error("tag '" + tag.name + "' needs sorted edges or range + width");
+      if (int(tag.edges.size()) - 1 > kMaxTagBin - 1)// bins 1..N plus overflow N+1 must fit in 2 digits
+        throw std::runtime_error("tag '" + tag.name + "' has " + std::to_string(tag.edges.size() - 1) +
+                                 " bins; at most " + std::to_string(kMaxTagBin - 1) + " fit in a 2-digit tag");
       c.tags.push_back(std::move(tag));
     }
     return c;
@@ -189,38 +197,37 @@ inline std::string CsvHeader(const Config& cfg) {
 }
 
 // ---------------------------------------------------------------- tag text format
-//
-//
-//
-// THATS ALL BULLSHIT DIFFERENT FORMAT OF TAG: XXYYZZ.. (only 2 digits per tag)
+// A tag is written as two decimal digits per entry of tags, in config order, zero-padded:
+// {7, 4, 1} -> "070401", {12, 0, 3} -> "120003". So every bin index must be in 0..99
+// (ReadConfig enforces this: at most kMaxTagBin - 1 bins per tag, overflow = N+1 <= 99).
 
-// {7, 4, 1} -> "7;4;1" (the evtag column of the encoder's CSV database)
+// {7, 4, 1} -> "070401" (the evtag column of the encoder's CSV database)
 inline std::string FormatTag(const std::vector<int>& bins) {
   std::string s;
-  for (std::size_t k = 0; k < bins.size(); ++k) s += (k ? ";" : "") + std::to_string(bins[k]);
+  s.reserve(bins.size() * kTagDigits);
+  for (const int b : bins) {
+    if (b < 0 || b > kMaxTagBin)
+      throw std::out_of_range("FormatTag: bin index " + std::to_string(b) + " does not fit in " +
+                              std::to_string(kTagDigits) + " digits");
+    s += char('0' + b / 10);
+    s += char('0' + b % 10);
+  }
   return s;
 }
 
-// "7;4;1", "7,4,1", "7 4 1" -> {7, 4, 1}
+// "070401" -> {7, 4, 1}; surrounding whitespace is ignored, anything else must be digits,
+// an even number of them
 inline std::vector<int> ParseTag(const std::string& text) {
-  std::string s = text;
-  for (char& ch : s)
-    if (ch == ';' || ch == ',' || ch == '\t') ch = ' ';
-  std::istringstream is(s);
+  const auto first = text.find_first_not_of(" \t\r\n");
+  if (first == std::string::npos) throw std::runtime_error("empty tag");
+  const std::string s = text.substr(first, text.find_last_not_of(" \t\r\n") - first + 1);
+  for (const char ch : s)
+    if (ch < '0' || ch > '9') throw std::runtime_error("tag '" + text + "': only digits allowed (format XXYYZZ...)");
+  if (s.size() % kTagDigits != 0)
+    throw std::runtime_error("tag '" + text + "': length " + std::to_string(s.size()) + " is not a multiple of " +
+                             std::to_string(kTagDigits) + " (format XXYYZZ...)");
   std::vector<int> bins;
-  std::string tok;
-  while (is >> tok) {
-    std::size_t used = 0;
-    int v = 0;
-    try {
-      v = std::stoi(tok, &used);
-    } catch (const std::exception&) {
-      used = 0;
-    }
-    if (used != tok.size()) throw std::runtime_error("tag '" + text + "': '" + tok + "' is not an integer");
-    bins.push_back(v);
-  }
-  if (bins.empty()) throw std::runtime_error("empty tag");
+  for (std::size_t i = 0; i < s.size(); i += kTagDigits) bins.push_back((s[i] - '0') * 10 + (s[i + 1] - '0'));
   return bins;
 }
 

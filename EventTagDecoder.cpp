@@ -1,14 +1,14 @@
 // EventTagDecoder — turns event tags written by EventTagEncoder back into event properties.
 //
 // A tag is the vector of bin indices EventTagEncoder stores per event (evtag branch, or the
-// "evtag" column of its CSV database, e.g. "7;4;1"). With the same YAML config the encoder
+// "evtag" column of its CSV database, e.g. "070401"). With the same YAML config the encoder
 // used, each index is mapped back to the interval its field value lies in:
 //   0        underflow   value <  edges[0]
 //   1..N     bin i       edges[i-1] <= value < edges[i]
 //   N+1      overflow    value >= edges[N]   (the encoder also puts NaN here)
 //
 // Usage: EventTagDecoder -i config.yaml TAG [TAG ...]
-// TAG is "7;4;1", "7,4,1" or "7 4 1" (quoted), one index per entry of tags, in config order.
+// TAG is "070401": two digits (zero-padded) per entry of tags, in config order.
 
 #include <cctype>
 #include <iostream>
@@ -43,7 +43,7 @@ static DecodedTag DecodeBin(const Tag& tag, int bin) {
   return d;
 }
 
-// ParseTag ("7;4;1" -> {7, 4, 1}) lives in EventTagCommon.hpp
+// ParseTag ("070401" -> {7, 4, 1}) lives in EventTagCommon.hpp
 
 static std::vector<DecodedTag> Decode(const Config& cfg, const std::vector<int>& bins) {
   if (bins.size() != cfg.tags.size())
@@ -68,7 +68,7 @@ static std::string Describe(const DecodedTag& d) {
 #ifndef EVENTTAGDECODER_NO_MAIN// tests include this file and bring their own main()
 int main(int argc, char** argv) {
   const std::string usage = std::string("Usage: ") + argv[0] + " -i config.yaml TAG [TAG ...]\n"
-                            "  TAG: bin indices in config order, e.g. \"7;4;1\" or 7,4,1\n";
+                            "  TAG: two digits per bin index, in config order, e.g. 070401 (= 7, 4, 1)\n";
   std::string cfg_path;
   std::vector<std::string> tags;
   try {
