@@ -35,7 +35,7 @@ set_target_properties(EventTagViz PROPERTIES BUILD_RPATH "${AnalysisTree_LIBRARY
 # EventTagTask: the encoder as an AnalysisTree::Task for the TaskManager (like dileptonanalysis);
 # the dictionary lets the ROOT macro macro/run_evtag.C use it
 include(${ROOT_USE_FILE})  # ROOT_GENERATE_DICTIONARY
-get_target_property(ET_YAML_INC yaml-cpp::yaml-cpp INTERFACE_INCLUDE_DIRECTORIES)
+get_target_property(ET_YAML_INC yaml-cpp INTERFACE_INCLUDE_DIRECTORIES)
 get_filename_component(AnalysisTree_INSTALL_DIR "${AnalysisTree_DIR}/../../.." ABSOLUTE)
 ROOT_GENERATE_DICTIONARY(G__EventTagTask EventTagTask.hpp LINKDEF EventTagLinkDef.h
   OPTIONS -I${CMAKE_CURRENT_SOURCE_DIR} -I${AnalysisTree_INSTALL_DIR}/include -I${ET_YAML_INC})
