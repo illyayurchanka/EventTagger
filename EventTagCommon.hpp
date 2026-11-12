@@ -189,6 +189,10 @@ inline std::string CsvHeader(const Config& cfg) {
 }
 
 // ---------------------------------------------------------------- tag text format
+//
+//
+//
+// THATS ALL BULLSHIT DIFFERENT FORMAT OF TAG: XXYYZZ.. (only 2 digits per tag)
 
 // {7, 4, 1} -> "7;4;1" (the evtag column of the encoder's CSV database)
 inline std::string FormatTag(const std::vector<int>& bins) {

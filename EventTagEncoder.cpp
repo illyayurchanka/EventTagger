@@ -66,15 +66,15 @@ static void ProcessFile(const std::string& in_path, Config& cfg, const fs::path&
 
   // full copy: fast clone of all baskets, no decompression
   tree->SetBranchStatus("*", true);
+  // WE DON'T NEED TO CLONE ONLY EVENT TAGS
   out.cd();
-  TTree* out_tree = tree->CloneTree(-1, "fast");
-  if (!out_tree) throw std::runtime_error("CloneTree failed for " + in_path);
+  auto* out_tree = new TTree(tree->GetName(), "AnalysisTree event tags");  // owned by `out`
 
   // new branches, filled entry by entry
   auto* tag_header = new EventHeader(tag_conf.GetId(), tag_conf);
   std::vector<int> evtag(cfg.tags.size());
-  auto* tag_branch = out_tree->Branch("EventTag.", "AnalysisTree::EventHeader", &tag_header);
-  auto* vec_branch = out_tree->Branch("evtag", &evtag);
+  out_tree->Branch("EventTag.", "AnalysisTree::EventHeader", &tag_header);
+  out_tree->Branch("evtag", &evtag);
 
   // reading: everything off, only the needed header branches on
   std::map<std::string, EventHeader*> headers;
@@ -89,8 +89,7 @@ static void ProcessFile(const std::string& in_path, Config& cfg, const fs::path&
       evtag[k] = tag.Bin(ReadField(*headers[tag.branch], tag));
       tag_header->SetField(evtag[k], tag.out_field_id);
     }
-    tag_branch->Fill();
-    vec_branch->Fill();
+    out_tree->Fill();  // new tree: fill whole entries (branch-level Fill leaves GetEntries() at 0)
 
     csv << file_name << ',' << i << ',' << FormatTag(evtag);
     for (int v : evtag) csv << ',' << v;
@@ -99,8 +98,9 @@ static void ProcessFile(const std::string& in_path, Config& cfg, const fs::path&
   tree->ResetBranchAddresses();
 
   // write tree, updated Configuration, and every other top-level object unchanged
-  Configuration out_conf(*in_conf);
+  Configuration out_conf("Configuration");
   out_conf.AddBranchConfig(tag_conf);
+
   out.cd();
   out_tree->Write("", TObject::kOverwrite);
   out_conf.Write("Configuration");

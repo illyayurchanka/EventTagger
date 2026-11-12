@@ -16,7 +16,9 @@ void EventTagTask::SetYamlCfg(const std::string& path) {
 }
 
 void EventTagTask::Init() {
+  std::cout << "EventTagTask::Init()" << std::endl;
   if (fYamlCfgFileName.empty()) throw std::runtime_error("EventTagTask: no config, call SetYamlCfg() before TaskManager::Init()");
+  std::cout << "YAML Config file is " << fYamlCfgFileName << std::endl;
   auto* man = TaskManager::GetInstance();
   auto* chain = man->GetChain();
 
