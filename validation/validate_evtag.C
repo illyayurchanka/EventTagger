@@ -1,27 +1,4 @@
-/**
- * validate_evtag.C — consistency check of two EventTagEncoder outputs against the AnalysisTree input.
- *
- *   root -l -b -q 'validation/validate_evtag.C("at.root", "first.eventtag.root", "second.eventtag.root",
- *                                             "validation/first.yaml", "validation/second.yaml", "out")'
- *
- * first  = config with one tag   {nSTS}           (20 bins [0, 500])
- * second = config with two tags  {phiRP, nSTS}    (phiRP 30 bins [0, 2pi], nSTS as in first)
- *
- * The ET (EventTag) trees are added as friends of the AT (AnalysisTree) tree, so entry i of
- * the AT tree and entry i of each ET tree are read together.
- *
- * Integer form of a tag: the tag text from FormatTag read as a decimal number. FormatTag writes
- * two digits per element in config order, FIRST ELEMENT MOST SIGNIFICANT; element k of n is
- *   (T / 100^(n-1-k)) % 100.
- * second.yaml lists phiRP first and nSTS last:  {phiRP=4, nSTS=7} -> "0407" -> 407, so the
- * spec's formulas hold:  nSTS = T2 % 100,  phiRP = T2 % 1e4 / 1e2.
- * Both the spec formulas and the generic, config-driven extraction are checked.
- *
- * Writes <out>/nsts_vs_category.{pdf,png} and <out>/phirp_vs_category.{pdf,png}.
- * Prints "VALIDATION PASSED" when every check is 0, "VALIDATION FAILED" otherwise.
- */
-
-#include "EventTagCommon.hpp"
+#include "format/EventTagFormat.hpp"
 
 #include <AnalysisTree/Configuration.hpp>
 #include <AnalysisTree/Detector.hpp>
@@ -38,17 +15,15 @@
 #include <TTree.h>
 
 #include <cstdio>
-#include <iostream>
-#include <map>
 #include <memory>
 #include <string>
 #include <vector>
 
 R__LOAD_LIBRARY(libAnalysisTreeBase)
+R__LOAD_LIBRARY(libEventTag)
 
 namespace {
 
-// element k (0 = first in config) of an n-element tag in integer form
 long long TagElement(long long t, int k, int n) {
   long long div = 1;
   for (int i = 0; i < n - 1 - k; ++i) div *= 100;
@@ -60,7 +35,7 @@ struct EtFile {
   TTree* tree{nullptr};
   std::vector<int>* evtag{nullptr};
   AnalysisTree::EventHeader* header{nullptr};
-  std::vector<int> header_ids;// field id of evtag_<name> in EventTag, config order
+  std::vector<int> header_ids;
 };
 
 EtFile OpenEt(const std::string& path, const Config& cfg) {
@@ -75,7 +50,6 @@ EtFile OpenEt(const std::string& path, const Config& cfg) {
   return et;
 }
 
-// single-hue sequential palette, light -> dark blue (magnitude = event count)
 void SetBluePalette() {
   const int n = 3;
   double stops[n] = {0., 0.5, 1.};
@@ -84,7 +58,6 @@ void SetBluePalette() {
   gStyle->SetNumberContours(99);
 }
 
-// histogram of raw value (y) vs category (x), with a dashed line through the bin centres
 void SavePlot(TH2D& h, const Tag& tag, const std::string& out_base) {
   TCanvas c("c", "", 800, 600);
   c.SetRightMargin(0.14);
@@ -92,7 +65,7 @@ void SavePlot(TH2D& h, const Tag& tag, const std::string& out_base) {
   c.SetGridx(false);
   c.SetGridy(false);
   h.SetStats(false);
-  h.SetMinimum(0.5);// empty cells stay white
+  h.SetMinimum(0.5);
   h.Draw("COLZ");
 
   const int nbins = int(tag.edges.size()) - 1;
@@ -113,14 +86,13 @@ void SavePlot(TH2D& h, const Tag& tag, const std::string& out_base) {
   c.SaveAs((out_base + ".png").c_str());
 }
 
-}  // namespace
+}
 
 int validate_evtag(const std::string& at_path, const std::string& first_path, const std::string& second_path,
                    const std::string& first_cfg_path, const std::string& second_cfg_path, const std::string& out_dir) {
   gStyle->SetOptTitle(true);
   SetBluePalette();
   const Config cfg1 = ReadConfig(first_cfg_path), cfg2 = ReadConfig(second_cfg_path);
-  // position of each tag inside second, from the config (not assumed)
   const int k_sts = cfg2.tags.size() == 2 && cfg2.tags[1].name == cfg1.tags[0].name ? 1 : 0;
   const int k_phi = 1 - k_sts;
   if (cfg1.tags.size() != 1 || cfg2.tags.size() != 2 || cfg2.tags[k_sts].name != cfg1.tags[0].name ||
@@ -131,7 +103,6 @@ int validate_evtag(const std::string& at_path, const std::string& first_path, co
   std::printf("second.eventtag.root tag order: %s (element 0, most significant), %s (element 1)\n",
               cfg2.tags[0].name.c_str(), cfg2.tags[1].name.c_str());
 
-  // ---- AT input
   std::unique_ptr<TFile> at_file(TFile::Open(at_path.c_str(), "READ"));
   if (!at_file || at_file->IsZombie()) throw std::runtime_error("cannot open " + at_path);
   auto* at = at_file->Get<TTree>(cfg1.tree.c_str());
@@ -140,7 +111,6 @@ int validate_evtag(const std::string& at_path, const std::string& first_path, co
   const int id_M = at_conf->GetBranchConfig(tag_sts.branch).GetFieldId(tag_sts.field);
   const int id_psi = at_conf->GetBranchConfig(tag_phi.branch).GetFieldId(tag_phi.field);
 
-  // ---- ET outputs, as friends of AT
   EtFile et1 = OpenEt(first_path, cfg1), et2 = OpenEt(second_path, cfg2);
   const Long64_t n = at->GetEntries();
   std::printf("entries: AT %lld, first %lld, second %lld\n", n, et1.tree->GetEntries(), et2.tree->GetEntries());
@@ -148,7 +118,7 @@ int validate_evtag(const std::string& at_path, const std::string& first_path, co
 
   at->AddFriend(et1.tree, "ET1");
   at->AddFriend(et2.tree, "ET2");
-  at->SetBranchStatus("*", false);// only the branches we need (the AT file is ~250 MB unpacked)
+  at->SetBranchStatus("*", false);
   for (const char* b : {"RecEventHeader.*", "SimEventHeader.*", "VtxTracks.*"}) at->SetBranchStatus(b, true);
   et1.tree->SetBranchStatus("*", true);
   et2.tree->SetBranchStatus("*", true);
@@ -158,7 +128,7 @@ int validate_evtag(const std::string& at_path, const std::string& first_path, co
   at->SetBranchAddress((tag_sts.branch + ".").c_str(), &rec);
   at->SetBranchAddress((tag_phi.branch + ".").c_str(), &sim);
   at->SetBranchAddress("VtxTracks.", &vtx);
-  for (EtFile* et : {&et1, &et2}) {// read through the friend: at->GetEntry(i) loads entry i of both ET trees
+  for (EtFile* et : {&et1, &et2}) {
     et->tree->SetBranchAddress("evtag", &et->evtag);
     et->tree->SetBranchAddress("EventTag.", &et->header);
   }
@@ -169,14 +139,14 @@ int validate_evtag(const std::string& at_path, const std::string& first_path, co
   TH2D h_phi("h_phi", "second.eventtag.root: #Psi_{RP} vs category;phiRP category = (second % 10000) / 100;#Psi_{RP} (SimEventHeader.psi_RP) [rad]",
              nb_phi + 2, -0.5, nb_phi + 1.5, 120, tag_phi.edges.front(), tag_phi.edges.back());
 
-  int bad_first_vs_second = 0;    // first nSTS  != second nSTS element   (generic extraction from the config order)
-  int spec_first_vs_second = 0;   // first       != T2 % 100              (spec formula)
-  int spec_phi = 0;               // phiRP element != T2 % 1e4 / 1e2      (spec formula)
-  int bad_bin_sts = 0, bad_bin_phi = 0;// category != Tag::Bin(raw value from AT)
-  int bad_header = 0;             // EventTag. field != evtag vector element
-  int bad_roundtrip = 0;          // ParseTag(FormatTag(v)) != v, or integer form != element by element
-  int bad_nvtx = 0;               // RecEventHeader.M != number of VtxTracks
-  int under_over = 0;             // events in underflow/overflow (allowed, just reported)
+  int bad_first_vs_second = 0;
+  int spec_first_vs_second = 0;
+  int spec_phi = 0;
+  int bad_bin_sts = 0, bad_bin_phi = 0;
+  int bad_header = 0;
+  int bad_roundtrip = 0;
+  int bad_nvtx = 0;
+  int under_over = 0;
 
   for (Long64_t i = 0; i < n; ++i) {
     at->GetEntry(i);
@@ -190,19 +160,16 @@ int validate_evtag(const std::string& at_path, const std::string& first_path, co
     for (std::size_t k = 0; k < v1.size(); ++k) bad_header += et1.header->GetField<int>(et1.header_ids[k]) != v1[k];
     for (std::size_t k = 0; k < v2.size(); ++k) bad_header += et2.header->GetField<int>(et2.header_ids[k]) != v2[k];
 
-    // integer form of the tags, from the text format written by FormatTag ("0704" -> 704)
     const std::string s1 = FormatTag(v1), s2 = FormatTag(v2);
     const long long T1 = std::stoll(s1), T2 = std::stoll(s2);
     if (ParseTag(s1) != v1 || ParseTag(s2) != v2) ++bad_roundtrip;
     if (TagElement(T2, 0, 2) != v2[0] || TagElement(T2, 1, 2) != v2[1]) ++bad_roundtrip;
 
-    // step 5 of the spec: first == second % 100; step 7: phiRP = second % 1e4 / 1e2
     const long long sts_cat = TagElement(T2, k_sts, 2), phi_cat = TagElement(T2, k_phi, 2);
     if (T1 != sts_cat) ++bad_first_vs_second;
     if (T1 != T2 % 100) ++spec_first_vs_second;
     if (phi_cat != (T2 % 10000) / 100) ++spec_phi;
 
-    // independent recomputation of the bin from the AT value
     if (T1 != tag_sts.Bin(M)) ++bad_bin_sts;
     if (phi_cat != tag_phi.Bin(psi)) ++bad_bin_phi;
     if (T1 == 0 || T1 == nb_sts + 1 || phi_cat == 0 || phi_cat == nb_phi + 1) ++under_over;
