@@ -1,28 +1,42 @@
 #include "format/EventTagFormat.hpp"
 
-std::string FormatTag(const std::vector<int>& bins) {
-  std::string s;
-  s.reserve(bins.size() * kTagDigits);
-  for (const int b : bins) {
-    if (b < 0 || b > kMaxTagBin)
-      throw std::out_of_range("FormatTag: bin index " + std::to_string(b) + " does not fit in " +
-                              std::to_string(kTagDigits) + " digits");
-    s += char('0' + b / 10);
-    s += char('0' + b % 10);
-  }
+#include <cmath>
+#include <stdexcept>
+
+std::string FormatTag(const Config& cfg, ULong64_t tag) {
+  const std::size_t width = cfg.tags.size() * kTagDigits;
+  std::string s(width, '0');
+  for (std::size_t i = width; i-- > 0; tag /= 10) s[i] = char('0' + tag % 10);
+  if (tag != 0)
+    throw std::out_of_range("FormatTag: tag does not fit in " + std::to_string(width) + " digits");
   return s;
 }
 
-std::vector<int> ParseTag(const std::string& text) {
-  const auto first = text.find_first_not_of(" \t\r\n");
-  if (first == std::string::npos) throw std::runtime_error("empty tag");
-  const std::string s = text.substr(first, text.find_last_not_of(" \t\r\n") - first + 1);
-  for (const char ch : s)
-    if (ch < '0' || ch > '9') throw std::runtime_error("tag '" + text + "': only digits allowed (format XXYYZZ...)");
-  if (s.size() % kTagDigits != 0)
-    throw std::runtime_error("tag '" + text + "': length " + std::to_string(s.size()) + " is not a multiple of " +
-                             std::to_string(kTagDigits) + " (format XXYYZZ...)");
-  std::vector<int> bins;
-  for (std::size_t i = 0; i < s.size(); i += kTagDigits) bins.push_back((s[i] - '0') * 10 + (s[i + 1] - '0'));
-  return bins;
+ULong64_t ParseTag(const Config& cfg, const std::string& text) {
+  const std::size_t n = cfg.tags.size();
+  if (text.size() != n * kTagDigits)
+    throw std::runtime_error("tag '" + text + "': " + std::to_string(text.size()) + " digits, the config's " +
+                             std::to_string(n) + " tags need exactly " + std::to_string(n * kTagDigits) +
+                             " (two digits per tag)");
+  for (const char ch : text)
+    if (ch < '0' || ch > '9') throw std::runtime_error("tag '" + text + "': only digits allowed (two digits per tag)");
+  ULong64_t tag = 0;
+  for (std::size_t k = 0; k < n; ++k) {
+    const int bin = (text[k * kTagDigits] - '0') * 10 + (text[k * kTagDigits + 1] - '0');
+    const int max_bin = int(cfg.tags[k].edges.size());
+    if (bin > max_bin)
+      throw std::runtime_error("tag '" + text + "': bin " + std::to_string(bin) + " of tag '" + cfg.tags[k].name +
+                               "' is above its overflow bin " + std::to_string(max_bin));
+    tag = tag * 100 + ULong64_t(bin);
+  }
+  return tag;
+}
+
+double TagDistance(ULong64_t a, ULong64_t b) {
+  double sum = 0.;
+  for (; a != 0 || b != 0; a /= 100, b /= 100) {
+    const double d = double(a % 100) - double(b % 100);
+    sum += d * d;
+  }
+  return std::sqrt(sum);
 }

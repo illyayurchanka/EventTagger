@@ -1,8 +1,11 @@
 #ifndef EVENTTAGGER_EVENTTAGDECODE_HPP
 #define EVENTTAGGER_EVENTTAGDECODE_HPP
 
+#include <array>
+#include <cstddef>
 #include <string>
-#include <vector>
+
+#include <RtypesCore.h>
 
 #include "config/EventTagConfig.hpp"
 
@@ -13,9 +16,11 @@ struct DecodedTag {
   bool underflow{false}, overflow{false};
 };
 
-DecodedTag DecodeBin(const Tag& tag, int bin);
+int BinOf(const Config& cfg, ULong64_t tag, std::size_t k);
 
-std::vector<DecodedTag> Decode(const Config& cfg, const std::vector<int>& bins);
+std::array<int, kMaxTags> Bins(const Config& cfg, ULong64_t tag);
+
+DecodedTag DecodeBin(const Tag& tag, int bin);
 
 std::string Describe(const DecodedTag& d);
 

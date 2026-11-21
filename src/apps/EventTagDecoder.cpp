@@ -43,9 +43,10 @@ int main(int argc, char** argv) {
     size_t width = 0;
     for (const auto& t : cfg.tags) width = std::max(width, t.branch.size() + t.field.size() + 1);
     for (const auto& text : tags) {
-      const auto dec = Decode(cfg, ParseTag(text));
+      const auto bins = Bins(cfg, ParseTag(cfg, text));
       std::cout << "tag " << text << "\n";
-      for (const auto& d : dec) {
+      for (std::size_t k = 0; k < cfg.tags.size(); ++k) {
+        const DecodedTag d = DecodeBin(cfg.tags[k], bins[k]);
         const std::string src = d.tag->branch + "." + d.tag->field;
         std::cout << "  " << src << std::string(width - src.size() + 2, ' ') << Describe(d) << "\n";
       }

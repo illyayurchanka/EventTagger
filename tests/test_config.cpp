@@ -82,15 +82,16 @@ TEST_CASE("valid: edges win over range + width") {
   CheckEdges(c.tags[0].edges, {0, 5, 7});
 }
 
-TEST_CASE("valid: range with a non-integer number of widths, negative range") {
+TEST_CASE("valid: negative range, width that divides it up to rounding") {
   CheckEdges(Read("r1", "tags:\n  - {branch: B, field: x, range: [-1.0, 1.0], width: 0.25}\n").tags[0].edges,
              {-1, -0.75, -0.5, -0.25, 0, 0.25, 0.5, 0.75, 1});
-  CheckEdges(Read("r2", "tags:\n  - {branch: B, field: x, range: [0, 1], width: 0.3}\n").tags[0].edges, {0, 0.3, 0.6, 0.9});
+  CheckEdges(Read("r2", "tags:\n  - {branch: B, field: x, range: [0, 0.3], width: 0.1}\n").tags[0].edges, {0, 0.1, 0.2, 0.3});
 }
 
-TEST_CASE("valid: 98 bins, the most a 2-digit tag holds, and 9 tags") {
+TEST_CASE("valid: 98 bins, the most a 2-digit tag holds, and kMaxTags tags") {
+  CHECK(kMaxTags == 9);
   CHECK(Read("bins98", "tags:\n  - {branch: B, field: x, range: [0, 98], width: 1}\n").tags[0].edges.size() == 99);
-  CHECK(Read("tags9", NTags(9)).tags.size() == 9);
+  CHECK(Read("tags9", NTags(kMaxTags)).tags.size() == std::size_t(kMaxTags));
 }
 
 TEST_CASE("invalid: missing or empty tags") {
@@ -101,8 +102,21 @@ TEST_CASE("invalid: missing or empty tags") {
 }
 
 TEST_CASE("invalid: 10 or more tags") {
-  Rejects("tags10", NTags(10), "no more than 9 tags are supported");
+  Rejects("tags10", NTags(kMaxTags + 1), "no more than 9 tags are supported");
   Rejects("tags12", NTags(12), "no more than 9 tags are supported");
+}
+
+TEST_CASE("invalid: duplicate tag names") {
+  Rejects("dup_name", "tags:\n  - {name: b, branch: B, field: x, edges: [0, 1]}\n  - {name: b, branch: B, field: y, edges: [0, 1]}\n",
+          "duplicate tag name 'b'");
+  Rejects("dup_field", "tags:\n  - {branch: B, field: x, edges: [0, 1]}\n  - {branch: C, field: x, edges: [0, 1]}\n",
+          "duplicate tag name 'x'");
+}
+
+TEST_CASE("invalid: width that does not divide the range") {
+  Rejects("uneven", "tags:\n  - {name: r, branch: B, field: x, range: [0, 1], width: 0.3}\n",
+          "tag 'r': width 0.300000 does not divide the range evenly");
+  Rejects("uneven_big", "tags:\n  - {name: r, branch: B, field: x, range: [0, 16], width: 3}\n", "does not divide the range evenly");
 }
 
 TEST_CASE("invalid: more than 98 bins") {

@@ -4,6 +4,19 @@
 #include <sstream>
 #include <stdexcept>
 
+int BinOf(const Config& cfg, ULong64_t tag, std::size_t k) {
+  const std::size_t n = cfg.tags.size();
+  if (k >= n) throw std::out_of_range("BinOf: tag index " + std::to_string(k) + ", config defines " + std::to_string(n) + " tags");
+  for (std::size_t i = k + 1; i < n; ++i) tag /= 100;
+  return int(tag % 100);
+}
+
+std::array<int, kMaxTags> Bins(const Config& cfg, ULong64_t tag) {
+  std::array<int, kMaxTags> bins{};
+  for (std::size_t k = cfg.tags.size(); k-- > 0; tag /= 100) bins[k] = int(tag % 100);
+  return bins;
+}
+
 DecodedTag DecodeBin(const Tag& tag, int bin) {
   const int n = int(tag.edges.size()) - 1;
   if (bin < 0 || bin > n + 1)
@@ -17,14 +30,6 @@ DecodedTag DecodeBin(const Tag& tag, int bin) {
   d.lo = d.underflow ? -inf : tag.edges[bin - 1];
   d.hi = d.overflow ? inf : tag.edges[bin];
   return d;
-}
-
-std::vector<DecodedTag> Decode(const Config& cfg, const std::vector<int>& bins) {
-  if (bins.size() != cfg.tags.size())
-    throw std::runtime_error("tag has " + std::to_string(bins.size()) + " indices, config defines " + std::to_string(cfg.tags.size()) + " tags");
-  std::vector<DecodedTag> out;
-  for (size_t k = 0; k < bins.size(); ++k) out.push_back(DecodeBin(cfg.tags[k], bins[k]));
-  return out;
 }
 
 std::string Describe(const DecodedTag& d) {
