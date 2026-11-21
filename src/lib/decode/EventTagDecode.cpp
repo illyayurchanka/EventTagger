@@ -5,7 +5,7 @@
 #include <stdexcept>
 
 DecodedBin DecodeBin(const TagAxis& axis, int bin) {
-  const int n = int(axis.edges.size()) - 1;
+  const int n = static_cast<int>(axis.edges.size()) - 1;
   if (bin < 0 || bin > n + 1)
     throw std::runtime_error("axis '" + axis.name + "': bin index " + std::to_string(bin) + " outside 0.." + std::to_string(n + 1));
   constexpr double inf = std::numeric_limits<double>::infinity();

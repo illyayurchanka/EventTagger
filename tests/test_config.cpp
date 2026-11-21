@@ -91,7 +91,7 @@ TEST_CASE("valid: negative range, width that divides it up to rounding") {
 TEST_CASE("valid: 98 bins, the most a 2-digit tag holds, and kMaxAxes tags") {
   CHECK(kMaxAxes == 9);
   CHECK(Read("bins98", "tags:\n  - {branch: B, field: x, range: [0, 98], width: 1}\n").axes[0].edges.size() == 99);
-  CHECK(Read("tags9", NAxes(kMaxAxes)).axes.size() == std::size_t(kMaxAxes));
+  CHECK(Read("tags9", NAxes(kMaxAxes)).axes.size() == static_cast<std::size_t>(kMaxAxes));
 }
 
 TEST_CASE("invalid: missing or empty tags") {

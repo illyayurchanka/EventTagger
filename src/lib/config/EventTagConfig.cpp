@@ -28,7 +28,7 @@ Config ReadConfig(const std::string& path) {
 
     const YAML::Node entries = t["tags"];
     if (!entries || !entries.IsSequence() || entries.size() == 0) throw std::runtime_error("no 'tags' list");
-    if (entries.size() > std::size_t(kMaxAxes))
+    if (entries.size() > static_cast<std::size_t>(kMaxAxes))
       throw std::runtime_error("no more than " + std::to_string(kMaxAxes) + " tags are supported");
 
     std::set<std::string> names;
@@ -58,14 +58,14 @@ Config ReadConfig(const std::string& path) {
         if (std::abs(q - std::round(q)) > 1e-9 * q)
           throw std::runtime_error("tag '" + axis.name + "': width " + std::to_string(w) +
                                    " does not divide the range evenly");
-        const int n = int(std::lround(q));
+        const int n = static_cast<int>(std::lround(q));
         for (int i = 0; i <= n; ++i) axis.edges.push_back(r[0] + i * w);
       }
       if (axis.edges.size() < 2 ||
           std::any_of(axis.edges.begin(), axis.edges.end(), [](double e) { return !std::isfinite(e); }) ||
           std::adjacent_find(axis.edges.begin(), axis.edges.end(), std::greater_equal<double>()) != axis.edges.end())
         throw std::runtime_error("tag '" + axis.name + "' needs sorted edges or range + width");
-      if (int(axis.edges.size()) - 1 > kMaxBin - 1)
+      if (static_cast<int>(axis.edges.size()) - 1 > kMaxBin - 1)
         throw std::runtime_error("tag '" + axis.name + "' has " + std::to_string(axis.edges.size() - 1) +
                                  " bins; at most " + std::to_string(kMaxBin - 1) + " fit in a 2-digit tag");
       if (!names.insert(axis.name).second) throw std::runtime_error("duplicate tag name '" + axis.name + "'");

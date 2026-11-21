@@ -62,7 +62,7 @@ void SavePlot(TH2D& h, const TagAxis& axis, const std::string& out_base) {
   h.SetMinimum(0.5);
   h.Draw("COLZ");
 
-  const int nbins = int(axis.edges.size()) - 1;
+  const int nbins = static_cast<int>(axis.edges.size()) - 1;
   TGraph centres;
   for (int i = 1; i <= nbins; ++i) centres.AddPoint(i, 0.5 * (axis.edges[i - 1] + axis.edges[i]));
   centres.SetLineStyle(2);
@@ -126,7 +126,7 @@ int validate_evtag(const std::string& at_path, const std::string& first_path, co
     et->tree->SetBranchAddress(kTagBranch, &et->evtag);
   }
 
-  const int nb_sts = int(axis_sts.edges.size()) - 1, nb_phi = int(axis_phi.edges.size()) - 1;
+  const int nb_sts = static_cast<int>(axis_sts.edges.size()) - 1, nb_phi = static_cast<int>(axis_phi.edges.size()) - 1;
   TH2D h_sts("h_sts", "first.eventtag.root: N_{STS tracks} vs category;nSTS category (first);N_{STS tracks} (RecEventHeader.M)",
              nb_sts + 2, -0.5, nb_sts + 1.5, 100, axis_sts.edges.front(), axis_sts.edges.back());
   TH2D h_phi("h_phi", "second.eventtag.root: #Psi_{RP} vs category;phiRP category = (second % 10000) / 100;#Psi_{RP} (SimEventHeader.psi_RP) [rad]",
@@ -144,7 +144,7 @@ int validate_evtag(const std::string& at_path, const std::string& first_path, co
     at->GetEntry(i);
     const int M = rec->GetField<int>(id_M);
     const double psi = sim->GetField<float>(id_psi);
-    if (M != int(vtx->GetNumberOfChannels())) ++bad_nvtx;
+    if (M != static_cast<int>(vtx->GetNumberOfChannels())) ++bad_nvtx;
 
     const ULong64_t T1 = et1->evtag, T2 = et2->evtag;
     if (ParseTag(cfg1, FormatTag(cfg1, T1)) != T1 || ParseTag(cfg2, FormatTag(cfg2, T2)) != T2) ++bad_roundtrip;
@@ -153,14 +153,14 @@ int validate_evtag(const std::string& at_path, const std::string& first_path, co
     const int sts_cat = BinOf(T2, cfg2.axes.size(), k_sts), phi_cat = BinOf(T2, cfg2.axes.size(), k_phi);
     if (first_cat != sts_cat) ++bad_first_vs_second;
     if (T1 != T2 % kAxisBase) ++spec_first_vs_second;
-    if (ULong64_t(phi_cat) != (T2 % (kAxisBase * kAxisBase)) / kAxisBase) ++spec_phi;
+    if (static_cast<ULong64_t>(phi_cat) != (T2 % (kAxisBase * kAxisBase)) / kAxisBase) ++spec_phi;
 
     if (first_cat != axis_sts.Bin(M)) ++bad_bin_sts;
     if (phi_cat != axis_phi.Bin(psi)) ++bad_bin_phi;
     if (first_cat == 0 || first_cat == nb_sts + 1 || phi_cat == 0 || phi_cat == nb_phi + 1) ++under_over;
 
-    h_sts.Fill(double(first_cat), M);
-    h_phi.Fill(double(phi_cat), psi);
+    h_sts.Fill(static_cast<double>(first_cat), M);
+    h_phi.Fill(static_cast<double>(phi_cat), psi);
   }
   at->ResetBranchAddresses();
   et1->tree->ResetBranchAddresses();

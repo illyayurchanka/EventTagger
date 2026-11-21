@@ -21,7 +21,7 @@ constexpr double kInf = std::numeric_limits<double>::infinity();
 std::string ConfigPath(int n) { return std::string(ET_CONFIG_DIR) + "/tags_" + std::to_string(n) + ".yaml"; }
 
 int ExpectedBin(const std::vector<double>& edges, double x) {
-  if (std::isnan(x)) return int(edges.size());
+  if (std::isnan(x)) return static_cast<int>(edges.size());
   int b = 0;
   for (double e : edges) b += e <= x;
   return b;
@@ -56,7 +56,7 @@ std::string Digits(const std::array<int, kMaxAxes>& bins, int n) {
 
 void RoundTrip(int n) {
   const Config cfg = ReadConfig(ConfigPath(n));
-  REQUIRE(cfg.axes.size() == size_t(n));
+  REQUIRE(cfg.axes.size() == static_cast<size_t>(n));
 
   std::vector<std::vector<double>> probes;
   size_t events = 0;
@@ -91,7 +91,7 @@ void RoundTrip(int n) {
 
     for (int k = 0; k < n; ++k) {
       const auto& e = cfg.axes[k].edges;
-      const int b = expected[k], nb = int(e.size()) - 1;
+      const int b = expected[k], nb = static_cast<int>(e.size()) - 1;
       CAPTURE(k);
       CAPTURE(values[k]);
       seen[k].insert(b);
@@ -110,7 +110,7 @@ void RoundTrip(int n) {
     CHECK_MESSAGE(seen[k].size() == cfg.axes[k].edges.size() + 1, "tag " << cfg.axes[k].name);
 
   std::array<int, kMaxAxes> top{};
-  for (int k = 0; k < n; ++k) top[k] = int(cfg.axes[k].edges.size());
+  for (int k = 0; k < n; ++k) top[k] = static_cast<int>(cfg.axes[k].edges.size());
   const ULong64_t max_tag = TagOf(top, n);
   CHECK(Bins(max_tag, cfg.axes.size()) == top);
   CHECK(ParseTag(cfg, FormatTag(cfg, max_tag)) == max_tag);

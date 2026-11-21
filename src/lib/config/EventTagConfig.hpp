@@ -8,7 +8,7 @@
 #include <AnalysisTree/Constants.hpp>
 #include "tag/EventTagLayout.hpp"
 
-constexpr int kMaxBin = int(kAxisBase) - 1;
+constexpr int kMaxBin = static_cast<int>(kAxisBase) - 1;
 
 struct TagAxis {
   std::string name, branch, field;
@@ -17,7 +17,7 @@ struct TagAxis {
   int field_id{0};
 
   int Bin(double x) const {
-    return int(std::upper_bound(edges.begin(), edges.end(), x) - edges.begin());
+    return static_cast<int>(std::upper_bound(edges.begin(), edges.end(), x) - edges.begin());
   }
 };
 

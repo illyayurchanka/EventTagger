@@ -71,13 +71,13 @@ void DrawVizAxis(const TagAxis& axis, TH1D& h) {
   const std::size_t n = axis.edges.size() - 1;
   const double x_lo = h.GetXaxis()->GetXmin(), x_hi = h.GetXaxis()->GetXmax();
   label(0.5 * (x_lo + axis.edges.front()), 0);
-  for (std::size_t b = 0; b < n; ++b) label(0.5 * (axis.edges[b] + axis.edges[b + 1]), int(b + 1));
-  label(0.5 * (axis.edges.back() + x_hi), int(n + 1));
+  for (std::size_t b = 0; b < n; ++b) label(0.5 * (axis.edges[b] + axis.edges[b + 1]), static_cast<int>(b + 1));
+  label(0.5 * (axis.edges.back() + x_hi), static_cast<int>(n + 1));
 }
 
 void DrawViz(const Config& cfg, std::vector<std::unique_ptr<TH1D>>& hists, const std::string& out_dir) {
-  const int n = int(cfg.axes.size());
-  const int cols = int(std::ceil(std::sqrt(double(n))));
+  const int n = static_cast<int>(cfg.axes.size());
+  const int cols = static_cast<int>(std::ceil(std::sqrt(static_cast<double>(n))));
   const int rows = (n + cols - 1) / cols;
   TCanvas c("evtag_viz", "EventTag binning", 600 * cols, 450 * rows);
   c.Divide(cols, rows);

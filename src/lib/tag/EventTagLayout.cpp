@@ -7,11 +7,11 @@ int BinOf(ULong64_t tag, std::size_t n_axes, std::size_t k) {
   if (k >= n_axes)
     throw std::out_of_range("BinOf: axis index " + std::to_string(k) + ", tag has " + std::to_string(n_axes) + " axes");
   for (std::size_t i = k + 1; i < n_axes; ++i) tag /= kAxisBase;
-  return int(tag % kAxisBase);
+  return static_cast<int>(tag % kAxisBase);
 }
 
 std::array<int, kMaxAxes> Bins(ULong64_t tag, std::size_t n_axes) {
   std::array<int, kMaxAxes> bins{};
-  for (std::size_t k = n_axes; k-- > 0; tag /= kAxisBase) bins[k] = int(tag % kAxisBase);
+  for (std::size_t k = n_axes; k-- > 0; tag /= kAxisBase) bins[k] = static_cast<int>(tag % kAxisBase);
   return bins;
 }

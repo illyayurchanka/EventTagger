@@ -14,7 +14,7 @@ TEST_CASE("task config: 1, 2, 7, 8, 9 tags load") {
     CAPTURE(n);
     EventTagTask task;
     task.SetYamlCfg(ConfigPath(n));
-    CHECK(task.GetConfig().axes.size() == size_t(n));
+    CHECK(task.GetConfig().axes.size() == static_cast<size_t>(n));
   }
 }
 
