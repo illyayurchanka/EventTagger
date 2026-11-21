@@ -59,7 +59,8 @@ Config ReadConfig(const std::string& path) {
           throw std::runtime_error("tag '" + axis.name + "': width " + std::to_string(w) +
                                    " does not divide the range evenly");
         const int n = static_cast<int>(std::lround(q));
-        for (int i = 0; i <= n; ++i) axis.edges.push_back(r[0] + i * w);
+        for (int i = 0; i < n; ++i) axis.edges.push_back(r[0] + i * w);
+        axis.edges.push_back(r[1]);
       }
       if (axis.edges.size() < 2 ||
           std::any_of(axis.edges.begin(), axis.edges.end(), [](double e) { return !std::isfinite(e); }) ||

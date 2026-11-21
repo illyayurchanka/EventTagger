@@ -1,4 +1,0 @@
-input:
-  tree: rTree
-tags:
-  - {name: b,       branch: SimEventHeader, field: b,          range: [0.0, 16.0], width: 2.0}

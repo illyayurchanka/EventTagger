@@ -1,81 +1,44 @@
-set(ET_CONFIG_DIR ${CMAKE_CURRENT_SOURCE_DIR}/configs)
 set(ET_WORK_DIR ${CMAKE_CURRENT_BINARY_DIR}/work)
 file(MAKE_DIRECTORY ${ET_WORK_DIR})
-set(ET_TAG_COUNTS 1 2 7 8 9)
 
-function(et_test_exe name lib)
-  add_executable(${name} ${name}.cpp)
-  target_compile_definitions(${name} PRIVATE ET_CONFIG_DIR="${ET_CONFIG_DIR}")
-  target_link_directories(${name} PRIVATE ${ROOT_LIBRARY_DIR})
-  target_link_libraries(${name} PRIVATE ${lib})
-  set_target_properties(${name} PROPERTIES BUILD_RPATH "${AnalysisTree_LIBRARY_DIR}")
+add_library(et_test_common STATIC common/TestMain.cpp common/TestFiles.cpp common/TestTree.cpp)
+target_include_directories(et_test_common PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/common)
+target_compile_definitions(et_test_common PUBLIC ET_WORK_DIR="${ET_WORK_DIR}")
+target_link_directories(et_test_common PUBLIC ${ROOT_LIBRARY_DIR})
+target_link_libraries(et_test_common PUBLIC EventTagger::EventTag)
+
+function(et_add_tests category)
+  cmake_parse_arguments(ET "" "" "SOURCES;LIBS" ${ARGN})
+  set(exe test_${category})
+  add_executable(${exe} ${ET_SOURCES})
+  target_link_libraries(${exe} PRIVATE et_test_common ${ET_LIBS})
+  set_target_properties(${exe} PROPERTIES BUILD_RPATH "${AnalysisTree_LIBRARY_DIR};${EVENTTAGGER_OUTPUT_DIR}")
+  add_test(NAME ${category} COMMAND ${exe} "--test-case-exclude=todo:*" --no-skipped-summary)
+  add_test(NAME ${category}.todo COMMAND ${exe} "--test-case=todo:*")
+  set_tests_properties(${category} PROPERTIES LABELS ${category} ENVIRONMENT "${ET_TASK_ENV}")
+  set_tests_properties(${category}.todo PROPERTIES LABELS "${category};todo" ENVIRONMENT "${ET_TASK_ENV}"
+                       SKIP_REGULAR_EXPRESSION "test cases:[ ]+0 \\|")
 endfunction()
 
-et_test_exe(test_config EventTagger::EventTag)
-add_test(NAME config COMMAND test_config)
-set_tests_properties(config PROPERTIES LABELS config)
+et_add_tests(common SOURCES common/test_common.cpp)
 
-et_test_exe(test_codec EventTagger::EventTag)
-foreach(n ${ET_TAG_COUNTS})
-  add_test(NAME codec.lib.tags_${n} COMMAND test_codec "--test-case=codec tags_${n}")
+foreach(category config input tag format codec output)
+  if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/${category}/CMakeLists.txt)
+    add_subdirectory(${category})
+  endif()
 endforeach()
-add_test(NAME codec.lib.tags_10_rejected COMMAND test_codec "--test-case=codec tags_10 is rejected")
-add_test(NAME codec.lib.errors COMMAND test_codec "--test-case=codec errors")
-get_property(ET_LIB_TESTS DIRECTORY PROPERTY TESTS)
-list(FILTER ET_LIB_TESTS INCLUDE REGEX "^codec\\.lib\\.")
-set_tests_properties(${ET_LIB_TESTS} PROPERTIES LABELS codec)
 
 if(NOT EVENTTAGGER_BUILD_TASK)
   message(STATUS "EventTagger tests: EVENTTAGGER_BUILD_TASK=OFF, task tests skipped")
   return()
 endif()
 
-et_test_exe(test_task_config EventTagger::Task)
-add_test(NAME codec.task.config COMMAND test_task_config)
-set_tests_properties(codec.task.config PROPERTIES LABELS "codec;task")
-
-set(ET_EXAMPLE_DIR "${PROJECT_SOURCE_DIR}/../example_data" CACHE PATH "folder with the AnalysisTree files for the task tests")
-file(GLOB ET_EXAMPLE_FILES "${ET_EXAMPLE_DIR}/*/*.analysistree.root")
-find_program(ET_ROOT_EXE root HINTS ${ROOT_BINDIR})
-if(NOT ET_EXAMPLE_FILES OR NOT ET_ROOT_EXE)
-  message(WARNING "EventTagger tests: no *.analysistree.root under ${ET_EXAMPLE_DIR} or no root executable, "
-                  "task round-trip tests skipped")
-  return()
+if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/task/CMakeLists.txt)
+  add_subdirectory(task)
 endif()
-list(SORT ET_EXAMPLE_FILES)
-string(REPLACE ";" "\n" ET_LIST_TEXT "${ET_EXAMPLE_FILES}")
-file(WRITE ${ET_WORK_DIR}/example.list "${ET_LIST_TEXT}\n")
-set(ET_MACRO ${PROJECT_SOURCE_DIR}/macro/run_evtag.C)
 
-et_test_exe(check_task EventTagger::EventTag)
-foreach(n ${ET_TAG_COUNTS})
-  set(out ${ET_WORK_DIR}/task_tags_${n})
-  set(enc ${ET_WORK_DIR}/encoder_tags_${n})
-  add_test(NAME codec.task.tags_${n}.run COMMAND ${ET_ROOT_EXE} -l -b -q
-           "${ET_MACRO}(\"${ET_CONFIG_DIR}/tags_${n}.yaml\",\"${ET_WORK_DIR}/example.list\",\"${out}\")")
-  set_tests_properties(codec.task.tags_${n}.run PROPERTIES ENVIRONMENT "${ET_TASK_ENV}" LABELS "codec;task"
-                       PASS_REGULAR_EXPRESSION "EventTagTask: tagged [0-9]+ events" FIXTURES_SETUP task_tags_${n})
-  set(check_args ${ET_CONFIG_DIR}/tags_${n}.yaml ${ET_WORK_DIR}/example.list ${out})
-  if(TARGET EventTagEncoder)
-    add_test(NAME codec.task.tags_${n}.encode COMMAND EventTagEncoder -i ${ET_CONFIG_DIR}/tags_${n}.yaml
-             -f ${ET_WORK_DIR}/example.list -o ${enc})
-    set_tests_properties(codec.task.tags_${n}.encode PROPERTIES LABELS "codec;task" FIXTURES_SETUP task_tags_${n})
-    list(APPEND check_args ${enc})
-  endif()
-  add_test(NAME codec.task.tags_${n}.check COMMAND check_task ${check_args})
-  set_tests_properties(codec.task.tags_${n}.check PROPERTIES LABELS "codec;task" FIXTURES_REQUIRED task_tags_${n})
-endforeach()
-
-et_test_exe(check_cross_task EventTagger::Task)
-foreach(order after before)
-  add_test(NAME task.cross.${order} COMMAND check_cross_task ${ET_CONFIG_DIR}/tags_7.yaml ${ET_WORK_DIR}/example.list
-           ${ET_WORK_DIR}/cross_${order} ${order})
-  set_tests_properties(task.cross.${order} PROPERTIES ENVIRONMENT "${ET_TASK_ENV}" LABELS task)
-endforeach()
-
-add_test(NAME codec.task.tags_10_rejected COMMAND ${CMAKE_COMMAND}
-         -DROOT_EXE=${ET_ROOT_EXE} -DMACRO=${ET_MACRO} -DCONFIG=${ET_CONFIG_DIR}/tags_10.yaml
-         -DLIST=${ET_WORK_DIR}/example.list -DOUT=${ET_WORK_DIR}/task_tags_10
-         "-DEXPECT_OUT=run_evtag: config .*tags_10.yaml: no more than 9 tags are supported"
-         -P ${CMAKE_CURRENT_SOURCE_DIR}/expect_task_fail.cmake)
-set_tests_properties(codec.task.tags_10_rejected PROPERTIES ENVIRONMENT "${ET_TASK_ENV}" LABELS "codec;task")
+add_test(NAME build.task_off COMMAND ${CMAKE_COMMAND}
+         -DSOURCE_DIR=${PROJECT_SOURCE_DIR} -DBINARY_DIR=${ET_WORK_DIR}/build_task_off
+         -DCACHE_ARGS=-DAnalysisTree_DIR=${AnalysisTree_DIR}|-DROOT_DIR=${ROOT_DIR}|-Dyaml-cpp_DIR=${yaml-cpp_DIR}
+         -P ${CMAKE_CURRENT_SOURCE_DIR}/build_task_off.cmake)
+set_tests_properties(build.task_off PROPERTIES LABELS build TIMEOUT 900)

@@ -33,6 +33,7 @@ void TagFileWriter::Open(const std::string& path, const std::string& tree_name) 
 }
 
 void TagFileWriter::Fill(ULong64_t tag) {
+  if (!tree_) throw std::runtime_error("cannot write tag: no tag file is open");
   tag_ = tag;
   if (tree_->Fill() < 0) throw std::runtime_error("cannot write to " + path_);
 }
