@@ -24,6 +24,8 @@ std::string TreeBranchName(TTree& t, const std::string& b);
 
 double ReadField(const AnalysisTree::EventHeader& h, const TagAxis& axis);
 
+std::array<double, kMaxAxes> ReadValues(const AxisHeaders& headers, const Config& cfg);
+
 void ResolveFields(Config& cfg, const AnalysisTree::Configuration& conf);
 
 class TreeHeaders {

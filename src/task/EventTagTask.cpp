@@ -40,7 +40,7 @@ void EventTagTask::OpenTagFile() {
 
 void EventTagTask::Exec() {
   if (fChain->GetTreeNumber() != fTreeNumber) OpenTagFile();
-  fTag = Encode(fCfg, [this](const TagAxis& a, std::size_t k) { return ReadField(*fHeaders[k], a); });
+  fTag = Encode(fCfg, ReadValues(fHeaders, fCfg));
   fWriter.Fill(fTag);
   ++fEntries;
 }

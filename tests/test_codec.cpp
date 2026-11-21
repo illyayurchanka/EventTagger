@@ -75,10 +75,7 @@ void RoundTrip(int n) {
     }
     CAPTURE(j);
 
-    const ULong64_t tag = Encode(cfg, [&](const TagAxis& a, std::size_t k) {
-      CHECK(&a == &cfg.axes[k]);
-      return values[k];
-    });
+    const ULong64_t tag = Encode(cfg, values);
     CHECK(tag == TagOf(expected, n));
     REQUIRE(Bins(tag, cfg.axes.size()) == expected);
     for (int k = 0; k < n; ++k) CHECK(BinOf(tag, cfg.axes.size(), k) == expected[k]);

@@ -84,7 +84,7 @@ int main(int argc, char** argv) {
       for (Long64_t i = 0; i < n; ++i, ++total) {
         tree->GetEntry(i);
         task->tree->GetEntry(i);
-        const ULong64_t expected = Encode(cfg, [&h](const TagAxis& a, std::size_t k) { return ReadField(*h[k], a); });
+        const ULong64_t expected = Encode(cfg, ReadValues(h, cfg));
         EXPECT(task->tag == expected, path << " entry " << i << ": evtag " << task->tag << ", recomputed " << expected);
         if (compare) {
           enc->tree->GetEntry(i);

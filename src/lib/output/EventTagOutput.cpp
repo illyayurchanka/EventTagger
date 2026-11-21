@@ -64,7 +64,7 @@ EncodeResult EncodeFile(const std::string& in_path, const Config& cfg, const std
   const Long64_t n = tree->GetEntries();
   for (Long64_t i = 0; i < n; ++i) {
     tree->GetEntry(i);
-    out.Fill(Encode(resolved, [&h](const TagAxis& a, std::size_t k) { return ReadField(*h[k], a); }));
+    out.Fill(Encode(resolved, ReadValues(h, resolved)));
   }
   const std::string path = out.Path();
   out.Close();

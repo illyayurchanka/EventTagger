@@ -20,10 +20,10 @@ EventTagger/
               tag/EventTagLayout.hpp      kDigitsPerAxis, kAxisBase, kMaxAxes, AppendBin, BinOf, Bins (the ULong64_t digit layout)
               config/EventTagConfig.hpp   TagAxis, Config, ReadConfig (yaml-cpp)
               format/EventTagFormat.hpp   FormatTag, ParseTag ("070401")
-              encode/EventTagEncode.hpp   Encode (header-only, values -> one ULong64_t tag)
+              encode/EventTagEncode.hpp   Encode (values -> one ULong64_t tag)
               decode/EventTagDecode.hpp   DecodedBin, DecodeBin, Describe (bin index -> interval)
               distance/EventTagDistance.hpp   TagDistance
-              input/EventTagInput.hpp     ReadFileList, FindTree, TreeBranchName, ReadField, ResolveFields, TreeHeaders
+              input/EventTagInput.hpp     ReadFileList, FindTree, TreeBranchName, ReadField, ReadValues, ResolveFields, TreeHeaders
               output/EventTagOutput.hpp   TagFilePath, TagFileWriter, EncodeFile (the tag file, shared by encoder and task)
   src/task/   libEventTagTask (EventTagger::Task): EventTagTask.hpp/.cpp, EventTagLinkDef.h -> ROOT dictionary
   src/apps/   EventTagEncoder.cpp, EventTagDecoder.cpp, EventTagViz.cpp (argv parsing + printing),
@@ -380,8 +380,8 @@ A minimal program:
 #include "tag/EventTagLayout.hpp"      // AppendBin, BinOf, Bins
 
 const Config cfg = ReadConfig("config.yaml");
-const std::array<double, 3> values{13.0, 5.0, 42.0};                  // one value per tag, config order
-const ULong64_t tag = Encode(cfg, [&](const TagAxis&, std::size_t k) { return values[k]; });   // 70401
+const std::array<double, kMaxAxes> values{13.0, 5.0, 42.0};           // one value per axis, config order
+const ULong64_t tag = Encode(cfg, values);                            // 70401
 const std::string text = FormatTag(cfg, tag);                         // "070401"
 for (std::size_t k = 0; k < cfg.axes.size(); ++k)
   std::cout << Describe(DecodeBin(cfg.axes[k], BinOf(ParseTag(cfg, text), cfg.axes.size(), k))) << "\n";
@@ -391,7 +391,7 @@ The library API:
 - `ReadConfig`: reads and checks the config
 - `tag/EventTagLayout.hpp` (no config needed): `kDigitsPerAxis` (2), `kAxisBase` (100), `kMaxAxes` (9); `config/` adds `kMaxBin` (99)
 - `TagAxis::Bin(x)`: value → bin index on one axis
-- `Encode(cfg, read_value)`: a whole event → one `ULong64_t` tag; `read_value(const TagAxis&, std::size_t k)` returns the value for axis `k`. `AppendBin(tag, bin)` (`tag/`) is the step (`tag * 100 + bin`)
+- `Encode(cfg, values)`: a whole event → one `ULong64_t` tag; `values` is a `std::array<double, kMaxAxes>` with the value of axis `k` at index `k`. `ReadValues(headers, cfg)` (`input/`) reads that array from the event headers of the current entry. `AppendBin(tag, bin)` (`tag/`) is the step (`tag * 100 + bin`)
 - `BinOf(tag, n_axes, k)`: bin index of axis `k` of an `n_axes`-axis tag; `Bins(tag, n_axes)`: all indices as a `std::array<int, kMaxAxes>` (unused slots 0). Pass `cfg.axes.size()` as `n_axes`
 - `FormatTag(cfg, tag)` and `ParseTag(cfg, text)`: convert between a tag and its `"070401"` text form (exactly 2 digits per axis; `ParseTag` throws `std::runtime_error` on anything else)
 - `DecodeBin`, `Describe`: index → interval, and its text

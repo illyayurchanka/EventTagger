@@ -42,6 +42,12 @@ double ReadField(const AnalysisTree::EventHeader& h, const TagAxis& axis) {
   }
 }
 
+std::array<double, kMaxAxes> ReadValues(const AxisHeaders& headers, const Config& cfg) {
+  std::array<double, kMaxAxes> values{};
+  for (std::size_t k = 0; k < cfg.axes.size(); ++k) values[k] = ReadField(*headers[k], cfg.axes[k]);
+  return values;
+}
+
 void ResolveFields(Config& cfg, const AnalysisTree::Configuration& conf) {
   for (auto& axis : cfg.axes) {
     const auto& bc = conf.GetBranchConfig(axis.branch);
