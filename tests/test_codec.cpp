@@ -153,8 +153,8 @@ TEST_CASE("codec errors") {
   CHECK_THROWS_WITH(ParseTag(cfg2, "070401"), doctest::Contains("need exactly 4"));
   CHECK_THROWS_WITH(ParseTag(cfg2, " 0704"), doctest::Contains("need exactly 4"));
   CHECK_THROWS_WITH(ParseTag(cfg2, ""), doctest::Contains("need exactly 4"));
-  CHECK_THROWS_WITH(ParseTag(cfg2, "1000"), doctest::Contains("bin 10 of tag 'b' is above its overflow bin 9"));
-  CHECK_THROWS_WITH(ParseTag(cfg2, "0007"), doctest::Contains("bin 7 of tag 'M' is above its overflow bin 6"));
+  CHECK_THROWS_WITH(ParseTag(cfg2, "1000"), doctest::Contains("bin 10 of axis 'b' is above its overflow bin 9"));
+  CHECK_THROWS_WITH(ParseTag(cfg2, "0007"), doctest::Contains("bin 7 of axis 'M' is above its overflow bin 6"));
   CHECK(ParseTag(cfg2, "0906") == 906);
 
   CHECK(TagDistance(70401, 70401) == 0.);

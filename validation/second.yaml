@@ -1,11 +1,3 @@
-# Validation config 2: config 1 plus the MC reaction-plane angle, 30 bins of width 2pi/30 over [0, 2pi].
-#
-# Axis ORDER matters. FormatTag writes 2 digits per element in config order, FIRST element in the
-# MOST significant digits. phiRP is listed first and nSTS last, so the integer tag is
-#   second = phiRP*100 + nSTS
-# and the formulas of the validation spec hold literally:
-#   second % 100         = nSTS category   (== first)
-#   second % 1e4 / 1e2   = phiRP category
 input:
   tree: rTree
 output:

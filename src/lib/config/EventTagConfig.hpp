@@ -6,9 +6,13 @@
 #include <vector>
 
 #include <AnalysisTree/Constants.hpp>
+#include <RtypesCore.h>
 
 constexpr int kDigitsPerAxis = 2;
-constexpr int kMaxBin = 99;
+constexpr ULong64_t kAxisBase = 100;
+constexpr ULong64_t Pow10(int n) { return n == 0 ? 1 : 10 * Pow10(n - 1); }
+static_assert(kAxisBase == Pow10(kDigitsPerAxis), "kAxisBase must be 10^kDigitsPerAxis");
+constexpr int kMaxBin = int(kAxisBase) - 1;
 constexpr int kMaxAxes = 9;
 
 struct TagAxis {

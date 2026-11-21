@@ -7,7 +7,7 @@
 
 #include "config/EventTagConfig.hpp"
 
-inline ULong64_t AppendBin(ULong64_t tag, int bin) { return tag * 100 + ULong64_t(bin); }
+inline ULong64_t AppendBin(ULong64_t tag, int bin) { return tag * kAxisBase + ULong64_t(bin); }
 
 template <class ValueOf>
 ULong64_t Encode(const Config& cfg, ValueOf&& value_of) {

@@ -6,21 +6,21 @@
 
 int BinOf(const Config& cfg, ULong64_t tag, std::size_t k) {
   const std::size_t n = cfg.axes.size();
-  if (k >= n) throw std::out_of_range("BinOf: tag index " + std::to_string(k) + ", config defines " + std::to_string(n) + " tags");
-  for (std::size_t i = k + 1; i < n; ++i) tag /= 100;
-  return int(tag % 100);
+  if (k >= n) throw std::out_of_range("BinOf: axis index " + std::to_string(k) + ", config defines " + std::to_string(n) + " axes");
+  for (std::size_t i = k + 1; i < n; ++i) tag /= kAxisBase;
+  return int(tag % kAxisBase);
 }
 
 std::array<int, kMaxAxes> Bins(const Config& cfg, ULong64_t tag) {
   std::array<int, kMaxAxes> bins{};
-  for (std::size_t k = cfg.axes.size(); k-- > 0; tag /= 100) bins[k] = int(tag % 100);
+  for (std::size_t k = cfg.axes.size(); k-- > 0; tag /= kAxisBase) bins[k] = int(tag % kAxisBase);
   return bins;
 }
 
 DecodedBin DecodeBin(const TagAxis& axis, int bin) {
   const int n = int(axis.edges.size()) - 1;
   if (bin < 0 || bin > n + 1)
-    throw std::runtime_error("tag '" + axis.name + "': bin index " + std::to_string(bin) + " outside 0.." + std::to_string(n + 1));
+    throw std::runtime_error("axis '" + axis.name + "': bin index " + std::to_string(bin) + " outside 0.." + std::to_string(n + 1));
   constexpr double inf = std::numeric_limits<double>::infinity();
   DecodedBin d;
   d.axis = &axis;
