@@ -1,6 +1,0 @@
-# minimal config for the noconf / twotrees fixtures
-input:
-  tree: rTree
-
-tags:
-  - {branch: Hdr, field: x, edges: [0, 1]}

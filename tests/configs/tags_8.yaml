@@ -1,0 +1,12 @@
+# 8 tags on the event headers of example_data (codec and task tests)
+input:
+  tree: rTree
+tags:
+  - {name: b,       branch: SimEventHeader, field: b,          range: [0.0, 16.0], width: 2.0}
+  - {name: M,       branch: RecEventHeader, field: M,          edges: [0, 50, 100, 200, 400, 1000]}
+  - {name: psi,     branch: SimEventHeader, field: psi_RP,     edges: [0.0, 1.5708, 3.1416, 4.7124, 6.2832]}
+  - {name: sim_vz,  branch: SimEventHeader, field: vtx_z,      range: [-1.0, 1.0], width: 0.25}
+  - {name: rec_vx,  branch: RecEventHeader, field: vtx_x,      range: [-1.0, 1.0], width: 0.5}
+  - {name: rec_vy,  branch: RecEventHeader, field: vtx_y,      range: [-1.0, 1.0], width: 0.5}
+  - {name: chi2,    branch: RecEventHeader, field: vtx_chi2,   edges: [0, 1, 2, 5, 10, 100]}
+  - {name: Epsd,    branch: RecEventHeader, field: Epsd,       range: [0.0, 40.0], width: 5.0}

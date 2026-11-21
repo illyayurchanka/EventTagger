@@ -1,0 +1,5 @@
+# 1 tag on the event headers of example_data (codec and task tests)
+input:
+  tree: rTree
+tags:
+  - {name: b,       branch: SimEventHeader, field: b,          range: [0.0, 16.0], width: 2.0}

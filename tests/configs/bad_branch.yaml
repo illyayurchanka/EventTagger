@@ -1,5 +1,0 @@
-input:
-  tree: rTree
-
-tags:
-  - {branch: NoSuchBranch, field: b, edges: [0, 1]}

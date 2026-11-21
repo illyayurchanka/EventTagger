@@ -1,83 +1,113 @@
-// End-to-end check of an EventTagTask run (macro/run_evtag.C) on one input file.
-//   check_task <config.yaml> <input.root> <output_dir>
-// Verifies <output_dir>/evtag.analysistree.root (all input branches + EventTag., values recomputed
-// from the input). Exit code 0 = all checks passed; every failure is printed.
+// Checks the output of EventTagTask (run by macro/run_evtag.C through the TaskManager) against
+// the input files (ctest label "task"):
+//   check_task <config.yaml> <file list> <output_dir>
+// For every event of every input file (in list order = entry order of the merged output):
+// the bins recomputed from the input values (ReadField + EncodeValues) must equal the
+// evtag_<name> fields of the output's EventTag branch, and that tag must survive
+// FormatTag -> ParseTag -> Decode with each input value inside its decoded interval.
+// Exit code 0 = all checks passed; every failure is printed (the first 20).
+#include <cmath>
 #include <filesystem>
 #include <iostream>
 #include <map>
+#include <stdexcept>
+#include <string>
+#include <vector>
 
-#include "../EventTagCommon.hpp"
+#include <TFile.h>
+#include <TTree.h>
 
-namespace fs = std::filesystem;
-using namespace AnalysisTree;
+#include <AnalysisTree/Configuration.hpp>
+#include <AnalysisTree/EventHeader.hpp>
+
+#include "EventTagConfig.hpp"
+#include "EventTagDecode.hpp"
+#include "EventTagEncode.hpp"
+#include "EventTagFormat.hpp"
+#include "EventTagInput.hpp"
+
+using AnalysisTree::Configuration;
+using AnalysisTree::EventHeader;
 
 static int g_fail = 0;
 #define EXPECT(cond, msg)                                                        \
   do {                                                                           \
-    if (!(cond)) {                                                               \
-      ++g_fail;                                                                  \
-      if (g_fail <= 20) std::cerr << "FAIL " << __LINE__ << ": " << msg << "\n"; \
-    }                                                                            \
+    if (!(cond) && ++g_fail <= 20) std::cerr << "FAIL " << msg << "\n";          \
   } while (0)
 
 int main(int argc, char** argv) {
   if (argc != 4) {
-    std::cerr << "usage: check_task config.yaml input.root output_dir\n";
+    std::cerr << "usage: check_task config.yaml files.txt output_dir\n";
     return 2;
   }
   try {
     Config cfg = ReadConfig(argv[1]);
-    const fs::path out_dir = argv[3];
-    TFile in(argv[2], "READ");
-    TFile out((out_dir / "evtag.analysistree.root").c_str(), "READ");
-    if (in.IsZombie() || out.IsZombie()) throw std::runtime_error("cannot open input or output file");
-    auto* in_conf = in.Get<Configuration>("Configuration");
+    const auto files = ReadFileList(argv[2]);
+    const std::string out_path = (std::filesystem::path(argv[3]) / "evtag.analysistree.root").string();
+    const size_t ntag = cfg.tags.size();
+
+    // ---------------- output: EventTag branch with one int field per tag
+    TFile out(out_path.c_str(), "READ");
+    if (out.IsZombie()) throw std::runtime_error("cannot open " + out_path);
     auto* out_conf = out.Get<Configuration>("Configuration");
-    if (!in_conf || !out_conf) throw std::runtime_error("missing Configuration");
-    TTree* tin = FindTree(in, cfg.tree);
-    TTree* tout = FindTree(out, cfg.tree);// the macro keeps the input tree name
-
-    EXPECT(tout->GetEntries() == tin->GetEntries(), "entry count differs");
-    for (auto* b : *tin->GetListOfBranches())
-      EXPECT(tout->GetBranch(b->GetName()), "branch " << b->GetName() << " not copied");
-    EXPECT(tout->GetBranch("EventTag."), "no EventTag. branch");
-    EXPECT(tout->GetListOfBranches()->GetEntries() == tin->GetListOfBranches()->GetEntries() + 1, "expected exactly one new branch");
-    for (const auto& b : in_conf->GetBranchConfigs())
-      EXPECT(out_conf->GetBranchConfig(b.second.GetName()).GetType() == b.second.GetType(), "branch config " << b.second.GetName() << " lost");
-
+    if (!out_conf) throw std::runtime_error("no Configuration in " + out_path);
     const auto& tag_bc = out_conf->GetBranchConfig("EventTag");
-    EXPECT(tag_bc.GetType() == DetType::kEventHeader, "EventTag is not an event header");
+    EXPECT(tag_bc.GetType() == AnalysisTree::DetType::kEventHeader, "EventTag is not an event header");
     std::vector<int> out_ids;
     for (const auto& t : cfg.tags) {
-      EXPECT(tag_bc.HasField("evtag_" + t.name), "EventTag has no field evtag_" << t.name);
-      out_ids.push_back(tag_bc.GetFieldId("evtag_" + t.name));
+      const std::string f = "evtag_" + t.name;
+      if (!tag_bc.HasField(f)) throw std::runtime_error("EventTag has no field " + f);
+      EXPECT(tag_bc.GetFieldType(f) == AnalysisTree::Types::kInteger, f << " is not an int field");
+      out_ids.push_back(tag_bc.GetFieldId(f));
     }
+    TTree* out_tree = FindTree(out, cfg.tree);
+    out_tree->SetBranchStatus("*", false);
+    out_tree->SetBranchStatus("EventTag.*", true);
+    EventHeader* out_hdr = nullptr;
+    if (out_tree->SetBranchAddress("EventTag.", &out_hdr) < 0) throw std::runtime_error("no EventTag. branch in " + out_path);
 
-    // recompute every tag from the input
-    ResolveFields(cfg, *in_conf);
-    std::map<std::string, EventHeader*> headers;
-    AttachHeaders(*tin, cfg, headers);
-    EventHeader* tag_header = nullptr;
-    tout->SetBranchStatus("*", false);
-    tout->SetBranchStatus("EventTag.*", true);
-    tout->SetBranchAddress("EventTag.", &tag_header);
+    // ---------------- inputs, in order
+    Long64_t entry = 0, under = 0, over = 0;
+    for (const auto& path : files) {
+      TFile in(path.c_str(), "READ");
+      if (in.IsZombie()) throw std::runtime_error("cannot open " + path);
+      auto* in_conf = in.Get<Configuration>("Configuration");
+      if (!in_conf) throw std::runtime_error("no Configuration in " + path);
+      TTree* tree = FindTree(in, cfg.tree);
+      ResolveFields(cfg, *in_conf);
+      std::map<std::string, EventHeader*> headers;
+      AttachHeaders(*tree, cfg, headers);
 
-    const Long64_t n = tin->GetEntries();
-    for (Long64_t i = 0; i < n; ++i) {
-      tin->GetEntry(i);
-      tout->GetEntry(i);
-      std::vector<int> want;
-      for (size_t k = 0; k < cfg.tags.size(); ++k) {
-        const auto& t = cfg.tags[k];
-        want.push_back(t.Bin(ReadField(*headers[t.branch], t)));
-        const int got = tag_header->GetField<int>(out_ids[k]);
-        EXPECT(got == want.back(), "entry " << i << " tag " << t.name << ": got " << got << " want " << want.back());
+      for (Long64_t i = 0; i < tree->GetEntries(); ++i, ++entry) {
+        tree->GetEntry(i);
+        if (entry >= out_tree->GetEntries()) break;// counted below
+        out_tree->GetEntry(entry);
+
+        std::vector<double> values(ntag);
+        for (size_t k = 0; k < ntag; ++k) values[k] = ReadField(*headers[cfg.tags[k].branch], cfg.tags[k]);
+        const std::vector<int> expected = EncodeValues(cfg, values);
+        std::vector<int> got(ntag);
+        for (size_t k = 0; k < ntag; ++k) got[k] = out_hdr->GetField<int>(out_ids[k]);
+        EXPECT(got == expected, "entry " << entry << ": EventTag " << FormatTag(got) << ", recomputed " << FormatTag(expected));
+
+        const std::vector<int> parsed = ParseTag(FormatTag(got));
+        EXPECT(parsed == got, "entry " << entry << ": FormatTag/ParseTag changed " << FormatTag(got));
+        const auto dec = Decode(cfg, parsed);
+        for (size_t k = 0; k < ntag; ++k) {
+          const double x = values[k];
+          const bool ok = std::isnan(x) ? dec[k].overflow : (dec[k].lo <= x && x < dec[k].hi);
+          EXPECT(ok, "entry " << entry << " " << cfg.tags[k].name << "=" << x << " not in [" << dec[k].lo << ", "
+                              << dec[k].hi << ")");
+          under += dec[k].underflow;
+          over += dec[k].overflow;
+        }
       }
+      tree->ResetBranchAddresses();
     }
-    tin->ResetBranchAddresses();
-    tout->ResetBranchAddresses();
-
-    std::cout << "checked " << n << " entries, " << cfg.tags.size() << " tags: " << (g_fail ? "FAILED" : "OK") << "\n";
+    EXPECT(entry == out_tree->GetEntries(), "output has " << out_tree->GetEntries() << " entries, inputs " << entry);
+    out_tree->ResetBranchAddresses();
+    std::cout << "check_task: " << entry << " events from " << files.size() << " files, " << ntag << " tags ("
+              << under << " underflow, " << over << " overflow values): " << (g_fail ? "FAILED" : "OK") << "\n";
   } catch (const std::exception& e) {
     std::cerr << "check_task: " << e.what() << "\n";
     return 1;

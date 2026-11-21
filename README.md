@@ -8,9 +8,29 @@ Three command-line tools for tagging events in [AnalysisTree](https://github.com
 | `EventTagDecoder` | Turns tags given on the command line back into value intervals                    |
 | `EventTagViz`     | Plots each tagged field with the bin edges and tag numbers drawn on top           |
 
-All three read the same YAML config, parsed by the shared header `EventTagCommon.hpp`.
+All three are thin front ends of the **EventTag library** (`libEventTag`, CMake target `EventTagger::EventTag`). It holds the config parser, the tag format and the encode/decode logic, and other projects can use it too. See [Using the library from another project](#using-the-library-from-another-project).
 
-The encoder is also available as an AnalysisTree task, `EventTagTask` (library `libEventTagTask`). The AnalysisTree `TaskManager` runs it, the same way dileptonanalysis runs `DileptonTask`. See [EventTagTask](#eventtagtask-taskmanager).
+The encoder is also available as an AnalysisTree task, `EventTagTask` (library `libEventTagTask`, target `EventTagger::Task`). The AnalysisTree `TaskManager` runs it, the same way dileptonanalysis runs `DileptonTask`. Building it is optional. See [EventTagTask](#eventtagtask-taskmanager).
+
+### Source layout
+
+```text
+EventTagger/
+  src/lib/    libEventTag (EventTagger::EventTag)
+              EventTagConfig.hpp   Tag, Config, ReadConfig (yaml-cpp)
+              EventTagFormat.hpp   FormatTag, ParseTag ("070401"), TagDistance
+              EventTagEncode.hpp   EncodeValues (values -> bins, in memory), EncodeFile (one AnalysisTree file)
+              EventTagDecode.hpp   DecodedTag, DecodeBin, Decode, Describe
+              EventTagInput.hpp    ReadFileList, FindTree, TreeBranchName, ReadField, ResolveFields, AttachHeaders
+  src/task/   libEventTagTask (EventTagger::Task): EventTagTask.hpp/.cpp, EventTagLinkDef.h -> ROOT dictionary
+  src/apps/   EventTagEncoder.cpp, EventTagDecoder.cpp, EventTagViz.cpp (argv parsing + printing),
+              EventTagDraw.hpp/.cpp (EventTagViz's plots)
+  macro/      run_evtag.C: EventTagTask through the TaskManager
+  cmake/      EventTaggerConfig.cmake.in (find_package), evtag_env.sh.in
+  tests/      ctest suite, see Running the tests
+```
+
+Public headers sit next to their sources and are installed to `<prefix>/include/EventTagger/`. Include them by file name, e.g. `#include "EventTagConfig.hpp"`. The library needs ROOT, AnalysisTreeBase and yaml-cpp (yaml-cpp only privately). Only the task needs AnalysisTreeInfra (`TaskManager`) and rootcling.
 
 ---
 
@@ -40,7 +60,7 @@ cmake -S . -B build                       # Release by default
 cmake --build build -j
 ```
 
-The executables end up in `build/`: `build/EventTagEncoder`, `build/EventTagDecoder` and `build/EventTagViz`.
+The executables and libraries end up directly in `build/`: `build/EventTagEncoder`, `build/EventTagDecoder`, `build/EventTagViz`, `build/libEventTag.dylib` and, with the task, `build/libEventTagTask.dylib` plus its dictionary files and `build/evtag_env.sh`.
 
 If AnalysisTree is installed somewhere else, point CMake at its config directory:
 
@@ -50,18 +70,51 @@ cmake -S . -B build -DAnalysisTree_DIR=/my/at/install/lib/cmake/AnalysisTree
 
 Other options:
 
-| Option                         | Default   | Meaning                       |
-|--------------------------------|-----------|-------------------------------|
-| `-DCMAKE_BUILD_TYPE=Debug`     | `Release` | build type                    |
-| `-DEVENTTAGGER_TESTS=OFF`      | `ON`      | skip building the tests       |
+| Option                            | Default   | Meaning                                                                 |
+|-----------------------------------|-----------|-------------------------------------------------------------------------|
+| `-DCMAKE_BUILD_TYPE=Debug`        | `Release` | build type                                                              |
+| `-DEVENTTAGGER_BUILD_TASK=OFF`    | `ON`      | skip `EventTagTask`: no AnalysisTreeInfra/TaskManager, no rootcling dictionary, no `libEventTagTask`, no `evtag_env.sh`; the task tests are skipped |
+| `-DEVENTTAGGER_BUILD_APPS=OFF`    | `ON`      | skip the three executables (library only)                               |
+| `-DEVENTTAGGER_TESTS=OFF`         | `ON` if top-level | skip building the tests. They are never built when EventTagger is added with `add_subdirectory` |
+| `-DET_EXAMPLE_DIR=/path`          | `../example_data` | AnalysisTree files for the task tests (`*/*.analysistree.root`) |
 
-### 3. Run the tests (optional)
+Without the task, AnalysisTree is still needed, but only `AnalysisTreeBase`:
+
+```bash
+cmake -S . -B build-notask -DEVENTTAGGER_BUILD_TASK=OFF
+cmake --build build-notask -j
+```
+
+### 3. Install (optional)
+
+```bash
+cmake --install build --prefix /my/prefix
+```
+
+This installs `bin/EventTag{Encoder,Decoder,Viz}`, `lib/libEventTag*` (with the task's `_rdict.pcm` and `.rootmap`), the headers in `include/EventTagger/`, the CMake package in `lib/cmake/EventTagger/`, and, with the task, `share/EventTagger/macro/run_evtag.C` and `share/EventTagger/evtag_env.sh`.
+
+### 4. Run the tests (optional)
 
 ```bash
 cmake --build build && (cd build && ctest --output-on-failure)
 ```
 
-The end-to-end tests use `../example_data/00001/00001.analysistree.root`. If that file is missing, they are skipped with a warning.
+The tests are grouped by ctest label:
+
+| Label    | Tests          | What they check |
+|----------|----------------|-----------------|
+| `config` | `config`       | `ReadConfig`: valid configs (names, branch/field, `edges` and `range`+`width`, input/output keys) and rejected ones (missing/empty `tags`, more than 98 bins, bad edges, bad range, missing or unknown keys, 10 or more tags) |
+| `codec`  | `codec.lib.*`  | round trip through the library for 1, 2, 7, 8 and 9 tags: known values (underflow, every edge and bin centre, overflow, NaN, ±inf) → `EncodeValues` → `FormatTag` → `ParseTag` → `Decode` gives the same bins and intervals; 10 tags are rejected |
+| `codec` and `task` | `codec.task.*` | the same through `EventTagTask` and the `TaskManager` (`macro/run_evtag.C`) on every `*/*.analysistree.root` under `../example_data`: the `EventTag.` fields must equal the bins recomputed from the input values and decode back to intervals that contain them. With 10 tags the macro must exit with code 1 and write nothing. Only with `EVENTTAGGER_BUILD_TASK=ON`. |
+
+```bash
+cd build
+ctest -L config             # config parsing only
+ctest -L codec -LE task     # library round trips only
+ctest -L task               # task round trips only
+```
+
+The N-tag configs are `tests/configs/tags_N.yaml`. If no example data or no `root` executable is found, the task round trips are skipped with a warning.
 
 ---
 
@@ -99,7 +152,8 @@ tags:
 - Each entry of `tags` becomes one element of the tag, in the order the entries appear in the file.
 - `branch` must be an event-header branch, and `field` must be one of its fields. Fields can be float, double, int or bool. To list the available branches and fields, print the file's `Configuration`.
 - `name` is optional and defaults to the field name.
-- Give the binning either as `range: [lo, hi]` plus `width: w`, or as sorted `edges: [e0, ..., eN]`. If both are given, `edges` wins.
+- Give the binning either as `range: [lo, hi]` plus `width: w`, or as strictly increasing, finite `edges: [e0, ..., eN]`. If both are given, `edges` wins.
+- At most 9 tags. Other keys in a tag entry (a typo like `edge:`) are an error.
 - A value of the wrong type (for example a non-number in `edges`) is an error, reported with its line and column.
 
 ### Tag numbering
@@ -144,7 +198,7 @@ You need a file list and an output folder, either from these flags or from the c
 
 ### Output
 
-For each input `X.root`, the encoder writes `<output_dir>/evtag.X.root`. This is a full copy of the input, with two extra branches and an updated `Configuration`:
+For each input `X.root`, the encoder writes `<output_dir>/evtag.X.root`. It holds a tree with the input tree's name and only two branches (the input branches are not copied), a `Configuration` describing `EventTag`, and every other top-level object of the input file:
 
 - `EventTag.`: an `AnalysisTree::EventHeader` holding one int field per tag, named `evtag_<name>`.
 - `evtag`: a `std::vector<int>` with all bin indices in config order.
@@ -161,7 +215,7 @@ If `input.filelist` and `output.dir` are both set in the config, `./build/EventT
 
 > ROOT may print `TStreamerInfo` checksum warnings for the example data. They come from
 > the AnalysisTree version that wrote the file. The tagged event-header fields are read correctly,
-> and the round-trip test (`decode.e2e_roundtrip`) checks that.
+> and the task round-trip tests (`codec.task.*`) check that.
 
 ---
 
@@ -229,15 +283,19 @@ The plot's x axis extends 10% beyond the outermost edges, so the underflow and o
 
 ## EventTagTask (TaskManager)
 
-`EventTagTask` (`EventTagTask.hpp/.cpp`) is an `AnalysisTree::Task` that does the encoder's job inside the AnalysisTree `TaskManager`. It reads the same config and uses the same bin convention. Use it when the tagging should run in the same event loop as other tasks, or when you want one merged output file that later tasks read.
+`EventTagTask` (`src/task/EventTagTask.hpp/.cpp`) is an `AnalysisTree::Task` that does the encoder's job inside the AnalysisTree `TaskManager`. It reads the same config and uses the same bin convention. Use it when the tagging should run in the same event loop as other tasks, or when you want one merged output file that later tasks read.
 
-Run it with the macro `macro/run_evtag.C`:
+It is built when `EVENTTAGGER_BUILD_TASK` is `ON` (the default). Run it with the macro `macro/run_evtag.C`:
 
 ```bash
 source build/evtag_env.sh     # library and header paths for ROOT (like dileptonanalysis' config.sh)
 root -l -b -q 'macro/run_evtag.C("config.yaml")'                               # file list / dir from the config
 root -l -b -q 'macro/run_evtag.C("config.yaml", "files.txt", "evtag_out", 1000)' # explicit, first 1000 events
 ```
+
+`root -q` exits with the macro's return value: 0 on success, 1 for a bad config (e.g. 10 tags) or a missing file list / output folder. Nothing is written in that case.
+
+After `cmake --install`, use `source <prefix>/share/EventTagger/evtag_env.sh` and `<prefix>/share/EventTagger/macro/run_evtag.C` instead.
 
 It writes these files into the output folder:
 
@@ -256,6 +314,7 @@ How the macro uses it (the same steps as `run_dilepton.C`):
 ```cpp
 auto* task = new EventTagTask();
 task->SetYamlCfg("config.yaml");             // loads the config NOW: the tag branches become the task's input branches
+                                             // (a bad config throws std::runtime_error here)
 
 auto* man = AnalysisTree::TaskManager::GetInstance();
 man->SetOutputName(out_file, "rTree");
@@ -277,14 +336,55 @@ To combine it with other tasks, add them with `AddTask` before `man->Init(...)`.
 ```bash
 ./build/EventTagViz     -i config.yaml -f files.txt -o evtag_out   # 1. check the binning, adjust config.yaml
 ./build/EventTagEncoder -i config.yaml -f files.txt -o evtag_out   # 2. tag the events
-./build/EventTagDecoder -i config.yaml 7,4,1                        # 3. decode a tag
+./build/EventTagDecoder -i config.yaml 070401                       # 3. decode a tag
 ```
 
-## Using the shared code
+## Using the library from another project
 
-If you write your own code, `EventTagCommon.hpp` gives you the logic all three tools use:
-- `ReadConfig`: reads the config
-- `Tag::Bin`: value → index
+The library and the task are CMake targets, `EventTagger::EventTag` and `EventTagger::Task`. You can get them in two ways.
+
+**Installed, with `find_package`:**
+
+```cmake
+# cmake -S . -B build -DCMAKE_PREFIX_PATH=/my/prefix   (where EventTagger was installed)
+find_package(EventTagger 0.1 REQUIRED)                 # or: REQUIRED COMPONENTS Task
+target_link_libraries(myapp PRIVATE EventTagger::EventTag)
+target_link_libraries(mytask PRIVATE EventTagger::Task) # only if EventTagger was built with the task
+```
+
+`EventTaggerConfig.cmake` finds ROOT and AnalysisTree again. By default it uses the AnalysisTree that EventTagger was built against, and `-DAnalysisTree_DIR=...` overrides that. `COMPONENTS Task` fails if the install has no task. `EVENTTAGGER_BUILD_TASK` tells you whether it has one.
+
+**As a subproject, with `add_subdirectory`:**
+
+```cmake
+set(EVENTTAGGER_BUILD_TASK OFF CACHE BOOL "")   # optional: library + tools without TaskManager
+add_subdirectory(EventTagger)
+target_link_libraries(myapp PRIVATE EventTagger::EventTag)
+```
+
+EventTagger's tests aren't built in this mode.
+
+A minimal program:
+
+```cpp
+#include "EventTagConfig.hpp"   // Tag, Config, ReadConfig
+#include "EventTagDecode.hpp"   // Decode, Describe
+#include "EventTagEncode.hpp"   // EncodeValues, EncodeFile
+#include "EventTagFormat.hpp"   // FormatTag, ParseTag, TagDistance
+
+const Config cfg = ReadConfig("config.yaml");
+const std::vector<int> bins = EncodeValues(cfg, {13.0, 2.0, 42.0});   // one value per tag, config order
+const std::string tag = FormatTag(bins);                              // "070401"
+for (const DecodedTag& d : Decode(cfg, ParseTag(tag))) std::cout << Describe(d) << "\n";
+```
+
+The library API:
+- `ReadConfig`: reads and checks the config
+- `Tag::Bin`, `EncodeValues`: value → index, for one tag or for a whole event, in memory
+- `EncodeFile`: what `EventTagEncoder` does for one input file
 - `FormatTag` and `ParseTag`: convert between a tag and its `"070401"` text form (2 digits per element)
+- `DecodeBin`, `Decode`, `Describe`: index → interval, and its text
 - `TagDistance(a, b)`: Euclidean distance between two tags, in bin units
-- the AnalysisTree input helpers (`ReadFileList`, `FindTree`, …)
+- the AnalysisTree input helpers (`ReadFileList`, `FindTree`, `ResolveFields`, `ReadField`, `AttachHeaders`, …)
+
+The names are in the global namespace, as before the split into a library.

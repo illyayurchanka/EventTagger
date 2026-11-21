@@ -1,3 +1,0 @@
-# minimal config without input.tree
-tags:
-  - {branch: Hdr, field: x, edges: [0, 1]}

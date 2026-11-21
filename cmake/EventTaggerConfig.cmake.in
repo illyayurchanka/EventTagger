@@ -1,0 +1,21 @@
+# EventTaggerConfig.cmake — find_package(EventTagger [COMPONENTS Task]) for an installed EventTagger.
+#   EventTagger::EventTag   libEventTag: config, tag format, encode/decode, input helpers, viz plots
+#   EventTagger::Task       libEventTagTask: EventTagTask for the AnalysisTree TaskManager
+#                           (only if EventTagger was built with EVENTTAGGER_BUILD_TASK=ON)
+# Inside a parent project, add_subdirectory(EventTagger) gives the same targets.
+@PACKAGE_INIT@
+
+include(CMakeFindDependencyMacro)
+# hint: the AnalysisTree EventTagger was built against (yaml-cpp is a private dependency)
+if(NOT AnalysisTree_DIR)
+  set(AnalysisTree_DIR "@AnalysisTree_DIR@")
+endif()
+find_dependency(ROOT COMPONENTS Core RIO Tree Hist Gpad Graf)
+find_dependency(AnalysisTree)
+
+set(EventTagger_Task_FOUND @EVENTTAGGER_BUILD_TASK@)
+set(EVENTTAGGER_BUILD_TASK @EVENTTAGGER_BUILD_TASK@)
+set(EventTagger_EventTag_FOUND TRUE)
+
+include("${CMAKE_CURRENT_LIST_DIR}/EventTaggerTargets.cmake")
+check_required_components(EventTagger)

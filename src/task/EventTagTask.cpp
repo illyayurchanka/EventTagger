@@ -3,14 +3,16 @@
 
 #include <iostream>
 #include <stdexcept>
+#include <utility>
 
 #include <AnalysisTree/TaskManager.hpp>
 
 using namespace AnalysisTree;
 
 void EventTagTask::SetYamlCfg(const std::string& path) {
+  Config cfg = ReadConfig(path);// throws on a bad config; the task is left unchanged then
   fYamlCfgFileName = path;
-  fCfg = ReadConfig(path);
+  fCfg = std::move(cfg);
   for (const auto& tag : fCfg.tags) AddInputBranch(tag.branch);
 }
 

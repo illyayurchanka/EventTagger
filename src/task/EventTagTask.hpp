@@ -2,7 +2,7 @@
 // (same pattern as DileptonTask in dileptonanalysis).
 //
 // Per event it bins the event-header fields listed under tags: in the YAML config (same config
-// and bin convention as EventTagEncoder, see EventTagCommon.hpp) and writes them to a new
+// and bin convention as EventTagEncoder, see the EventTag library in src/lib) and writes them to a new
 // output branch
 //   EventTag.  AnalysisTree::EventHeader with int fields evtag_<name>
 // The TaskManager writes the output file; with eBranchWriteMode::kCopyTree it also copies every
@@ -28,7 +28,8 @@
 #include <AnalysisTree/EventHeader.hpp>
 #include <AnalysisTree/Task.hpp>
 
-#include "EventTagCommon.hpp"
+#include "EventTagConfig.hpp"  // Config, ReadConfig
+#include "EventTagInput.hpp"   // ReadFileList, ResolveFields, ReadField (also used by macro/run_evtag.C)
 
 class EventTagTask : public AnalysisTree::Task {
  public:
@@ -41,6 +42,7 @@ class EventTagTask : public AnalysisTree::Task {
 
   // Must be called before TaskManager::Init(): reads the config and adds the header branches
   // the tags need to the task's input branches, so the TaskManager connects them.
+  // A bad config (e.g. 10 or more tags) throws std::runtime_error and leaves the task unchanged.
   void SetYamlCfg(const std::string& path);
 
   const Config& GetConfig() const { return fCfg; }

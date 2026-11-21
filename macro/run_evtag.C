@@ -10,6 +10,9 @@
  *                            input branch plus EventTag. (int fields evtag_<name>)
  *   evtag.filelist.txt       the input files as passed to the TaskManager (comments removed)
  *
+ * Returns 0 on success, 1 if the config is invalid or names no file list / output dir; root -q
+ * passes that on as its exit code. Nothing is written for a bad config.
+ *
  * Needs libEventTagTask and the headers on ROOT's paths; from EventTagger/:
  *   source build/evtag_env.sh
  */
@@ -28,19 +31,25 @@
 
 R__LOAD_LIBRARY(libEventTagTask)
 
-void run_evtag(const std::string& yaml_cfg = "config.yaml",
-               std::string file_list = "",
-               std::string output_dir = "",
-               long long n_events = -1) {
+int run_evtag(const std::string& yaml_cfg = "config.yaml",
+              std::string file_list = "",
+              std::string output_dir = "",
+              long long n_events = -1) {
   auto* task = new EventTagTask();
-  task->SetYamlCfg(yaml_cfg);// reads the config now; the task needs it to name its input branches
+  try {
+    task->SetYamlCfg(yaml_cfg);// reads the config now; the task needs it to name its input branches
+  } catch (const std::exception& e) {// bad config: stop before anything is written
+    std::cerr << "run_evtag: " << e.what() << "\n";
+    delete task;
+    return 1;
+  }
   const Config& cfg = task->GetConfig();
   if (file_list.empty()) file_list = cfg.filelist;// argument wins over config
   if (output_dir.empty()) output_dir = cfg.output_dir;
   if (file_list.empty() || output_dir.empty()) {
     std::cerr << "run_evtag: no file list or output dir (arguments or input.filelist / output.dir in the config)\n";
     delete task;
-    return;
+    return 1;
   }
   std::filesystem::create_directories(output_dir);
   const std::string out_file = (std::filesystem::path(output_dir) / "evtag.analysistree.root").string();
@@ -75,4 +84,5 @@ void run_evtag(const std::string& yaml_cfg = "config.yaml",
   man->Init({clean_list}, {cfg.tree});// opens input + output, calls EventTagTask::Init()
   man->Run(n_events);                 // per event: GetEntry, EventTagTask::Exec(), fill output tree
   man->Finish();                      // EventTagTask::Finish(), writes tree, Configuration, DataHeader
+  return 0;
 }

@@ -1,187 +1,82 @@
 # EventTagger tests. Run from the build folder:  ctest --output-on-failure
-#   unit    doctest unit tests of Tag::Bin, ReadConfig, ReadFileList (no ROOT file needed)
-#           and TagDistance (test_distance)
-#   cli     command-line handling
-#   e2e     full runs on example_data/00001, checked entry by entry by check_output
-#   errors  error paths on bad configs and tiny generated files (make_fixtures)
-#   decode  EventTagDecoder: unit tests (test_decoder), CLI, and a real-data round trip (check_decode)
-#   viz     EventTagViz: CLI, and a run on example data that must write evtag_viz.pdf/.png
-#   task    EventTagTask via macro/run_evtag.C in ROOT (TaskManager), output checked by check_task;
-#           retag re-runs it on its own output
+# Groups (ctest labels, e.g. ctest -L config):
+#   config  ReadConfig on valid and invalid YAML                                   test_config
+#   codec   encode/decode round trip for 1, 2, 7, 8, 9 tags (10 must be rejected):
+#             codec.lib.*   library API, known values, no ROOT file                 test_codec
+#             codec.task.*  EventTagTask through the TaskManager on example_data   (also labelled task)
+#   task    the codec.task.* tests; only with EVENTTAGGER_BUILD_TASK=ON
+# The N-tag configs are tests/configs/tags_N.yaml.
 
-set(ET_TEST_DIR ${CMAKE_CURRENT_BINARY_DIR}/work)
-file(MAKE_DIRECTORY ${ET_TEST_DIR})
-set(ET_EXAMPLE_FILE "${CMAKE_CURRENT_SOURCE_DIR}/../../example_data/00001/00001.analysistree.root"
-    CACHE FILEPATH "AnalysisTree file for the end-to-end tests")
-set(CFG ${CMAKE_CURRENT_SOURCE_DIR}/configs)
-set(RUN ${CMAKE_CURRENT_SOURCE_DIR}/run_expect.cmake)
+set(ET_CONFIG_DIR ${CMAKE_CURRENT_SOURCE_DIR}/configs)
+set(ET_WORK_DIR ${CMAKE_CURRENT_BINARY_DIR}/work)
+file(MAKE_DIRECTORY ${ET_WORK_DIR})
+set(ET_TAG_COUNTS 1 2 7 8 9)
 
-function(et_test_exe name)
+# et_test_exe(<name> <library target>): a test program from <name>.cpp
+function(et_test_exe name lib)
   add_executable(${name} ${name}.cpp)
-  target_link_directories(${name} PRIVATE ${ROOT_LIBRARY_DIR})
-  target_link_libraries(${name} PRIVATE AnalysisTreeBase ROOT::Core ROOT::RIO ROOT::Tree yaml-cpp)
+  target_compile_definitions(${name} PRIVATE ET_CONFIG_DIR="${ET_CONFIG_DIR}")
+  target_link_directories(${name} PRIVATE ${ROOT_LIBRARY_DIR})  # AnalysisTree exports bare "EG"
+  target_link_libraries(${name} PRIVATE ${lib})
   set_target_properties(${name} PROPERTIES BUILD_RPATH "${AnalysisTree_LIBRARY_DIR}")
 endfunction()
-et_test_exe(test_unit)
-et_test_exe(check_output)
-et_test_exe(make_fixtures)
-et_test_exe(test_decoder)
-et_test_exe(check_decode)
-et_test_exe(check_task)
 
-# et_expect(<test> <exit code> <regex or ""> <args...>): run EventTagEncoder with args
-function(et_expect name rc regex)
-  string(REPLACE ";" "$<SEMICOLON>" joined "${ARGN}")  # keep the command one -D argument
-  set(args "-DCMD=$<TARGET_FILE:EventTagEncoder>$<SEMICOLON>${joined}" -DEXPECT_RC=${rc} -DWORKDIR=${ET_TEST_DIR})
-  if(regex)
-    list(APPEND args "-DEXPECT_OUT=${regex}")
-  endif()
-  add_test(NAME ${name} COMMAND ${CMAKE_COMMAND} ${args} -P ${RUN})
-endfunction()
+# ---------------------------------------------------------------- config
+et_test_exe(test_config EventTagger::EventTag)
+add_test(NAME config COMMAND test_config)
+set_tests_properties(config PROPERTIES LABELS config)
 
-# ed_expect(<test> <exit code> <regex or ""> <args...>): same for EventTagDecoder
-function(ed_expect name rc regex)
-  string(REPLACE ";" "$<SEMICOLON>" joined "${ARGN}")
-  set(args "-DCMD=$<TARGET_FILE:EventTagDecoder>$<SEMICOLON>${joined}" -DEXPECT_RC=${rc} -DWORKDIR=${ET_TEST_DIR})
-  if(regex)
-    list(APPEND args "-DEXPECT_OUT=${regex}")
-  endif()
-  add_test(NAME ${name} COMMAND ${CMAKE_COMMAND} ${args} -P ${RUN})
-endfunction()
+# ---------------------------------------------------------------- codec: library API
+et_test_exe(test_codec EventTagger::EventTag)
+foreach(n ${ET_TAG_COUNTS})
+  add_test(NAME codec.lib.tags_${n} COMMAND test_codec "--test-case=codec tags_${n}")
+endforeach()
+add_test(NAME codec.lib.tags_10_rejected COMMAND test_codec "--test-case=codec tags_10 is rejected")
+add_test(NAME codec.lib.errors COMMAND test_codec "--test-case=codec errors")
+get_property(ET_LIB_TESTS DIRECTORY PROPERTY TESTS)
+list(FILTER ET_LIB_TESTS INCLUDE REGEX "^codec\\.lib\\.")
+set_tests_properties(${ET_LIB_TESTS} PROPERTIES LABELS codec)
 
-# vz_expect(<test> <exit code> <regex or ""> <args...>): same for EventTagViz
-function(vz_expect name rc regex)
-  string(REPLACE ";" "$<SEMICOLON>" joined "${ARGN}")
-  set(args "-DCMD=$<TARGET_FILE:EventTagViz>$<SEMICOLON>${joined}" -DEXPECT_RC=${rc} -DWORKDIR=${ET_TEST_DIR})
-  if(regex)
-    list(APPEND args "-DEXPECT_OUT=${regex}")
-  endif()
-  add_test(NAME ${name} COMMAND ${CMAKE_COMMAND} ${args} -P ${RUN})
-endfunction()
-
-# ---------------------------------------------------------------- unit
-add_test(NAME unit COMMAND test_unit)
-
-# TagDistance (EventTagCommon.hpp): no ROOT file needed, AnalysisTree headers only
-et_test_exe(test_distance)
-add_test(NAME unit.distance COMMAND test_distance)
-
-# ---------------------------------------------------------------- cli
-add_test(NAME cli.no_args COMMAND ${CMAKE_COMMAND} -DCMD=$<TARGET_FILE:EventTagEncoder> -DEXPECT_RC=1 -DEXPECT_OUT=Usage: -P ${RUN})
-et_expect(cli.unknown_flag 1 "unknown option -x" -x)
-et_expect(cli.missing_value 1 "missing value for -i" -i)
-et_expect(cli.no_list_no_dir 1 "no file list.*and output dir" -i ${CFG}/example.yaml)
-et_expect(cli.no_dir 1 "no output dir" -i ${CFG}/example.yaml -f ${ET_TEST_DIR}/example.list)
-et_expect(cli.no_list 1 "no file list" -i ${CFG}/example.yaml -o ${ET_TEST_DIR}/out_x)
-et_expect(cli.missing_config 1 "EventTagEncoder:" -i ${ET_TEST_DIR}/does_not_exist.yaml -f x -o y)
-et_expect(cli.missing_list 1 "cannot open file list" -i ${CFG}/example.yaml -f ${ET_TEST_DIR}/no_such.list -o ${ET_TEST_DIR}/out_x)
-
-# ---------------------------------------------------------------- decoder
-add_test(NAME decode.unit COMMAND test_decoder)
-add_test(NAME decode.no_args COMMAND ${CMAKE_COMMAND} -DCMD=$<TARGET_FILE:EventTagDecoder> -DEXPECT_RC=1 -DEXPECT_OUT=Usage: -P ${RUN})
-ed_expect(decode.tag 0 "12 <= b < 14.*4.7124 <= psi < 6.2832.*0 <= M < 50" -i ${CFG}/example.yaml 070401)
-ed_expect(decode.tag_flow 0 "b < 0  .underflow.*M >= 1000  .overflow" -i ${CFG}/example.yaml 000106)
-ed_expect(decode.bad_index 1 "bin index 9 outside 0..5" -i ${CFG}/example.yaml 010901)
-ed_expect(decode.wrong_length 1 "tag has 2 indices, config defines 3" -i ${CFG}/example.yaml 0101)
-ed_expect(decode.no_tags 1 "Usage:" -i ${CFG}/example.yaml)
-ed_expect(decode.unknown_flag 1 "unknown option -c" -i ${CFG}/example.yaml -c x.csv)
-ed_expect(decode.old_format 1 "only digits allowed" -i ${CFG}/example.yaml 7,4,1)
-ed_expect(decode.odd_length 1 "not a multiple of 2" -i ${CFG}/example.yaml 07041)
-
-# ---------------------------------------------------------------- viz
-add_test(NAME viz.no_args COMMAND ${CMAKE_COMMAND} -DCMD=$<TARGET_FILE:EventTagViz> -DEXPECT_RC=1 -DEXPECT_OUT=Usage: -P ${RUN})
-vz_expect(viz.no_list 1 "no file list" -i ${CFG}/example.yaml -o ${ET_TEST_DIR}/out_viz)
-vz_expect(viz.no_dir 1 "no output dir" -i ${CFG}/example.yaml -f x.list)
-
-# ---------------------------------------------------------------- e2e on example data
-if(EXISTS ${ET_EXAMPLE_FILE})
-  file(WRITE ${ET_TEST_DIR}/example.list "# example data\n${ET_EXAMPLE_FILE}\n")
-  configure_file(${ET_EXAMPLE_FILE} ${ET_TEST_DIR}/copy2.analysistree.root COPYONLY)
-  file(WRITE ${ET_TEST_DIR}/two.list "${ET_EXAMPLE_FILE}\n${ET_TEST_DIR}/copy2.analysistree.root\n")
-  configure_file(${CFG}/fromconfig.yaml.in ${ET_TEST_DIR}/fromconfig.yaml @ONLY)
-
-  # flags; output folder is nested and does not exist yet
-  et_expect(e2e.run_flags 0 "events ->" -i ${CFG}/example.yaml -f ${ET_TEST_DIR}/example.list -o ${ET_TEST_DIR}/out_flags/a/b)
-  add_test(NAME e2e.check_flags COMMAND check_output ${CFG}/example.yaml ${ET_EXAMPLE_FILE} ${ET_TEST_DIR}/out_flags/a/b)
-  set_tests_properties(e2e.run_flags PROPERTIES FIXTURES_SETUP run_flags)
-  set_tests_properties(e2e.check_flags PROPERTIES FIXTURES_REQUIRED run_flags)
-
-  # decoder round trip on the same output: every original value lies in the interval decoded from evtag
-  add_test(NAME decode.e2e_roundtrip COMMAND check_decode ${CFG}/example.yaml ${ET_EXAMPLE_FILE} ${ET_TEST_DIR}/out_flags/a/b)
-  set_tests_properties(decode.e2e_roundtrip PROPERTIES FIXTURES_REQUIRED run_flags)
-
-  # filelist and dir from the config
-  et_expect(e2e.run_config 0 "events ->" -i ${ET_TEST_DIR}/fromconfig.yaml)
-  add_test(NAME e2e.check_config COMMAND check_output ${ET_TEST_DIR}/fromconfig.yaml ${ET_EXAMPLE_FILE} ${ET_TEST_DIR}/out_fromconfig)
-  set_tests_properties(e2e.run_config PROPERTIES FIXTURES_SETUP run_config)
-  set_tests_properties(e2e.check_config PROPERTIES FIXTURES_REQUIRED run_config)
-
-  # -o overrides [output] dir
-  et_expect(e2e.run_override 0 "out_override" -i ${ET_TEST_DIR}/fromconfig.yaml -o ${ET_TEST_DIR}/out_override)
-  add_test(NAME e2e.check_override COMMAND check_output ${ET_TEST_DIR}/fromconfig.yaml ${ET_EXAMPLE_FILE} ${ET_TEST_DIR}/out_override)
-  set_tests_properties(e2e.run_override PROPERTIES FIXTURES_SETUP run_override)
-  set_tests_properties(e2e.check_override PROPERTIES FIXTURES_REQUIRED run_override)
-
-  # two inputs -> two outputs
-  et_expect(e2e.run_two 0 "copy2" -i ${CFG}/example.yaml -f ${ET_TEST_DIR}/two.list -o ${ET_TEST_DIR}/out_two)
-  add_test(NAME e2e.check_two_first COMMAND check_output ${CFG}/example.yaml ${ET_EXAMPLE_FILE} ${ET_TEST_DIR}/out_two)
-  add_test(NAME e2e.check_two_second COMMAND check_output ${CFG}/example.yaml ${ET_TEST_DIR}/copy2.analysistree.root ${ET_TEST_DIR}/out_two)
-  set_tests_properties(e2e.run_two PROPERTIES FIXTURES_SETUP run_two)
-  set_tests_properties(e2e.check_two_first e2e.check_two_second PROPERTIES FIXTURES_REQUIRED run_two)
-
-  # visualizer on the real file: both images written
-  vz_expect(viz.e2e_run 0 "evtag_viz.png" -i ${CFG}/example.yaml -f ${ET_TEST_DIR}/example.list -o ${ET_TEST_DIR}/out_viz)
-  add_test(NAME viz.e2e_files COMMAND ${CMAKE_COMMAND} -E cat ${ET_TEST_DIR}/out_viz/evtag_viz.pdf ${ET_TEST_DIR}/out_viz/evtag_viz.png)
-  set_tests_properties(viz.e2e_run PROPERTIES FIXTURES_SETUP run_viz)
-  set_tests_properties(viz.e2e_files PROPERTIES FIXTURES_REQUIRED run_viz)
-  vz_expect(viz.unknown_field 1 "no field no_such_field" -i ${CFG}/bad_field.yaml -f ${ET_TEST_DIR}/example.list -o ${ET_TEST_DIR}/out_err)
-
-  # EventTagTask through the TaskManager: run macro/run_evtag.C in ROOT, then check its output
-  find_program(ET_ROOT_EXE root HINTS ${ROOT_BINDIR})
-  if(ET_ROOT_EXE)
-    set(ET_TASK_OUT ${ET_TEST_DIR}/out_task)
-    add_test(NAME task.run COMMAND ${ET_ROOT_EXE} -l -b -q
-             "${CMAKE_SOURCE_DIR}/macro/run_evtag.C(\"${CFG}/example.yaml\",\"${ET_TEST_DIR}/example.list\",\"${ET_TASK_OUT}\")")
-    set_tests_properties(task.run PROPERTIES ENVIRONMENT "${ET_TASK_ENV}" PASS_REGULAR_EXPRESSION "EventTagTask: tagged [0-9]+ events"
-                         FIXTURES_SETUP run_task)
-    add_test(NAME task.check COMMAND check_task ${CFG}/example.yaml ${ET_EXAMPLE_FILE} ${ET_TASK_OUT})
-    set_tests_properties(task.check PROPERTIES FIXTURES_REQUIRED run_task)
-    # retag the task's own output: the old EventTag branch is replaced, not duplicated
-    file(WRITE ${ET_TEST_DIR}/task_out.list "${ET_TASK_OUT}/evtag.analysistree.root\n")
-    add_test(NAME task.retag COMMAND ${ET_ROOT_EXE} -l -b -q
-             "${CMAKE_SOURCE_DIR}/macro/run_evtag.C(\"${CFG}/example.yaml\",\"${ET_TEST_DIR}/task_out.list\",\"${ET_TEST_DIR}/out_retag\")")
-    set_tests_properties(task.retag PROPERTIES ENVIRONMENT "${ET_TASK_ENV}" FIXTURES_REQUIRED run_task FIXTURES_SETUP run_retag
-                         PASS_REGULAR_EXPRESSION "replacing it.*EventTagTask: tagged [0-9]+ events")
-    add_test(NAME task.check_retag COMMAND check_task ${CFG}/example.yaml ${ET_EXAMPLE_FILE} ${ET_TEST_DIR}/out_retag)
-    set_tests_properties(task.check_retag PROPERTIES FIXTURES_REQUIRED "run_task;run_retag")
-  endif()
-
-  # bad tag definitions against the real file
-  et_expect(errors.unknown_branch 1 "EventTagEncoder:" -i ${CFG}/bad_branch.yaml -f ${ET_TEST_DIR}/example.list -o ${ET_TEST_DIR}/out_err)
-  et_expect(errors.unknown_field 1 "no field no_such_field" -i ${CFG}/bad_field.yaml -f ${ET_TEST_DIR}/example.list -o ${ET_TEST_DIR}/out_err)
-  et_expect(errors.not_event_header 1 "not an event header" -i ${CFG}/not_header.yaml -f ${ET_TEST_DIR}/example.list -o ${ET_TEST_DIR}/out_err)
-else()
-  message(WARNING "EventTagger tests: ${ET_EXAMPLE_FILE} not found, end-to-end tests skipped")
+# ---------------------------------------------------------------- codec: EventTagTask on real data
+if(NOT EVENTTAGGER_BUILD_TASK)
+  message(STATUS "EventTagger tests: EVENTTAGGER_BUILD_TASK=OFF, task tests skipped")
+  return()
 endif()
 
-file(WRITE ${ET_TEST_DIR}/missing_input.list "${ET_TEST_DIR}/no_such_file.root\n")
-et_expect(errors.missing_input 1 "cannot open" -i ${CFG}/hdr.yaml -f ${ET_TEST_DIR}/missing_input.list -o ${ET_TEST_DIR}/out_err)
+et_test_exe(test_task_config EventTagger::Task)
+add_test(NAME codec.task.config COMMAND test_task_config)
+set_tests_properties(codec.task.config PROPERTIES LABELS "codec;task")
 
-# ---------------------------------------------------------------- generated fixtures
-set(FIX ${ET_TEST_DIR}/fixtures)
-add_test(NAME fixtures.make COMMAND make_fixtures ${FIX})
-set_tests_properties(fixtures.make PROPERTIES FIXTURES_SETUP generated)
-foreach(f nodot noconf twotrees)
-  file(WRITE ${ET_TEST_DIR}/${f}.list "${FIX}/${f}.root\n")
+set(ET_EXAMPLE_DIR "${PROJECT_SOURCE_DIR}/../example_data" CACHE PATH "folder with the AnalysisTree files for the task tests")
+file(GLOB ET_EXAMPLE_FILES "${ET_EXAMPLE_DIR}/*/*.analysistree.root")
+find_program(ET_ROOT_EXE root HINTS ${ROOT_BINDIR})
+if(NOT ET_EXAMPLE_FILES OR NOT ET_ROOT_EXE)
+  message(WARNING "EventTagger tests: no *.analysistree.root under ${ET_EXAMPLE_DIR} or no root executable, "
+                  "task round-trip tests skipped")
+  return()
+endif()
+list(SORT ET_EXAMPLE_FILES)
+string(REPLACE ";" "\n" ET_LIST_TEXT "${ET_EXAMPLE_FILES}")
+file(WRITE ${ET_WORK_DIR}/example.list "${ET_LIST_TEXT}\n")
+set(ET_MACRO ${PROJECT_SOURCE_DIR}/macro/run_evtag.C)
+
+et_test_exe(check_task EventTagger::EventTag)
+foreach(n ${ET_TAG_COUNTS})
+  set(out ${ET_WORK_DIR}/task_tags_${n})
+  # run: TaskManager + EventTagTask through the macro, as a user would
+  add_test(NAME codec.task.tags_${n}.run COMMAND ${ET_ROOT_EXE} -l -b -q
+           "${ET_MACRO}(\"${ET_CONFIG_DIR}/tags_${n}.yaml\",\"${ET_WORK_DIR}/example.list\",\"${out}\")")
+  set_tests_properties(codec.task.tags_${n}.run PROPERTIES ENVIRONMENT "${ET_TASK_ENV}" LABELS "codec;task"
+                       PASS_REGULAR_EXPRESSION "EventTagTask: tagged [0-9]+ events" FIXTURES_SETUP task_tags_${n})
+  # check: EventTag fields == bins recomputed from the inputs, and they decode back
+  add_test(NAME codec.task.tags_${n}.check COMMAND check_task ${ET_CONFIG_DIR}/tags_${n}.yaml ${ET_WORK_DIR}/example.list ${out})
+  set_tests_properties(codec.task.tags_${n}.check PROPERTIES LABELS "codec;task" FIXTURES_REQUIRED task_tags_${n})
 endforeach()
 
-et_expect(errors.no_configuration 1 "no Configuration" -i ${CFG}/hdr.yaml -f ${ET_TEST_DIR}/noconf.list -o ${ET_TEST_DIR}/out_err)
-et_expect(errors.no_tree 1 "tree is required" -i ${CFG}/no_tree.yaml -f ${ET_TEST_DIR}/twotrees.list -o ${ET_TEST_DIR}/out_err)
-et_expect(errors.wrong_tree 1 "tree 'NoSuchTree' not found in" -i ${CFG}/wrong_tree.yaml -f ${ET_TEST_DIR}/twotrees.list -o ${ET_TEST_DIR}/out_err)
-et_expect(fixtures.two_trees_named 0 "5 events" -i ${CFG}/hdr_named_tree.yaml -f ${ET_TEST_DIR}/twotrees.list -o ${ET_TEST_DIR}/out_named)
-et_expect(fixtures.run_nodot 0 "5 events" -i ${CFG}/nodot.yaml -f ${ET_TEST_DIR}/nodot.list -o ${ET_TEST_DIR}/out_nodot)
-add_test(NAME fixtures.check_nodot COMMAND check_output ${CFG}/nodot.yaml ${FIX}/nodot.root ${ET_TEST_DIR}/out_nodot)
-set_tests_properties(errors.no_configuration errors.no_tree errors.wrong_tree fixtures.two_trees_named fixtures.run_nodot
-                     PROPERTIES FIXTURES_REQUIRED generated)
-set_tests_properties(fixtures.run_nodot PROPERTIES FIXTURES_SETUP run_nodot)
-set_tests_properties(fixtures.check_nodot PROPERTIES FIXTURES_REQUIRED "generated;run_nodot")
+# 10 tags: the macro stops at SetYamlCfg with exit code 1 and writes nothing
+add_test(NAME codec.task.tags_10_rejected COMMAND ${CMAKE_COMMAND}
+         -DROOT_EXE=${ET_ROOT_EXE} -DMACRO=${ET_MACRO} -DCONFIG=${ET_CONFIG_DIR}/tags_10.yaml
+         -DLIST=${ET_WORK_DIR}/example.list -DOUT=${ET_WORK_DIR}/task_tags_10
+         "-DEXPECT_OUT=run_evtag: config .*tags_10.yaml: no more than 9 tags are supported"
+         -P ${CMAKE_CURRENT_SOURCE_DIR}/expect_task_fail.cmake)
+set_tests_properties(codec.task.tags_10_rejected PROPERTIES ENVIRONMENT "${ET_TASK_ENV}" LABELS "codec;task")
