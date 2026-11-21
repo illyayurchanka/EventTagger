@@ -377,7 +377,7 @@ The library and the task are CMake targets, `EventTagger::EventTag` and `EventTa
 
 ```cmake
 # cmake -S . -B build -DCMAKE_PREFIX_PATH=/my/prefix   (where EventTagger was installed)
-find_package(EventTagger 0.1 REQUIRED)                 # or: REQUIRED COMPONENTS Task
+find_package(EventTagger 0.2 REQUIRED)                 # or: REQUIRED COMPONENTS Task
 target_link_libraries(myapp PRIVATE EventTagger::EventTag)
 target_link_libraries(mytask PRIVATE EventTagger::Task) # only if EventTagger was built with the task
 ```
