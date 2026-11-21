@@ -9,7 +9,7 @@
 #include "tag/EventTagLayout.hpp"
 
 namespace {
-Config Load(const std::string& name, const std::string& text) { return ReadConfig(WriteYaml("format_" + name, text)); }
+Config Load(const std::string& name, const std::string& text) { return ReadConfig(WriteYaml("format_" + name, "input: {tree: rTree}\n" + text)); }
 
 Config OneAxis() { return Load("one", "tags:\n  - {name: b, branch: SimEventHeader, field: b, edges: [0, 2, 16]}\n"); }
 
