@@ -4,7 +4,7 @@ Three command-line tools for tagging events in [AnalysisTree](https://github.com
 
 | Executable        | What it does                                                                      |
 |-------------------|-----------------------------------------------------------------------------------|
-| `EventTagEncoder` | Bins chosen event-header fields into a tag per event; writes `evtag.*.root` copies |
+| `EventTagEncoder` | Bins chosen event-header fields into a tag per event; writes one `evtag.*` tag file per input |
 | `EventTagDecoder` | Turns tags given on the command line back into value intervals                    |
 | `EventTagViz`     | Plots each tagged field with the bin edges and tag numbers drawn on top           |
 
@@ -21,7 +21,8 @@ EventTagger/
               format/EventTagFormat.hpp   FormatTag, ParseTag ("070401"), TagDistance
               encode/EventTagEncode.hpp   AppendBin, Encode, EncodeBins (header-only, values -> one ULong64_t tag)
               decode/EventTagDecode.hpp   BinOf, Bins, DecodedTag, DecodeBin, Describe
-              input/EventTagInput.hpp     ReadFileList, FindTree, TreeBranchName, ReadField, ResolveFields, AttachHeaders
+              input/EventTagInput.hpp     ReadFileList, FindTree, TreeBranchName, ReadField, ResolveFields, TreeHeaders
+              file/EventTagFile.hpp       TagFilePath, TagFileWriter, EncodeFile (the tag file, shared by encoder and task)
   src/task/   libEventTagTask (EventTagger::Task): EventTagTask.hpp/.cpp, EventTagLinkDef.h -> ROOT dictionary
   src/apps/   EventTagEncoder.cpp, EventTagDecoder.cpp, EventTagViz.cpp (argv parsing + printing),
               EventTagDraw.hpp/.cpp (EventTagViz's plots)
@@ -105,7 +106,7 @@ The tests are grouped by ctest label:
 |----------|----------------|-----------------|
 | `config` | `config`       | `ReadConfig`: valid configs (names, branch/field, `edges` and `range`+`width`, input/output keys) and rejected ones (missing/empty `tags`, more than 98 bins, bad edges, bad range, missing or unknown keys, 10 or more tags) |
 | `codec`  | `codec.lib.*`  | round trip through the library for 1, 2, 7, 8 and 9 tags: known values (underflow, every edge and bin centre, overflow, NaN, ±inf) → `Encode` → `FormatTag` → `ParseTag` → `BinOf`/`Bins` → `DecodeBin` gives the same bins and intervals; `EncodeBins` and `Bins` are inverse; `TagDistance` on known pairs; `ParseTag` rejects bad text; 10 tags are rejected |
-| `codec` and `task` | `codec.task.*` | the same through `EventTagTask` and the `TaskManager` (`macro/run_evtag.C`) on every `*/*.analysistree.root` under `../example_data`: the `EventTag.` fields must equal the bins recomputed from the input values and decode back to intervals that contain them. With 10 tags the macro must exit with code 1 and write nothing. Only with `EVENTTAGGER_BUILD_TASK=ON`. |
+| `codec` and `task` | `codec.task.*` | the same through `EventTagTask` and the `TaskManager` (`macro/run_evtag.C`) on every `*/*.analysistree.root` under `../example_data`: each tag file must hold exactly one tree with one `evtag` branch and one entry per input event; every `evtag` must equal `Encode` of the input values, decode back to intervals that contain them, and match the `EventTagEncoder` tag file entry by entry. With 10 tags the macro must exit with code 1 and write nothing. Only with `EVENTTAGGER_BUILD_TASK=ON`. |
 
 ```bash
 cd build
@@ -199,10 +200,23 @@ You need a file list and an output folder, either from these flags or from the c
 
 ### Output
 
-For each input `X.root`, the encoder writes `<output_dir>/evtag.X.root`. It holds a tree with the input tree's name and only two branches (the input branches are not copied), a `Configuration` describing `EventTag`, and every other top-level object of the input file:
+For each input `X.root`, the encoder writes the tag file `<output_dir>/evtag.X.root`. It holds nothing but the tags:
 
-- `EventTag.`: an `AnalysisTree::EventHeader` holding one int field per tag, named `evtag_<name>`.
-- `evtag`: a `std::vector<int>` with all bin indices in config order.
+- one `TTree`, named like the input tree (`input.tree`, e.g. `rTree`)
+- one branch in it, `evtag` (leaf `evtag/l`, a `ULong64_t`): the event's tag, e.g. `70401` for bins 7, 4, 1
+- one entry per input event, in the input's order
+
+No input branches, no `Configuration` and no other objects are copied. Read the tags next to the input with `AddFriend`:
+
+```cpp
+TFile f("00001.analysistree.root");
+auto* t = f.Get<TTree>("rTree");
+t->AddFriend("rTree", "evtag_out/evtag.00001.analysistree.root");
+t->Draw("evtag % 100");          // bin of the last tag
+t->Draw("evtag / 100 % 100");    // bin of the tag before it
+```
+
+`EventTagTask` writes the same files (see below). In code, `BinOf(cfg, tag, k)` gives the bin of tag `k`, and `DecodeBin` its interval.
 
 ### Example
 
@@ -284,7 +298,7 @@ The plot's x axis extends 10% beyond the outermost edges, so the underflow and o
 
 ## EventTagTask (TaskManager)
 
-`EventTagTask` (`src/task/EventTagTask.hpp/.cpp`) is an `AnalysisTree::Task` that does the encoder's job inside the AnalysisTree `TaskManager`. It reads the same config and uses the same bin convention. Use it when the tagging should run in the same event loop as other tasks, or when you want one merged output file that later tasks read.
+`EventTagTask` (`src/task/EventTagTask.hpp/.cpp`) is an `AnalysisTree::Task` that does the encoder's job inside the AnalysisTree `TaskManager`. It reads the same config and writes the same tag files: one `<output_dir>/evtag.<input file name>` per input file, with the one-branch `evtag` tree described in [Output](#output). For the same input, the task's and the encoder's tag files hold the same tree, branch and values (the `codec.task.tags_*.check` tests compare them). Use the task when the tagging should run in the same event loop as other tasks.
 
 It is built when `EVENTTAGGER_BUILD_TASK` is `ON` (the default). Run it with the macro `macro/run_evtag.C`:
 
@@ -294,21 +308,11 @@ root -l -b -q 'macro/run_evtag.C("config.yaml")'                               #
 root -l -b -q 'macro/run_evtag.C("config.yaml", "files.txt", "evtag_out", 1000)' # explicit, first 1000 events
 ```
 
-`root -q` exits with the macro's return value: 0 on success, 1 for a bad config (e.g. 10 tags) or a missing file list / output folder. Nothing is written in that case.
+`root -q` exits with the macro's return value: 0 on success, 1 for a bad config (e.g. 10 tags), a missing file list / output folder, or an error while running. For a bad config nothing is written.
 
 After `cmake --install`, use `source <prefix>/share/EventTagger/evtag_env.sh` and `<prefix>/share/EventTagger/macro/run_evtag.C` instead.
 
-It writes these files into the output folder:
-
-| File                       | Content |
-|----------------------------|---------|
-| `evtag.analysistree.root`  | one tree for **all** input files, named like `input.tree`, holding every input branch plus `EventTag.` (int fields `evtag_<name>`) and the updated `Configuration` |
-| `evtag.filelist.txt`       | the input list as passed to the `TaskManager`; the macro removes `#` comments and blank lines, because AnalysisTree's `Chain` can't skip them |
-
-The task's output differs from `EventTagEncoder`'s in three ways:
-- one merged file instead of one `evtag.<input>` copy per input file
-- no `evtag` `std::vector<int>` branch, because the `TaskManager` only creates AnalysisTree branches. The tag is in the `EventTag.` fields.
-- the top-level objects of the input files other than `Configuration`/`DataHeader` are not copied
+The macro gives the `TaskManager` a cleaned copy of the file list in a temporary file (without `#` comments and blank lines, which AnalysisTree's `Chain` can't skip) and removes it afterwards. The `TaskManager` itself writes no output file: the macro doesn't call `SetOutputName`. The task writes the tag files itself.
 
 How the macro uses it (the same steps as `run_dilepton.C`):
 
@@ -316,19 +320,19 @@ How the macro uses it (the same steps as `run_dilepton.C`):
 auto* task = new EventTagTask();
 task->SetYamlCfg("config.yaml");             // loads the config NOW: the tag branches become the task's input branches
                                              // (a bad config throws std::runtime_error here)
+task->SetOutputDir("evtag_out");             // optional, default output.dir from the config
 
 auto* man = AnalysisTree::TaskManager::GetInstance();
-man->SetOutputName(out_file, "rTree");
-man->SetWriteMode(AnalysisTree::eBranchWriteMode::kCopyTree); // copy every input branch
 man->AddTask(task);                          // the TaskManager owns the task
-man->Init({"files.txt"}, {"rTree"});         // -> EventTagTask::Init(): resolve fields, AddBranch(EventTag)
-man->Run(-1);                                // -> EventTagTask::Exec() per event; TaskManager fills the tree
-man->Finish();                               // -> EventTagTask::Finish(), then the file is written
+man->Init({"files.txt"}, {"rTree"});         // -> EventTagTask::Init(): resolve fields, find the header branches
+man->Run(-1);                                // -> EventTagTask::Exec() per event: tag it, write it to the tag file
+                                             //    of the chain's current input file (a new file when the chain moves on)
+man->Finish();                               // -> EventTagTask::Finish(): closes the last tag file
 ```
 
-To combine it with other tasks, add them with `AddTask` before `man->Init(...)`. They run in the order they were added, so a task added after `EventTagTask` can read the current tag with `GetTag()`. A later job can read the tags from the output file by field name, e.g. `GetBranchConfig("EventTag").GetFieldId("evtag_b")`.
+To combine it with other tasks, add them with `AddTask` before `man->Init(...)`. They run in the order they were added, so a task added after `EventTagTask` can read the current event's tag with `ULong64_t GetTag() const`. If another task sets an output file with `SetOutputName`, the `TaskManager` writes that file as usual; the tag files are separate from it.
 
-**Input that is already tagged** (e.g. the task's own output) has an `EventTag` branch already. `run_evtag.C` detects this and calls `man->SetBranchesExclude({"EventTag"})` before `Init()`, so the old tags are replaced. In your own macro, do the same, or `EventTagTask::Init()` stops with an error instead of writing two `EventTag.` branches.
+Setup allocates once (config, header pointers, the open tag file); the per-event work in `Exec()` doesn't allocate.
 
 ---
 
@@ -392,6 +396,7 @@ The library API:
 - `TagDistance(a, b)`: Euclidean distance between two tags, in bin units, over their 2-digit groups (no config needed)
 
 Encoding, decoding and `TagDistance` don't allocate; only the config and the text functions (`FormatTag`, `ParseTag`, `Describe`) use heap memory.
-- the AnalysisTree input helpers (`ReadFileList`, `FindTree`, `ResolveFields`, `ReadField`, `AttachHeaders`, …)
+- the AnalysisTree input helpers (`ReadFileList`, `FindTree`, `ResolveFields`, `ReadField`, `TreeHeaders`, …)
+- the tag file: `TagFilePath(out_dir, in_path)`, `TagFileWriter` (`Open`, `Fill`, `Close`), `EncodeFile(in_path, cfg, out_dir)`
 
 The names are in the global namespace, as before the split into a library.

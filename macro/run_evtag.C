@@ -2,12 +2,12 @@
 
 #include <AnalysisTree/TaskManager.hpp>
 
-#include <TFile.h>
+#include <TSystem.h>
 
+#include <cstdio>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
-#include <memory>
 #include <string>
 
 R__LOAD_LIBRARY(libEventTagTask)
@@ -32,35 +32,33 @@ int run_evtag(const std::string& yaml_cfg = "config.yaml",
     delete task;
     return 1;
   }
-  std::filesystem::create_directories(output_dir);
-  const std::string out_file = (std::filesystem::path(output_dir) / "evtag.analysistree.root").string();
+  task->SetOutputDir(output_dir);
+
+  TString clean_list = "evtag_filelist";
+  FILE* list_file = gSystem->TempFileName(clean_list);
+  if (!list_file) {
+    std::cerr << "run_evtag: cannot create a temporary file list\n";
+    delete task;
+    return 1;
+  }
+  std::fclose(list_file);
 
   auto* man = AnalysisTree::TaskManager::GetInstance();
-  man->SetOutputName(out_file, cfg.tree);
-  man->SetWriteMode(AnalysisTree::eBranchWriteMode::kCopyTree);
   man->AddTask(task);
-
-  const std::string clean_list = (std::filesystem::path(output_dir) / "evtag.filelist.txt").string();
-  {
-    std::ofstream os(clean_list);
-    for (const auto& f : ReadFileList(file_list)) os << f << "\n";
+  int rc = 0;
+  try {
+    {
+      std::ofstream os(clean_list.Data());
+      for (const auto& f : ReadFileList(file_list)) os << f << "\n";
+    }
+    std::cout << "EventTagTask: config " << yaml_cfg << ", files " << file_list << " -> " << output_dir << "\n";
+    man->Init({clean_list.Data()}, {cfg.tree});
+    man->Run(n_events);
+    man->Finish();
+  } catch (const std::exception& e) {
+    std::cerr << "run_evtag: " << e.what() << "\n";
+    rc = 1;
   }
-
-  {
-    const auto files = ReadFileList(clean_list);
-    std::unique_ptr<TFile> first(files.empty() ? nullptr : TFile::Open(files.front().c_str()));
-    auto* conf = first ? first->Get<AnalysisTree::Configuration>("Configuration") : nullptr;
-    if (conf)
-      for (const auto& [id, bc] : conf->GetBranchConfigs())
-        if (bc.GetName() == "EventTag") {
-          std::cout << "EventTagTask: input already has EventTag, replacing it\n";
-          man->SetBranchesExclude({"EventTag"});
-        }
-  }
-
-  std::cout << "EventTagTask: config " << yaml_cfg << ", files " << file_list << " -> " << out_file << "\n";
-  man->Init({clean_list}, {cfg.tree});
-  man->Run(n_events);
-  man->Finish();
-  return 0;
+  std::filesystem::remove(clean_list.Data());
+  return rc;
 }

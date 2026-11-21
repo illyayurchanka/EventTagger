@@ -1,3 +1,5 @@
+#include "decode/EventTagDecode.hpp"
+#include "file/EventTagFile.hpp"
 #include "format/EventTagFormat.hpp"
 
 #include <AnalysisTree/Configuration.hpp>
@@ -17,36 +19,28 @@
 #include <cstdio>
 #include <memory>
 #include <string>
-#include <vector>
 
 R__LOAD_LIBRARY(libAnalysisTreeBase)
 R__LOAD_LIBRARY(libEventTag)
 
 namespace {
 
-long long TagElement(long long t, int k, int n) {
-  long long div = 1;
-  for (int i = 0; i < n - 1 - k; ++i) div *= 100;
-  return (t / div) % 100;
-}
-
 struct EtFile {
   std::unique_ptr<TFile> file;
   TTree* tree{nullptr};
-  std::vector<int>* evtag{nullptr};
-  AnalysisTree::EventHeader* header{nullptr};
-  std::vector<int> header_ids;
+  ULong64_t evtag{0};
+  int bad_layout{0};
 };
 
-EtFile OpenEt(const std::string& path, const Config& cfg) {
-  EtFile et;
-  et.file.reset(TFile::Open(path.c_str(), "READ"));
-  if (!et.file || et.file->IsZombie()) throw std::runtime_error("cannot open " + path);
-  et.tree = et.file->Get<TTree>(cfg.tree.c_str());
-  auto* conf = et.file->Get<AnalysisTree::Configuration>("Configuration");
-  if (!et.tree || !conf) throw std::runtime_error(path + ": no tree '" + cfg.tree + "' or no Configuration");
-  const auto& bc = conf->GetBranchConfig("EventTag");
-  for (const auto& tag : cfg.tags) et.header_ids.push_back(bc.GetFieldId("evtag_" + tag.name));
+std::unique_ptr<EtFile> OpenEt(const std::string& path, const Config& cfg) {
+  auto et = std::make_unique<EtFile>();
+  et->file.reset(TFile::Open(path.c_str(), "READ"));
+  if (!et->file || et->file->IsZombie()) throw std::runtime_error("cannot open " + path);
+  et->tree = et->file->Get<TTree>(cfg.tree.c_str());
+  if (!et->tree) throw std::runtime_error(path + ": no tree '" + cfg.tree + "'");
+  const bool one_key = et->file->GetListOfKeys()->GetEntries() == 1;
+  const bool one_branch = et->tree->GetListOfBranches()->GetEntries() == 1 && et->tree->GetBranch(kTagBranch);
+  et->bad_layout = !one_key + !one_branch;
   return et;
 }
 
@@ -111,26 +105,25 @@ int validate_evtag(const std::string& at_path, const std::string& first_path, co
   const int id_M = at_conf->GetBranchConfig(tag_sts.branch).GetFieldId(tag_sts.field);
   const int id_psi = at_conf->GetBranchConfig(tag_phi.branch).GetFieldId(tag_phi.field);
 
-  EtFile et1 = OpenEt(first_path, cfg1), et2 = OpenEt(second_path, cfg2);
+  const auto et1 = OpenEt(first_path, cfg1), et2 = OpenEt(second_path, cfg2);
   const Long64_t n = at->GetEntries();
-  std::printf("entries: AT %lld, first %lld, second %lld\n", n, et1.tree->GetEntries(), et2.tree->GetEntries());
-  int bad_entries = (et1.tree->GetEntries() != n) + (et2.tree->GetEntries() != n);
+  std::printf("entries: AT %lld, first %lld, second %lld\n", n, et1->tree->GetEntries(), et2->tree->GetEntries());
+  int bad_entries = (et1->tree->GetEntries() != n) + (et2->tree->GetEntries() != n);
+  const int bad_layout = et1->bad_layout + et2->bad_layout;
 
-  at->AddFriend(et1.tree, "ET1");
-  at->AddFriend(et2.tree, "ET2");
+  at->AddFriend(et1->tree, "ET1");
+  at->AddFriend(et2->tree, "ET2");
   at->SetBranchStatus("*", false);
   for (const char* b : {"RecEventHeader.*", "SimEventHeader.*", "VtxTracks.*"}) at->SetBranchStatus(b, true);
-  et1.tree->SetBranchStatus("*", true);
-  et2.tree->SetBranchStatus("*", true);
 
   AnalysisTree::EventHeader *rec = nullptr, *sim = nullptr;
   AnalysisTree::TrackDetector* vtx = nullptr;
   at->SetBranchAddress((tag_sts.branch + ".").c_str(), &rec);
   at->SetBranchAddress((tag_phi.branch + ".").c_str(), &sim);
   at->SetBranchAddress("VtxTracks.", &vtx);
-  for (EtFile* et : {&et1, &et2}) {
-    et->tree->SetBranchAddress("evtag", &et->evtag);
-    et->tree->SetBranchAddress("EventTag.", &et->header);
+  for (EtFile* et : {et1.get(), et2.get()}) {
+    et->tree->SetBranchStatus("*", true);
+    et->tree->SetBranchAddress(kTagBranch, &et->evtag);
   }
 
   const int nb_sts = int(tag_sts.edges.size()) - 1, nb_phi = int(tag_phi.edges.size()) - 1;
@@ -143,7 +136,6 @@ int validate_evtag(const std::string& at_path, const std::string& first_path, co
   int spec_first_vs_second = 0;
   int spec_phi = 0;
   int bad_bin_sts = 0, bad_bin_phi = 0;
-  int bad_header = 0;
   int bad_roundtrip = 0;
   int bad_nvtx = 0;
   int under_over = 0;
@@ -154,41 +146,34 @@ int validate_evtag(const std::string& at_path, const std::string& first_path, co
     const double psi = sim->GetField<float>(id_psi);
     if (M != int(vtx->GetNumberOfChannels())) ++bad_nvtx;
 
-    const std::vector<int>& v1 = *et1.evtag;
-    const std::vector<int>& v2 = *et2.evtag;
-    if (v1.size() != 1 || v2.size() != 2) throw std::runtime_error("entry " + std::to_string(i) + ": wrong evtag size");
-    for (std::size_t k = 0; k < v1.size(); ++k) bad_header += et1.header->GetField<int>(et1.header_ids[k]) != v1[k];
-    for (std::size_t k = 0; k < v2.size(); ++k) bad_header += et2.header->GetField<int>(et2.header_ids[k]) != v2[k];
+    const ULong64_t T1 = et1->evtag, T2 = et2->evtag;
+    if (ParseTag(cfg1, FormatTag(cfg1, T1)) != T1 || ParseTag(cfg2, FormatTag(cfg2, T2)) != T2) ++bad_roundtrip;
 
-    const std::string s1 = FormatTag(v1), s2 = FormatTag(v2);
-    const long long T1 = std::stoll(s1), T2 = std::stoll(s2);
-    if (ParseTag(s1) != v1 || ParseTag(s2) != v2) ++bad_roundtrip;
-    if (TagElement(T2, 0, 2) != v2[0] || TagElement(T2, 1, 2) != v2[1]) ++bad_roundtrip;
-
-    const long long sts_cat = TagElement(T2, k_sts, 2), phi_cat = TagElement(T2, k_phi, 2);
-    if (T1 != sts_cat) ++bad_first_vs_second;
+    const int first_cat = BinOf(cfg1, T1, 0);
+    const int sts_cat = BinOf(cfg2, T2, k_sts), phi_cat = BinOf(cfg2, T2, k_phi);
+    if (first_cat != sts_cat) ++bad_first_vs_second;
     if (T1 != T2 % 100) ++spec_first_vs_second;
-    if (phi_cat != (T2 % 10000) / 100) ++spec_phi;
+    if (ULong64_t(phi_cat) != (T2 % 10000) / 100) ++spec_phi;
 
-    if (T1 != tag_sts.Bin(M)) ++bad_bin_sts;
+    if (first_cat != tag_sts.Bin(M)) ++bad_bin_sts;
     if (phi_cat != tag_phi.Bin(psi)) ++bad_bin_phi;
-    if (T1 == 0 || T1 == nb_sts + 1 || phi_cat == 0 || phi_cat == nb_phi + 1) ++under_over;
+    if (first_cat == 0 || first_cat == nb_sts + 1 || phi_cat == 0 || phi_cat == nb_phi + 1) ++under_over;
 
-    h_sts.Fill(double(T1), M);
+    h_sts.Fill(double(first_cat), M);
     h_phi.Fill(double(phi_cat), psi);
   }
   at->ResetBranchAddresses();
-  et1.tree->ResetBranchAddresses();
-  et2.tree->ResetBranchAddresses();
+  et1->tree->ResetBranchAddresses();
+  et2->tree->ResetBranchAddresses();
 
   gSystem->mkdir(out_dir.c_str(), true);
   SavePlot(h_sts, tag_sts, out_dir + "/nsts_vs_category");
   SavePlot(h_phi, tag_phi, out_dir + "/phirp_vs_category");
 
   const int failures = bad_entries + bad_first_vs_second + spec_first_vs_second + spec_phi + bad_bin_sts + bad_bin_phi +
-                       bad_header + bad_roundtrip + bad_nvtx;
+                       bad_layout + bad_roundtrip + bad_nvtx;
   std::printf("\n================ EventTagger consistency validation (%lld events) ================\n", n);
-  std::printf("tag layout: 2 digits per element, first config element most significant (FormatTag)\n");
+  std::printf("tag layout: one ULong64_t evtag per event, 2 decimal digits per tag, first tag most significant\n");
   std::printf("  first = nSTS,  second = %s*100 + %s\n\n", cfg2.tags[0].name.c_str(), cfg2.tags[1].name.c_str());
   std::printf("checks (must be 0):\n");
   std::printf("  entry count AT/first/second differ                 : %d\n", bad_entries);
@@ -197,8 +182,8 @@ int validate_evtag(const std::string& at_path, const std::string& first_path, co
   std::printf("  first != nSTS element of second (config order)     : %d\n", bad_first_vs_second);
   std::printf("  nSTS category != Bin(RecEventHeader.M)             : %d\n", bad_bin_sts);
   std::printf("  phiRP category != Bin(SimEventHeader.psi_RP)       : %d\n", bad_bin_phi);
-  std::printf("  EventTag.evtag_<name> != evtag vector element      : %d\n", bad_header);
-  std::printf("  FormatTag/ParseTag/integer round trip              : %d\n", bad_roundtrip);
+  std::printf("  tag file is not exactly one tree with one evtag    : %d\n", bad_layout);
+  std::printf("  ParseTag(FormatTag(evtag)) != evtag                : %d\n", bad_roundtrip);
   std::printf("  RecEventHeader.M != number of VtxTracks            : %d\n", bad_nvtx);
   std::printf("info:\n");
   std::printf("  events in an underflow/overflow category           : %d\n", under_over);

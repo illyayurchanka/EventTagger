@@ -4,7 +4,7 @@
 #include <string>
 
 #include "config/EventTagConfig.hpp"
-#include "encode/EventTagEncode.hpp"
+#include "file/EventTagFile.hpp"
 #include "input/EventTagInput.hpp"
 
 namespace fs = std::filesystem;
@@ -35,7 +35,7 @@ int main(int argc, char** argv) {
   }
 
   try {
-    Config cfg = ReadConfig(cfg_path);
+    const Config cfg = ReadConfig(cfg_path);
     if (list_path.empty()) list_path = cfg.filelist;
     if (out_dir.empty()) out_dir = cfg.output_dir;
     if (list_path.empty() && out_dir.empty()) {

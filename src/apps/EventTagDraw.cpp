@@ -2,7 +2,6 @@
 
 #include <cmath>
 #include <filesystem>
-#include <map>
 #include <stdexcept>
 
 #include <TCanvas.h>
@@ -12,13 +11,11 @@
 #include <TTree.h>
 
 #include <AnalysisTree/Configuration.hpp>
-#include <AnalysisTree/EventHeader.hpp>
 
 #include "input/EventTagInput.hpp"
 
 namespace fs = std::filesystem;
 using AnalysisTree::Configuration;
-using AnalysisTree::EventHeader;
 
 std::vector<std::unique_ptr<TH1D>> MakeVizHists(const Config& cfg) {
   std::vector<std::unique_ptr<TH1D>> h;
@@ -39,15 +36,13 @@ long long FillVizHists(const std::string& path, Config& cfg, std::vector<std::un
   TTree* tree = FindTree(in, cfg.tree);
 
   ResolveFields(cfg, *conf);
-  std::map<std::string, EventHeader*> headers;
-  AttachHeaders(*tree, cfg, headers);
+  const TreeHeaders headers(*tree, cfg);
+  const TagHeaders& h = headers.ByTag();
   const Long64_t n = tree->GetEntries();
   for (Long64_t i = 0; i < n; ++i) {
     tree->GetEntry(i);
-    for (std::size_t k = 0; k < cfg.tags.size(); ++k)
-      hists[k]->Fill(ReadField(*headers[cfg.tags[k].branch], cfg.tags[k]));
+    for (std::size_t k = 0; k < cfg.tags.size(); ++k) hists[k]->Fill(ReadField(*h[k], cfg.tags[k]));
   }
-  tree->ResetBranchAddresses();
   return n;
 }
 

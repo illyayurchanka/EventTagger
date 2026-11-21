@@ -1,9 +1,12 @@
-set(ET_LIB_FEATURES Config Format Encode Decode Input)
+set(ET_LIB_FEATURES Config Format Encode Decode Input File)
+set(ET_HEADER_ONLY_FEATURES Encode)
 
 set(ET_LIB_SOURCES)
 foreach(feature IN LISTS ET_LIB_FEATURES)
   string(TOLOWER ${feature} dir)
-  list(APPEND ET_LIB_SOURCES ${dir}/EventTag${feature}.cpp)
+  if(NOT feature IN_LIST ET_HEADER_ONLY_FEATURES)
+    list(APPEND ET_LIB_SOURCES ${dir}/EventTag${feature}.cpp)
+  endif()
   install(FILES ${dir}/EventTag${feature}.hpp DESTINATION ${EVENTTAGGER_INSTALL_INCLUDEDIR}/${dir})
 endforeach()
 

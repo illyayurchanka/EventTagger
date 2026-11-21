@@ -1,10 +1,15 @@
 #include "EventTagTask.hpp"
 
+#include <filesystem>
 #include <iostream>
 #include <stdexcept>
 #include <utility>
 
+#include <TFile.h>
+
 #include <AnalysisTree/TaskManager.hpp>
+
+#include "encode/EventTagEncode.hpp"
 
 using namespace AnalysisTree;
 
@@ -18,40 +23,36 @@ void EventTagTask::SetYamlCfg(const std::string& path) {
 void EventTagTask::Init() {
   std::cout << "EventTagTask::Init()" << std::endl;
   if (fYamlCfgFileName.empty()) throw std::runtime_error("EventTagTask: no config, call SetYamlCfg() before TaskManager::Init()");
+  if (fOutputDir.empty()) fOutputDir = fCfg.output_dir;
+  if (fOutputDir.empty()) throw std::runtime_error("EventTagTask: no output dir, call SetOutputDir() or set output.dir in the config");
   std::cout << "YAML Config file is " << fYamlCfgFileName << std::endl;
-  auto* man = TaskManager::GetInstance();
-  auto* chain = man->GetChain();
+  std::filesystem::create_directories(fOutputDir);
 
-  ResolveFields(fCfg, *chain->GetConfiguration());
-  for (const auto& tag : fCfg.tags)
-    if (!fHeaders.count(tag.branch))
-      fHeaders[tag.branch] = ANALYSISTREE_UTILS_GET<EventHeader*>(chain->GetPointerToBranch(tag.branch));
+  fChain = TaskManager::GetInstance()->GetChain();
+  ResolveFields(fCfg, *fChain->GetConfiguration());
+  for (std::size_t k = 0; k < fCfg.tags.size(); ++k)
+    fHeaders[k] = ANALYSISTREE_UTILS_GET<EventHeader*>(fChain->GetPointerToBranch(fCfg.tags[k].branch));
 
-  for (const auto& [id, bc] : man->GetOutConfig()->GetBranchConfigs())
-    if (bc.GetName() == "EventTag")
-      throw std::runtime_error("EventTagTask: the output already has an EventTag branch (input was tagged before); "
-                               "call TaskManager::SetBranchesExclude({\"EventTag\"}) before Init()");
-  BranchConfig tag_conf("EventTag", DetType::kEventHeader, "event tags (bin indices)");
-  for (const auto& tag : fCfg.tags)
-    tag_conf.AddField<int>("evtag_" + tag.name, "bin index of " + tag.branch + "." + tag.field);
-  man->AddBranch(fTagHeader, tag_conf);
-  const auto& out_conf = man->GetOutConfig()->GetBranchConfig("EventTag");
-  fTagHeader->Init(out_conf);
-  for (auto& tag : fCfg.tags) tag.out_field_id = out_conf.GetFieldId("evtag_" + tag.name);
+  fTag = 0;
+  fTreeNumber = -1;
+  fEntries = 0;
+  fFiles = 0;
+}
 
-  fTag.assign(fCfg.tags.size(), 0);
-  fEntry = 0;
+void EventTagTask::OpenTagFile() {
+  fTreeNumber = fChain->GetTreeNumber();
+  fWriter.Open(TagFilePath(fOutputDir, fChain->GetFile()->GetName()), fCfg.tree);
+  ++fFiles;
 }
 
 void EventTagTask::Exec() {
-  for (size_t k = 0; k < fCfg.tags.size(); ++k) {
-    const auto& tag = fCfg.tags[k];
-    fTag[k] = tag.Bin(ReadField(*fHeaders.at(tag.branch), tag));
-    fTagHeader->SetField(fTag[k], tag.out_field_id);
-  }
-  ++fEntry;
+  if (fChain->GetTreeNumber() != fTreeNumber) OpenTagFile();
+  fTag = Encode(fCfg, [this](const Tag& t, std::size_t k) { return ReadField(*fHeaders[k], t); });
+  fWriter.Fill(fTag);
+  ++fEntries;
 }
 
 void EventTagTask::Finish() {
-  std::cout << "EventTagTask: tagged " << fEntry << " events\n";
+  fWriter.Close();
+  std::cout << "EventTagTask: tagged " << fEntries << " events into " << fFiles << " files in " << fOutputDir << "\n";
 }

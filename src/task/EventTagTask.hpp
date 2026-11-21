@@ -1,14 +1,15 @@
 #ifndef EVENTTAGGER_EVENTTAGTASK_HPP
 #define EVENTTAGGER_EVENTTAGTASK_HPP
 
-#include <map>
 #include <string>
-#include <vector>
 
-#include <AnalysisTree/EventHeader.hpp>
+#include <RtypesCore.h>
+
+#include <AnalysisTree/Chain.hpp>
 #include <AnalysisTree/Task.hpp>
 
 #include "config/EventTagConfig.hpp"
+#include "file/EventTagFile.hpp"
 #include "input/EventTagInput.hpp"
 
 class EventTagTask : public AnalysisTree::Task {
@@ -21,20 +22,28 @@ class EventTagTask : public AnalysisTree::Task {
   void Finish() override;
 
   void SetYamlCfg(const std::string& path);
+  void SetOutputDir(const std::string& path) { fOutputDir = path; }
 
   const Config& GetConfig() const { return fCfg; }
-  const std::vector<int>& GetTag() const { return fTag; }
+  const std::string& GetOutputDir() const { return fOutputDir; }
+  ULong64_t GetTag() const { return fTag; }
 
  private:
+  void OpenTagFile();
+
   Config fCfg;  //!
   std::string fYamlCfgFileName;  //!
+  std::string fOutputDir;  //!
 
-  std::map<std::string, AnalysisTree::EventHeader*> fHeaders;  //!
-  AnalysisTree::EventHeader* fTagHeader{nullptr};  //!
-  std::vector<int> fTag;  //!
-  long long fEntry{0};  //!
+  AnalysisTree::Chain* fChain{nullptr};  //!
+  TagHeaders fHeaders{};  //!
+  TagFileWriter fWriter;  //!
+  ULong64_t fTag{0};  //!
+  Int_t fTreeNumber{-1};  //!
+  Long64_t fEntries{0};  //!
+  Int_t fFiles{0};  //!
 
-  ClassDefOverride(EventTagTask, 1);
+  ClassDefOverride(EventTagTask, 2);
 };
 
 #endif

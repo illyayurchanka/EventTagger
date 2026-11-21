@@ -50,11 +50,19 @@ set(ET_MACRO ${PROJECT_SOURCE_DIR}/macro/run_evtag.C)
 et_test_exe(check_task EventTagger::EventTag)
 foreach(n ${ET_TAG_COUNTS})
   set(out ${ET_WORK_DIR}/task_tags_${n})
+  set(enc ${ET_WORK_DIR}/encoder_tags_${n})
   add_test(NAME codec.task.tags_${n}.run COMMAND ${ET_ROOT_EXE} -l -b -q
            "${ET_MACRO}(\"${ET_CONFIG_DIR}/tags_${n}.yaml\",\"${ET_WORK_DIR}/example.list\",\"${out}\")")
   set_tests_properties(codec.task.tags_${n}.run PROPERTIES ENVIRONMENT "${ET_TASK_ENV}" LABELS "codec;task"
                        PASS_REGULAR_EXPRESSION "EventTagTask: tagged [0-9]+ events" FIXTURES_SETUP task_tags_${n})
-  add_test(NAME codec.task.tags_${n}.check COMMAND check_task ${ET_CONFIG_DIR}/tags_${n}.yaml ${ET_WORK_DIR}/example.list ${out})
+  set(check_args ${ET_CONFIG_DIR}/tags_${n}.yaml ${ET_WORK_DIR}/example.list ${out})
+  if(TARGET EventTagEncoder)
+    add_test(NAME codec.task.tags_${n}.encode COMMAND EventTagEncoder -i ${ET_CONFIG_DIR}/tags_${n}.yaml
+             -f ${ET_WORK_DIR}/example.list -o ${enc})
+    set_tests_properties(codec.task.tags_${n}.encode PROPERTIES LABELS "codec;task" FIXTURES_SETUP task_tags_${n})
+    list(APPEND check_args ${enc})
+  endif()
+  add_test(NAME codec.task.tags_${n}.check COMMAND check_task ${check_args})
   set_tests_properties(codec.task.tags_${n}.check PROPERTIES LABELS "codec;task" FIXTURES_REQUIRED task_tags_${n})
 endforeach()
 

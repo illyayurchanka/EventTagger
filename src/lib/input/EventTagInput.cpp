@@ -53,23 +53,37 @@ void ResolveFields(Config& cfg, const AnalysisTree::Configuration& conf) {
   }
 }
 
-void AttachHeaders(TTree& tree, const Config& cfg, std::map<std::string, AnalysisTree::EventHeader*>& headers) {
+TreeHeaders::TreeHeaders(TTree& tree, const Config& cfg) : tree_(tree) {
+  if (cfg.tags.size() > std::size_t(kMaxTags)) throw std::runtime_error("no more than " + std::to_string(kMaxTags) + " tags are supported");
+  std::array<const std::string*, kMaxTags> branches{};
   tree.SetBranchStatus("*", false);
-  for (const auto& tag : cfg.tags) {
-    if (headers.count(tag.branch)) continue;
-    const std::string bname = TreeBranchName(tree, tag.branch);
-    tree.SetBranchStatus((bname + "*").c_str(), true);
-    if (bname.back() != '.') {
-      auto enable = [&](auto& self, TBranch* b) -> void {
-        for (auto* o : *b->GetListOfBranches()) {
-          auto* sub = static_cast<TBranch*>(o);
-          tree.SetBranchStatus(sub->GetName(), true);
-          self(self, sub);
-        }
-      };
-      enable(enable, tree.GetBranch(bname.c_str()));
+  for (std::size_t k = 0; k < cfg.tags.size(); ++k) {
+    const std::string& branch = cfg.tags[k].branch;
+    std::size_t slot = 0;
+    while (slot < n_owned_ && *branches[slot] != branch) ++slot;
+    if (slot == n_owned_) {
+      const std::string bname = TreeBranchName(tree, branch);
+      tree.SetBranchStatus((bname + "*").c_str(), true);
+      if (bname.back() != '.') {
+        auto enable = [&](auto& self, TBranch* b) -> void {
+          for (auto* o : *b->GetListOfBranches()) {
+            auto* sub = static_cast<TBranch*>(o);
+            tree.SetBranchStatus(sub->GetName(), true);
+            self(self, sub);
+          }
+        };
+        enable(enable, tree.GetBranch(bname.c_str()));
+      }
+      branches[slot] = &branch;
+      owned_[slot] = new AnalysisTree::EventHeader;
+      ++n_owned_;
+      tree.SetBranchAddress(bname.c_str(), &owned_[slot]);
     }
-    headers[tag.branch] = nullptr;
-    tree.SetBranchAddress(bname.c_str(), &headers[tag.branch]);
+    by_tag_[k] = owned_[slot];
   }
+}
+
+TreeHeaders::~TreeHeaders() {
+  tree_.ResetBranchAddresses();
+  for (std::size_t i = 0; i < n_owned_; ++i) delete owned_[i];
 }
