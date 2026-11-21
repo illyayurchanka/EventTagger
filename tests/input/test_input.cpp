@@ -1,13 +1,19 @@
 #include "doctest.h"
 
 #include <cmath>
+#include <limits>
 #include <memory>
 #include <stdexcept>
+#include <vector>
 
 #include <TFile.h>
 #include <TTree.h>
 
+#include <TVector3.h>
+
+#include <AnalysisTree/BranchConfig.hpp>
 #include <AnalysisTree/Configuration.hpp>
+#include <AnalysisTree/EventHeader.hpp>
 
 #include "TestFiles.hpp"
 #include "TestTree.hpp"
@@ -15,6 +21,7 @@
 #include "input/EventTagInput.hpp"
 #include "output/EventTagOutput.hpp"
 
+using AnalysisTree::DetType;
 using AnalysisTree::Types;
 
 namespace {
@@ -50,6 +57,36 @@ std::string ResolveError(const std::string& name, const std::string& tags) {
     return e.what();
   }
   return "";
+}
+
+void WriteHeaderFile(const std::string& path, const std::string& tree_branch, const std::vector<float>& x,
+                     const std::vector<float>& vtx_z) {
+  REQUIRE(x.size() == vtx_z.size());
+  TFile file(path.c_str(), "RECREATE");
+  REQUIRE_FALSE(file.IsZombie());
+  auto* tree = new TTree("rTree", "header tree");
+  AnalysisTree::BranchConfig bc("Hdr", DetType::kEventHeader);
+  bc.AddField<float>("x");
+  auto* header = new AnalysisTree::EventHeader(bc.GetId());
+  header->Init(bc);
+  tree->Branch(tree_branch.c_str(), &header);
+  const int x_id = bc.GetFieldId("x");
+  for (std::size_t i = 0; i < x.size(); ++i) {
+    header->SetField(x[i], x_id);
+    header->SetVertexPosition3(TVector3(0, 0, vtx_z[i]));
+    tree->Fill();
+  }
+  tree->Write();
+  AnalysisTree::Configuration conf("test");
+  conf.AddBranchConfig(bc);
+  conf.Write("Configuration");
+  file.Close();
+  delete header;
+}
+
+std::vector<ULong64_t> EncodeTags(const std::string& path, const Config& cfg, const std::string& dir) {
+  const EncodeResult r = EncodeFile(path, cfg, dir);
+  return ReadTags(r.output, cfg.tree);
 }
 
 std::string EncodeError(const std::string& name, const std::string& tags) {
@@ -193,7 +230,76 @@ TEST_CASE("EncodeFile rejects a file without Configuration") {
 TEST_CASE("EncodeFile accepts a field with only some values out of range") {
   const std::string dir = FreshDir("input_partial");
   const Config cfg = SampleConfig("input_partial", "  - {name: b, branch: SimEventHeader, field: b, edges: [0, 16]}\n");
-  CHECK_NOTHROW(EncodeFile(SampleFile(dir), cfg, dir));
+  CHECK(EncodeTags(SampleFile(dir), cfg, dir) == std::vector<ULong64_t>{0, 1, 1, 1, 1, 2, 2, 1});
+}
+
+TEST_CASE("EncodeFile reads a header branch written without a trailing dot") {
+  const std::string dir = FreshDir("input_plain_branch");
+  const std::string path = dir + "/plain.analysistree.root";
+  WriteHeaderFile(path, "Hdr", {-1.f, 0.5f, 1.5f, 3.f}, {0.f, 0.f, 0.f, 0.f});
+  const Config cfg = SampleConfig("input_plain_branch", "  - {name: x, branch: Hdr, field: x, edges: [0, 1, 2]}\n");
+  CHECK(EncodeTags(path, cfg, dir) == std::vector<ULong64_t>{0, 1, 2, 3});
+}
+
+TEST_CASE("EncodeFile tags the built-in field vtx_z") {
+  const std::string dir = FreshDir("input_vtx_z");
+  const std::string path = dir + "/vtx.analysistree.root";
+  WriteHeaderFile(path, "Hdr.", {0.f, 0.f, 0.f, 0.f}, {-50.f, -5.f, 5.f, 50.f});
+  const Config cfg = SampleConfig("input_vtx_z", R"(
+  - {name: x, branch: Hdr, field: x, edges: [-1, 1]}
+  - {name: z, branch: Hdr, field: vtx_z, edges: [-10, 0, 10]}
+)");
+  CHECK(EncodeTags(path, cfg, dir) == std::vector<ULong64_t>{100, 101, 102, 103});
+}
+
+TEST_CASE("EncodeFile puts infinite and too large float values into underflow and overflow") {
+  const std::string dir = FreshDir("input_float_inf");
+  const double inf = std::numeric_limits<double>::infinity();
+  TreeSpec spec;
+  spec.branches = {{"H", DetType::kEventHeader, {{"x", Types::kFloat, {inf, -inf, 1e39, -1e39, 0.5}}}}};
+  const std::string path = dir + "/inf.analysistree.root";
+  WriteTree(path, spec);
+  const Config cfg = SampleConfig("input_float_inf", "  - {name: x, branch: H, field: x, edges: [0, 1, 2]}\n");
+  CHECK(EncodeTags(path, cfg, dir) == std::vector<ULong64_t>{3, 0, 3, 0, 1});
+}
+
+TEST_CASE("EncodeFile writes an empty tag file for an input without events") {
+  const std::string dir = FreshDir("input_empty");
+  TreeSpec spec;
+  spec.branches = {{"H", DetType::kEventHeader, {{"x", Types::kFloat, {}}}}};
+  const std::string path = dir + "/empty.analysistree.root";
+  WriteTree(path, spec);
+  const Config cfg = SampleConfig("input_empty", "  - {name: x, branch: H, field: x, edges: [0, 1]}\n");
+  const EncodeResult r = EncodeFile(path, cfg, dir);
+  CHECK(r.events == 0);
+  CHECK(ReadTags(r.output, "rTree").empty());
+}
+
+TEST_CASE("EncodeFile finds fields by name when files order them differently") {
+  const std::string dir = FreshDir("input_field_order");
+  const FieldSpec a{"a", Types::kFloat, {0.5, 1.5}};
+  const FieldSpec c{"c", Types::kInteger, {2, 0}};
+  TreeSpec ac;
+  ac.branches = {{"H", DetType::kEventHeader, {a, c}}};
+  TreeSpec ca;
+  ca.branches = {{"H", DetType::kEventHeader, {c, a}}};
+  const std::string ac_path = dir + "/ac.analysistree.root";
+  const std::string ca_path = dir + "/ca.analysistree.root";
+  WriteTree(ac_path, ac);
+  WriteTree(ca_path, ca);
+  const Config cfg = SampleConfig("input_field_order", R"(
+  - {name: a, branch: H, field: a, edges: [0, 1, 2]}
+  - {name: c, branch: H, field: c, edges: [0, 1, 2, 3]}
+)");
+  const std::vector<ULong64_t> expected{103, 201};
+  CHECK(EncodeTags(ac_path, cfg, dir) == expected);
+  CHECK(EncodeTags(ca_path, cfg, dir) == expected);
+}
+
+TEST_CASE("EncodeFile names a config branch written with a trailing dot") {
+  const std::string msg = EncodeError("input_dotted_cfg", "  - {name: b, branch: SimEventHeader., field: b, edges: [0, 16]}\n");
+  CHECK(doctest::String(msg.c_str()) == doctest::Contains("tag 'b'"));
+  CHECK(doctest::String(msg.c_str()) == doctest::Contains("SimEventHeader."));
 }
 
 TEST_CASE("todo: EncodeFile rejects fractional edges on an integer field") {

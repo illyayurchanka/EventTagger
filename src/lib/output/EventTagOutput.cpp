@@ -2,6 +2,7 @@
 
 #include <filesystem>
 #include <stdexcept>
+#include <string>
 
 #include <TDirectory.h>
 
@@ -64,7 +65,7 @@ EncodeResult EncodeFile(const std::string& in_path, const Config& cfg, const std
   out.Open(TagFilePath(out_dir, in_path), resolved.tree);
   const Long64_t n = tree->GetEntries();
   for (Long64_t i = 0; i < n; ++i) {
-    tree->GetEntry(i);
+    if (tree->GetEntry(i) <= 0) throw std::runtime_error("cannot read entry " + std::to_string(i) + " of " + in_path);
     out.Fill(Encode(resolved, ReadValues(h, resolved)));
   }
   const std::string path = out.Path();
