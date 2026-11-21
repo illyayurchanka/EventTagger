@@ -10,6 +10,7 @@
 
 #include "config/EventTagConfig.hpp"
 #include "decode/EventTagDecode.hpp"
+#include "distance/EventTagDistance.hpp"
 #include "encode/EventTagEncode.hpp"
 #include "format/EventTagFormat.hpp"
 

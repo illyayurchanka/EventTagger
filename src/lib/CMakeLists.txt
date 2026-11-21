@@ -1,4 +1,4 @@
-set(ET_LIB_FEATURES Config Format Encode Decode Input File)
+set(ET_LIB_FEATURES Config Format Encode Decode Distance Input File)
 set(ET_HEADER_ONLY_FEATURES Encode)
 
 set(ET_LIB_SOURCES)

@@ -18,9 +18,10 @@ The encoder is also available as an AnalysisTree task, `EventTagTask` (library `
 EventTagger/
   src/lib/    libEventTag (EventTagger::EventTag)
               config/EventTagConfig.hpp   TagAxis, Config, ReadConfig (yaml-cpp)
-              format/EventTagFormat.hpp   FormatTag, ParseTag ("070401"), TagDistance
+              format/EventTagFormat.hpp   FormatTag, ParseTag ("070401")
               encode/EventTagEncode.hpp   AppendBin, Encode (header-only, values -> one ULong64_t tag)
               decode/EventTagDecode.hpp   BinOf, Bins, DecodedBin, DecodeBin, Describe
+              distance/EventTagDistance.hpp   TagDistance
               input/EventTagInput.hpp     ReadFileList, FindTree, TreeBranchName, ReadField, ResolveFields, TreeHeaders
               file/EventTagFile.hpp       TagFilePath, TagFileWriter, EncodeFile (the tag file, shared by encoder and task)
   src/task/   libEventTagTask (EventTagger::Task): EventTagTask.hpp/.cpp, EventTagLinkDef.h -> ROOT dictionary
@@ -375,7 +376,7 @@ A minimal program:
 #include "config/EventTagConfig.hpp"   // TagAxis, Config, ReadConfig
 #include "decode/EventTagDecode.hpp"   // BinOf, Bins, DecodeBin, Describe
 #include "encode/EventTagEncode.hpp"   // AppendBin, Encode
-#include "format/EventTagFormat.hpp"   // FormatTag, ParseTag, TagDistance
+#include "format/EventTagFormat.hpp"   // FormatTag, ParseTag
 
 const Config cfg = ReadConfig("config.yaml");
 const std::array<double, 3> values{13.0, 5.0, 42.0};                  // one value per tag, config order
@@ -393,7 +394,7 @@ The library API:
 - `BinOf(cfg, tag, k)`: bin index of axis `k`; `Bins(cfg, tag)`: all indices as a `std::array<int, kMaxAxes>` (unused slots 0)
 - `FormatTag(cfg, tag)` and `ParseTag(cfg, text)`: convert between a tag and its `"070401"` text form (exactly 2 digits per axis; `ParseTag` throws `std::runtime_error` on anything else)
 - `DecodeBin`, `Describe`: index → interval, and its text
-- `TagDistance(a, b)`: Euclidean distance between two tags, in bin units, over their 2-digit groups (no config needed)
+- `TagDistance(a, b)` (`distance/EventTagDistance.hpp`): Euclidean distance between two tags, in bin units, over their 2-digit groups (no config needed)
 
 Encoding, decoding and `TagDistance` don't allocate; only the config and the text functions (`FormatTag`, `ParseTag`, `Describe`) use heap memory.
 - the AnalysisTree input helpers (`ReadFileList`, `FindTree`, `ResolveFields`, `ReadField`, `TreeHeaders`, …)
