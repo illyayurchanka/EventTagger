@@ -1,6 +1,3 @@
-# Runs macro/run_evtag.C on a config that must be rejected, and checks that it fails cleanly:
-# exit code 1, the expected message, and nothing written to the output folder.
-#   cmake -DROOT_EXE=... -DMACRO=... -DCONFIG=... -DLIST=... -DOUT=... -DEXPECT_OUT=<regex> -P expect_task_fail.cmake
 file(REMOVE_RECURSE "${OUT}")
 execute_process(COMMAND "${ROOT_EXE}" -l -b -q "${MACRO}(\"${CONFIG}\",\"${LIST}\",\"${OUT}\")"
                 RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
