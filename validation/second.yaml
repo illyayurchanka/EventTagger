@@ -1,0 +1,15 @@
+# Validation config 2: config 1 plus the MC reaction-plane angle, 30 bins of width 2pi/30 over [0, 2pi].
+#
+# Tag ORDER matters. FormatTag writes 2 digits per element in config order, FIRST element in the
+# MOST significant digits. phiRP is listed first and nSTS last, so the integer tag is
+#   second = phiRP*100 + nSTS
+# and the formulas of the validation spec hold literally:
+#   second % 100         = nSTS category   (== first)
+#   second % 1e4 / 1e2   = phiRP category
+input:
+  tree: rTree
+output:
+  dir: out/second
+tags:
+  - {name: phiRP, branch: SimEventHeader, field: psi_RP, range: [0, 6.283185307179586], width: 0.20943951023931953}
+  - {name: nSTS,  branch: RecEventHeader, field: M,      range: [0, 500], width: 25}
