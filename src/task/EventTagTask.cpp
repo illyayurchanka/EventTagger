@@ -1,4 +1,3 @@
-// EventTagTask.cpp — see EventTagTask.hpp
 #include "EventTagTask.hpp"
 
 #include <iostream>
@@ -10,7 +9,7 @@
 using namespace AnalysisTree;
 
 void EventTagTask::SetYamlCfg(const std::string& path) {
-  Config cfg = ReadConfig(path);// throws on a bad config; the task is left unchanged then
+  Config cfg = ReadConfig(path);
   fYamlCfgFileName = path;
   fCfg = std::move(cfg);
   for (const auto& tag : fCfg.tags) AddInputBranch(tag.branch);
@@ -23,18 +22,15 @@ void EventTagTask::Init() {
   auto* man = TaskManager::GetInstance();
   auto* chain = man->GetChain();
 
-  // input: field ids from the input Configuration, header objects from the Chain
   ResolveFields(fCfg, *chain->GetConfiguration());
   for (const auto& tag : fCfg.tags)
     if (!fHeaders.count(tag.branch))
       fHeaders[tag.branch] = ANALYSISTREE_UTILS_GET<EventHeader*>(chain->GetPointerToBranch(tag.branch));
 
-  // output: EventTag branch. A second one would give a broken file (two "EventTag." branches)
   for (const auto& [id, bc] : man->GetOutConfig()->GetBranchConfigs())
     if (bc.GetName() == "EventTag")
       throw std::runtime_error("EventTagTask: the output already has an EventTag branch (input was tagged before); "
                                "call TaskManager::SetBranchesExclude({\"EventTag\"}) before Init()");
-  // AddBranch allocates fTagHeader and adds the config to the output Configuration
   BranchConfig tag_conf("EventTag", DetType::kEventHeader, "event tags (bin indices)");
   for (const auto& tag : fCfg.tags)
     tag_conf.AddField<int>("evtag_" + tag.name, "bin index of " + tag.branch + "." + tag.field);
@@ -54,7 +50,6 @@ void EventTagTask::Exec() {
     fTagHeader->SetField(fTag[k], tag.out_field_id);
   }
   ++fEntry;
-  // no Fill(): the TaskManager fills the output tree after all tasks ran Exec()
 }
 
 void EventTagTask::Finish() {

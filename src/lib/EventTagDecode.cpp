@@ -1,4 +1,3 @@
-// EventTagDecode.cpp — see EventTagDecode.hpp
 #include "EventTagDecode.hpp"
 
 #include <limits>
@@ -6,7 +5,7 @@
 #include <stdexcept>
 
 DecodedTag DecodeBin(const Tag& tag, int bin) {
-  const int n = int(tag.edges.size()) - 1;// number of bins
+  const int n = int(tag.edges.size()) - 1;
   if (bin < 0 || bin > n + 1)
     throw std::runtime_error("tag '" + tag.name + "': bin index " + std::to_string(bin) + " outside 0.." + std::to_string(n + 1));
   constexpr double inf = std::numeric_limits<double>::infinity();

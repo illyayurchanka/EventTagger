@@ -1,4 +1,3 @@
-// EventTagInput.cpp — see EventTagInput.hpp
 #include "EventTagInput.hpp"
 
 #include <fstream>
@@ -11,7 +10,7 @@ std::vector<std::string> ReadFileList(const std::string& path) {
   if (!in) throw std::runtime_error("cannot open file list " + path);
   std::vector<std::string> files;
   for (std::string line; std::getline(in, line);) {
-    if (auto h = line.find('#'); h != std::string::npos) line.erase(h);// strip comment
+    if (auto h = line.find('#'); h != std::string::npos) line.erase(h);
     line.erase(0, line.find_first_not_of(" \t"));
     line.erase(line.find_last_not_of(" \t\r") + 1);
     if (!line.empty()) files.push_back(line);
@@ -59,9 +58,9 @@ void AttachHeaders(TTree& tree, const Config& cfg, std::map<std::string, Analysi
   for (const auto& tag : cfg.tags) {
     if (headers.count(tag.branch)) continue;
     const std::string bname = TreeBranchName(tree, tag.branch);
-    tree.SetBranchStatus((bname + "*").c_str(), true);// "Name.*": the split sub-branches must be enabled too
-    if (bname.back() != '.') {// undotted branch: split members are named without the "<name>." prefix
-      auto enable = [&](auto& self, TBranch* b) -> void {// recursive: members sit under a base-class sub-branch
+    tree.SetBranchStatus((bname + "*").c_str(), true);
+    if (bname.back() != '.') {
+      auto enable = [&](auto& self, TBranch* b) -> void {
         for (auto* o : *b->GetListOfBranches()) {
           auto* sub = static_cast<TBranch*>(o);
           tree.SetBranchStatus(sub->GetName(), true);

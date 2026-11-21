@@ -1,4 +1,3 @@
-// EventTagDraw.cpp — see EventTagDraw.hpp
 #include "EventTagDraw.hpp"
 
 #include <cmath>
@@ -55,14 +54,14 @@ long long FillVizHists(const std::string& path, Config& cfg, std::vector<std::un
 void DrawVizTag(const Tag& tag, TH1D& h) {
   const double ymax = h.GetMaximum() > 0 ? h.GetMaximum() : 1.;
   h.SetMinimum(0.);
-  h.SetMaximum(1.15 * ymax);// headroom for the tag numbers
+  h.SetMaximum(1.15 * ymax);
   h.SetFillColor(kAzure - 9);
   h.SetLineColor(kAzure + 2);
   h.Draw("hist");
 
   const double ytop = 1.15 * ymax, ytext = 1.07 * ymax;
   for (double e : tag.edges) {
-    auto* l = new TLine(e, 0., e, ytop);// owned by the pad
+    auto* l = new TLine(e, 0., e, ytop);
     l->SetLineColor(kRed + 1);
     l->SetLineStyle(2);
     l->Draw();
@@ -74,7 +73,7 @@ void DrawVizTag(const Tag& tag, TH1D& h) {
     t->SetTextSize(0.05);
     t->Draw();
   };
-  const std::size_t n = tag.edges.size() - 1;// number of bins
+  const std::size_t n = tag.edges.size() - 1;
   const double x_lo = h.GetXaxis()->GetXmin(), x_hi = h.GetXaxis()->GetXmax();
   label(0.5 * (x_lo + tag.edges.front()), 0);
   for (std::size_t b = 0; b < n; ++b) label(0.5 * (tag.edges[b] + tag.edges[b + 1]), int(b + 1));

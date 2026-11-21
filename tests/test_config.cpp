@@ -1,5 +1,3 @@
-// Config parsing (ctest label "config"): ReadConfig on valid and invalid YAML.
-// Each case writes its YAML to a temp file, so the config text sits next to its checks.
 #define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN
 #include "doctest.h"
 
@@ -11,7 +9,6 @@
 #include "EventTagConfig.hpp"
 
 namespace {
-// writes `yaml` to a fresh temp file and returns its path
 std::string Write(const std::string& name, const std::string& yaml) {
   const auto p = std::filesystem::temp_directory_path() / ("evtag_config_test_" + name + ".yaml");
   std::ofstream(p) << yaml;
@@ -20,13 +17,11 @@ std::string Write(const std::string& name, const std::string& yaml) {
 
 Config Read(const std::string& name, const std::string& yaml) { return ReadConfig(Write(name, yaml)); }
 
-// ReadConfig must throw std::runtime_error whose message contains `part`
 void Rejects(const std::string& name, const std::string& yaml, const std::string& part) {
   CAPTURE(name);
   CHECK_THROWS_WITH_AS(Read(name, yaml), doctest::Contains(part.c_str()), std::runtime_error);
 }
 
-// "tags:" with `n` entries b0..b<n-1> on SimEventHeader.b, edges [0, 1]
 std::string NTags(int n) {
   std::string y = "tags:\n";
   for (int i = 0; i < n; ++i) y += "  - {name: b" + std::to_string(i) + ", branch: SimEventHeader, field: b, edges: [0, 1]}\n";
@@ -37,9 +32,7 @@ void CheckEdges(const std::vector<double>& got, const std::vector<double>& want)
   REQUIRE(got.size() == want.size());
   for (size_t i = 0; i < want.size(); ++i) CHECK(got[i] == doctest::Approx(want[i]));
 }
-}// namespace
-
-// ---------------------------------------------------------------- valid configs
+}
 
 TEST_CASE("valid: input, output and every tag key") {
   const Config c = Read("full", R"(
@@ -64,13 +57,13 @@ tags:
   CHECK(c.tags[0].name == "b");
   CHECK(c.tags[0].branch == "SimEventHeader");
   CHECK(c.tags[0].field == "b");
-  CheckEdges(c.tags[0].edges, {0, 2, 4, 6, 8, 10, 12, 14, 16});// range + width
+  CheckEdges(c.tags[0].edges, {0, 2, 4, 6, 8, 10, 12, 14, 16});
 
   CHECK(c.tags[1].name == "psi");
   CHECK(c.tags[1].field == "psi_RP");
-  CheckEdges(c.tags[1].edges, {0.0, 1.5708, 3.1416, 4.7124, 6.2832});// edges as given
+  CheckEdges(c.tags[1].edges, {0.0, 1.5708, 3.1416, 4.7124, 6.2832});
 
-  CHECK(c.tags[2].name == "M");// block style
+  CHECK(c.tags[2].name == "M");
   CHECK(c.tags[2].branch == "RecEventHeader");
   CheckEdges(c.tags[2].edges, {0, 50, 100, 200, 400, 1000});
 }
@@ -81,7 +74,7 @@ TEST_CASE("valid: optional keys") {
   CHECK(c.tree.empty());
   CHECK(c.output_dir.empty());
   REQUIRE(c.tags.size() == 1);
-  CHECK(c.tags[0].name == "x");// name defaults to the field
+  CHECK(c.tags[0].name == "x");
 }
 
 TEST_CASE("valid: edges win over range + width") {
@@ -99,8 +92,6 @@ TEST_CASE("valid: 98 bins, the most a 2-digit tag holds, and 9 tags") {
   CHECK(Read("bins98", "tags:\n  - {branch: B, field: x, range: [0, 98], width: 1}\n").tags[0].edges.size() == 99);
   CHECK(Read("tags9", NTags(9)).tags.size() == 9);
 }
-
-// ---------------------------------------------------------------- invalid configs
 
 TEST_CASE("invalid: missing or empty tags") {
   Rejects("no_tags", "input:\n  tree: rTree\n", "no 'tags' list");
@@ -127,7 +118,7 @@ TEST_CASE("invalid: bad edges") {
   Rejects("no_edges", "tags:\n  - {branch: B, field: x, edges: []}\n", msg);
   Rejects("nan_edge", "tags:\n  - {branch: B, field: x, edges: [0, .nan, 2]}\n", msg);
   Rejects("no_binning", "tags:\n  - {branch: B, field: x}\n", msg);
-  Rejects("not_numbers", "tags:\n  - {branch: B, field: x, edges: [0, a, 2]}\n", "config ");// yaml-cpp conversion error
+  Rejects("not_numbers", "tags:\n  - {branch: B, field: x, edges: [0, a, 2]}\n", "config ");
 }
 
 TEST_CASE("invalid: bad range + width") {

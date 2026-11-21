@@ -1,4 +1,3 @@
-# 10 tags on the event headers of example_data (codec and task tests)  # one too many: ReadConfig / EventTagTask::SetYamlCfg must reject this config
 input:
   tree: rTree
 tags:

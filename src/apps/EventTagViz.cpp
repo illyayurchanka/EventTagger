@@ -1,13 +1,3 @@
-// EventTagViz — draws the tag binning of a config over the data.
-//
-// For every entry of tags in the YAML config: one pad with a fine histogram of the raw field values
-// from the input files, a dashed line at every bin edge, and the tag number (bin index) written
-// in each section: 1..N between the edges, 0 (underflow) left and N+1 (overflow) right of them.
-// All pads sit on one TCanvas, saved as <output_dir>/evtag_viz.pdf and .png.
-//
-// Usage: EventTagViz -i config.yaml [-f files.txt] [-o output_dir]
-// -f / -o override input.filelist / output.dir from the config (same as EventTagEncoder).
-
 #include <filesystem>
 #include <iostream>
 #include <stdexcept>
@@ -16,13 +6,11 @@
 #include <TROOT.h>
 #include <TStyle.h>
 
-#include "EventTagConfig.hpp"  // ReadConfig
-#include "EventTagDraw.hpp"    // MakeVizHists, FillVizHists, DrawViz
-#include "EventTagInput.hpp"   // ReadFileList
+#include "EventTagConfig.hpp"
+#include "EventTagDraw.hpp"
+#include "EventTagInput.hpp"
 
 namespace fs = std::filesystem;
-
-// ---------------------------------------------------------------- main
 
 int main(int argc, char** argv) {
   std::string cfg_path, list_path, out_dir;
@@ -51,7 +39,7 @@ int main(int argc, char** argv) {
 
   try {
     Config cfg = ReadConfig(cfg_path);
-    if (list_path.empty()) list_path = cfg.filelist;// flag wins over config
+    if (list_path.empty()) list_path = cfg.filelist;
     if (out_dir.empty()) out_dir = cfg.output_dir;
     if (list_path.empty()) {
       std::cerr << "EventTagViz: no file list (-f or input.filelist in config)\n" << usage;

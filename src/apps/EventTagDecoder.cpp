@@ -1,15 +1,3 @@
-// EventTagDecoder — turns event tags written by EventTagEncoder back into event properties.
-//
-// A tag is the vector of bin indices EventTagEncoder stores per event (evtag branch), written
-// as text with two digits per index, e.g. "070401". With the same YAML config the encoder
-// used, each index is mapped back to the interval its field value lies in:
-//   0        underflow   value <  edges[0]
-//   1..N     bin i       edges[i-1] <= value < edges[i]
-//   N+1      overflow    value >= edges[N]   (the encoder also puts NaN here)
-//
-// Usage: EventTagDecoder -i config.yaml TAG [TAG ...]
-// TAG is "070401": two digits (zero-padded) per entry of tags, in config order.
-
 #include <algorithm>
 #include <cctype>
 #include <iostream>
@@ -17,11 +5,9 @@
 #include <string>
 #include <vector>
 
-#include "EventTagConfig.hpp"  // ReadConfig
-#include "EventTagDecode.hpp"  // Decode, Describe
-#include "EventTagFormat.hpp"  // ParseTag
-
-// ---------------------------------------------------------------- main
+#include "EventTagConfig.hpp"
+#include "EventTagDecode.hpp"
+#include "EventTagFormat.hpp"
 
 int main(int argc, char** argv) {
   const std::string usage = std::string("Usage: ") + argv[0] + " -i config.yaml TAG [TAG ...]\n"

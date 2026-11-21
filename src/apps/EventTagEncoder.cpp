@@ -1,28 +1,13 @@
-// EventTagEncoder — tag-encoder for AnalysisTree files.
-//
-// For every event, each entry of tags in the YAML config turns one event-header field into a
-// histogram-style bin index (1..N for the bins, 0 = underflow, N+1 = overflow).
-// The indices form a std::vector<int> (config order). For each input file it writes
-//   <output_dir>/evtag.<input_name>
-// with the branches (see EncodeFile in the EventTag library):
-//   EventTag.  AnalysisTree::EventHeader with int fields evtag_<name> (added to the Configuration)
-//   evtag      std::vector<int>
-//
-// Usage: EventTagEncoder -i config.yaml [-f files.txt] [-o output_dir]
-// -f / -o override input.filelist / output.dir from the config.
-
 #include <filesystem>
 #include <iostream>
 #include <stdexcept>
 #include <string>
 
-#include "EventTagConfig.hpp"  // ReadConfig
-#include "EventTagEncode.hpp"  // EncodeFile
-#include "EventTagInput.hpp"   // ReadFileList
+#include "EventTagConfig.hpp"
+#include "EventTagEncode.hpp"
+#include "EventTagInput.hpp"
 
 namespace fs = std::filesystem;
-
-// ---------------------------------------------------------------- main
 
 int main(int argc, char** argv) {
   std::string cfg_path, list_path, out_dir;
@@ -51,7 +36,7 @@ int main(int argc, char** argv) {
 
   try {
     Config cfg = ReadConfig(cfg_path);
-    if (list_path.empty()) list_path = cfg.filelist;// flag wins over config
+    if (list_path.empty()) list_path = cfg.filelist;
     if (out_dir.empty()) out_dir = cfg.output_dir;
     if (list_path.empty() && out_dir.empty()) {
       std::cerr << "EventTagEncoder: no file list (-f or input.filelist in config) and output dir (-o or output.dir in config)\n" << usage;

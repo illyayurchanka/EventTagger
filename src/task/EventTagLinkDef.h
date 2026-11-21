@@ -1,4 +1,3 @@
-// Dictionary for EventTagTask, so a ROOT macro (macro/run_evtag.C) can use it.
 #ifdef __CLING__
 
 #pragma link off all globals;

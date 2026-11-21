@@ -1,11 +1,3 @@
-// Checks the output of EventTagTask (run by macro/run_evtag.C through the TaskManager) against
-// the input files (ctest label "task"):
-//   check_task <config.yaml> <file list> <output_dir>
-// For every event of every input file (in list order = entry order of the merged output):
-// the bins recomputed from the input values (ReadField + EncodeValues) must equal the
-// evtag_<name> fields of the output's EventTag branch, and that tag must survive
-// FormatTag -> ParseTag -> Decode with each input value inside its decoded interval.
-// Exit code 0 = all checks passed; every failure is printed (the first 20).
 #include <cmath>
 #include <filesystem>
 #include <iostream>
@@ -46,7 +38,6 @@ int main(int argc, char** argv) {
     const std::string out_path = (std::filesystem::path(argv[3]) / "evtag.analysistree.root").string();
     const size_t ntag = cfg.tags.size();
 
-    // ---------------- output: EventTag branch with one int field per tag
     TFile out(out_path.c_str(), "READ");
     if (out.IsZombie()) throw std::runtime_error("cannot open " + out_path);
     auto* out_conf = out.Get<Configuration>("Configuration");
@@ -66,7 +57,6 @@ int main(int argc, char** argv) {
     EventHeader* out_hdr = nullptr;
     if (out_tree->SetBranchAddress("EventTag.", &out_hdr) < 0) throw std::runtime_error("no EventTag. branch in " + out_path);
 
-    // ---------------- inputs, in order
     Long64_t entry = 0, under = 0, over = 0;
     for (const auto& path : files) {
       TFile in(path.c_str(), "READ");
@@ -80,7 +70,7 @@ int main(int argc, char** argv) {
 
       for (Long64_t i = 0; i < tree->GetEntries(); ++i, ++entry) {
         tree->GetEntry(i);
-        if (entry >= out_tree->GetEntries()) break;// counted below
+        if (entry >= out_tree->GetEntries()) break;
         out_tree->GetEntry(entry);
 
         std::vector<double> values(ntag);

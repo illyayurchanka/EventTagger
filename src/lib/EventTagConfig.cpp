@@ -1,4 +1,3 @@
-// EventTagConfig.cpp — see EventTagConfig.hpp
 #include "EventTagConfig.hpp"
 
 #include <cmath>
@@ -9,15 +8,13 @@
 #include <yaml-cpp/yaml.h>
 
 namespace {
-// value of an optional key, `def` if the key (or the parent node) is missing; a wrong type throws
 template <class T>
 T YamlGet(const YAML::Node& n, const char* key, T def) {
   return n && n[key] ? n[key].as<T>() : def;
 }
 
-// the keys an entry of tags may have
 const char* const kTagKeys[] = {"name", "branch", "field", "edges", "range", "width"};
-}// namespace
+}
 
 Config ReadConfig(const std::string& path) {
   try {
@@ -34,7 +31,7 @@ Config ReadConfig(const std::string& path) {
 
     for (const auto& tb : tags) {
       if (!tb.IsMap()) throw std::runtime_error("every entry in 'tags' must be a map {name, branch, field, ...}");
-      for (const auto& kv : tb) {// a typo (e.g. "edge:") must not be silently ignored
+      for (const auto& kv : tb) {
         const std::string key = kv.first.as<std::string>();
         if (std::find(std::begin(kTagKeys), std::end(kTagKeys), key) == std::end(kTagKeys))
           throw std::runtime_error("tag '" + YamlGet<std::string>(tb, "name", YamlGet<std::string>(tb, "field", "?")) +
@@ -56,17 +53,17 @@ Config ReadConfig(const std::string& path) {
         const int n = int(std::lround((r[1] - r[0]) / w));
         for (int i = 0; i <= n; ++i) tag.edges.push_back(r[0] + i * w);
       }
-      if (tag.edges.size() < 2 ||// finite and strictly increasing: equal edges would make an empty bin
+      if (tag.edges.size() < 2 ||
           std::any_of(tag.edges.begin(), tag.edges.end(), [](double e) { return !std::isfinite(e); }) ||
           std::adjacent_find(tag.edges.begin(), tag.edges.end(), std::greater_equal<double>()) != tag.edges.end())
         throw std::runtime_error("tag '" + tag.name + "' needs sorted edges or range + width");
-      if (int(tag.edges.size()) - 1 > kMaxTagBin - 1)// bins 1..N plus overflow N+1 must fit in 2 digits
+      if (int(tag.edges.size()) - 1 > kMaxTagBin - 1)
         throw std::runtime_error("tag '" + tag.name + "' has " + std::to_string(tag.edges.size() - 1) +
                                  " bins; at most " + std::to_string(kMaxTagBin - 1) + " fit in a 2-digit tag");
       c.tags.push_back(std::move(tag));
     }
     return c;
-  } catch (const YAML::Exception& e) {// syntax errors, wrong value types; message has line:column
+  } catch (const YAML::Exception& e) {
     throw std::runtime_error("config " + path + ": " + e.what());
   } catch (const std::runtime_error& e) {
     throw std::runtime_error("config " + path + ": " + e.what());

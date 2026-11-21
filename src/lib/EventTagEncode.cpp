@@ -1,4 +1,3 @@
-// EventTagEncode.cpp — see EventTagEncode.hpp
 #include "EventTagEncode.hpp"
 
 #include <filesystem>
@@ -39,7 +38,6 @@ EncodeResult EncodeFile(const std::string& in_path, Config& cfg, const std::stri
   if (!in_conf) throw std::runtime_error("no Configuration in " + in_path);
   TTree* tree = FindTree(in, cfg.tree);
 
-  // resolve fields, build EventTag branch config
   BranchConfig tag_conf("EventTag", DetType::kEventHeader, "event tags (bin indices)");
   ResolveFields(cfg, *in_conf);
   for (const auto& tag : cfg.tags)
@@ -50,18 +48,15 @@ EncodeResult EncodeFile(const std::string& in_path, Config& cfg, const std::stri
   TFile out(out_path.c_str(), "RECREATE");
   if (out.IsZombie()) throw std::runtime_error("cannot create " + out_path.string());
 
-  // only the tags are written, not a copy of the input branches
   tree->SetBranchStatus("*", true);
   out.cd();
-  auto* out_tree = new TTree(tree->GetName(), "AnalysisTree event tags");  // owned by `out`
+  auto* out_tree = new TTree(tree->GetName(), "AnalysisTree event tags");
 
-  // new branches, filled entry by entry
   auto* tag_header = new EventHeader(tag_conf.GetId(), tag_conf);
   std::vector<int> evtag(cfg.tags.size());
   out_tree->Branch("EventTag.", "AnalysisTree::EventHeader", &tag_header);
   out_tree->Branch("evtag", &evtag);
 
-  // reading: everything off, only the needed header branches on
   std::map<std::string, EventHeader*> headers;
   AttachHeaders(*tree, cfg, headers);
 
@@ -73,11 +68,10 @@ EncodeResult EncodeFile(const std::string& in_path, Config& cfg, const std::stri
       evtag[k] = tag.Bin(ReadField(*headers[tag.branch], tag));
       tag_header->SetField(evtag[k], tag.out_field_id);
     }
-    out_tree->Fill();  // new tree: fill whole entries (branch-level Fill leaves GetEntries() at 0)
+    out_tree->Fill();
   }
   tree->ResetBranchAddresses();
 
-  // write tree, updated Configuration, and every other top-level object unchanged
   Configuration out_conf("Configuration");
   out_conf.AddBranchConfig(tag_conf);
 
@@ -85,7 +79,7 @@ EncodeResult EncodeFile(const std::string& in_path, Config& cfg, const std::stri
   out_tree->Write("", TObject::kOverwrite);
   out_conf.Write("Configuration");
   std::set<std::string> written{"Configuration", tree->GetName()};
-  for (auto* obj : *in.GetListOfKeys()) {// highest cycle comes first
+  for (auto* obj : *in.GetListOfKeys()) {
     auto* key = static_cast<TKey*>(obj);
     const std::string kname = key->GetName();
     if (!written.insert(kname).second) continue;

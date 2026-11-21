@@ -1,4 +1,3 @@
-# 2 tags on the event headers of example_data (codec and task tests)
 input:
   tree: rTree
 tags:

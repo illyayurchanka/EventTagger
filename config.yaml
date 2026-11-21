@@ -1,29 +1,20 @@
-#################### EventTagger config ####################
-# Each entry of tags -> one element of the evtag vector, in this order.
-# Bin index: 1..N for the bins, 0 = underflow, N+1 = overflow. Bins are [lo, hi).
-# Binning per tag: either edges: [e0, e1, ...] (sorted), or range: [lo, hi] + width.
-# If both are given, edges wins.
-
-######################### Input ############################
 input:
-  filelist: /Users/kuwe/projects/eventTagger/files.txt # list of AnalysisTree files, one per line; -f overrides
-  tree: rTree                                          # required: name of the TTree in each input file
+  filelist: /Users/kuwe/projects/eventTagger/files.txt
+  tree: rTree
 
-######################### Output ###########################
 output:
-  dir: evtag_out    # output folder; -o overrides
+  dir: evtag_out
 
-########################## Tags ############################
 tags:
   - {name: b,        branch: SimEventHeader, field: b,      range: [0.0, 16.0], width: 2.0}
-  - {name: psi,      branch: SimEventHeader, field: psi_RP, edges: [0.0, 1.5708, 3.1416, 4.7124, 6.2832]} # psi_RP is in [0, 2pi)
+  - {name: psi,      branch: SimEventHeader, field: psi_RP, edges: [0.0, 1.5708, 3.1416, 4.7124, 6.2832]}
   - {name: STS_Mull, branch: RecEventHeader, field: M,      edges: [0, 50, 100, 200, 400, 1000]}
   - {name: b,        branch: SimEventHeader, field: b,      range: [0.0, 16.0], width: 2.0}
-  - {name: psi,      branch: SimEventHeader, field: psi_RP, edges: [0.0, 1.5708, 3.1416, 4.7124, 6.2832]} # psi_RP is in [0, 2pi)
+  - {name: psi,      branch: SimEventHeader, field: psi_RP, edges: [0.0, 1.5708, 3.1416, 4.7124, 6.2832]}
   - {name: STS_Mull, branch: RecEventHeader, field: M,      edges: [0, 50, 100, 200, 400, 1000]}
   - {name: b,        branch: SimEventHeader, field: b,      range: [0.0, 16.0], width: 2.0}
-  - {name: psi,      branch: SimEventHeader, field: psi_RP, edges: [0.0, 1.5708, 3.1416, 4.7124, 6.2832]} # psi_RP is in [0, 2pi)
+  - {name: psi,      branch: SimEventHeader, field: psi_RP, edges: [0.0, 1.5708, 3.1416, 4.7124, 6.2832]}
   - {name: STS_Mull, branch: RecEventHeader, field: M,      edges: [0, 50, 100, 200, 400, 1000]}
   - {name: b,        branch: SimEventHeader, field: b,      range: [0.0, 16.0], width: 2.0}
-  - {name: psi,      branch: SimEventHeader, field: psi_RP, edges: [0.0, 1.5708, 3.1416, 4.7124, 6.2832]} # psi_RP is in [0, 2pi)
+  - {name: psi,      branch: SimEventHeader, field: psi_RP, edges: [0.0, 1.5708, 3.1416, 4.7124, 6.2832]}
   - {name: STS_Mull, branch: RecEventHeader, field: M,      edges: [0, 50, 100, 200, 400, 1000]}
