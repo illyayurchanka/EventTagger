@@ -19,10 +19,10 @@ using AnalysisTree::Configuration;
 
 std::vector<std::unique_ptr<TH1D>> MakeVizHists(const Config& cfg) {
   std::vector<std::unique_ptr<TH1D>> h;
-  for (const auto& tag : cfg.tags) {
-    const double lo = tag.edges.front(), hi = tag.edges.back(), m = kVizMargin * (hi - lo);
-    const std::string title = tag.name + "  (" + tag.branch + "." + tag.field + ");" + tag.field + ";events";
-    h.emplace_back(new TH1D(("h_" + tag.name).c_str(), title.c_str(), kVizFineBins, lo - m, hi + m));
+  for (const auto& axis : cfg.axes) {
+    const double lo = axis.edges.front(), hi = axis.edges.back(), m = kVizMargin * (hi - lo);
+    const std::string title = axis.name + "  (" + axis.branch + "." + axis.field + ");" + axis.field + ";events";
+    h.emplace_back(new TH1D(("h_" + axis.name).c_str(), title.c_str(), kVizFineBins, lo - m, hi + m));
     h.back()->SetDirectory(nullptr);
   }
   return h;
@@ -37,16 +37,16 @@ long long FillVizHists(const std::string& path, Config& cfg, std::vector<std::un
 
   ResolveFields(cfg, *conf);
   const TreeHeaders headers(*tree, cfg);
-  const TagHeaders& h = headers.ByTag();
+  const AxisHeaders& h = headers.ByAxis();
   const Long64_t n = tree->GetEntries();
   for (Long64_t i = 0; i < n; ++i) {
     tree->GetEntry(i);
-    for (std::size_t k = 0; k < cfg.tags.size(); ++k) hists[k]->Fill(ReadField(*h[k], cfg.tags[k]));
+    for (std::size_t k = 0; k < cfg.axes.size(); ++k) hists[k]->Fill(ReadField(*h[k], cfg.axes[k]));
   }
   return n;
 }
 
-void DrawVizTag(const Tag& tag, TH1D& h) {
+void DrawVizAxis(const TagAxis& axis, TH1D& h) {
   const double ymax = h.GetMaximum() > 0 ? h.GetMaximum() : 1.;
   h.SetMinimum(0.);
   h.SetMaximum(1.15 * ymax);
@@ -55,7 +55,7 @@ void DrawVizTag(const Tag& tag, TH1D& h) {
   h.Draw("hist");
 
   const double ytop = 1.15 * ymax, ytext = 1.07 * ymax;
-  for (double e : tag.edges) {
+  for (double e : axis.edges) {
     auto* l = new TLine(e, 0., e, ytop);
     l->SetLineColor(kRed + 1);
     l->SetLineStyle(2);
@@ -68,22 +68,22 @@ void DrawVizTag(const Tag& tag, TH1D& h) {
     t->SetTextSize(0.05);
     t->Draw();
   };
-  const std::size_t n = tag.edges.size() - 1;
+  const std::size_t n = axis.edges.size() - 1;
   const double x_lo = h.GetXaxis()->GetXmin(), x_hi = h.GetXaxis()->GetXmax();
-  label(0.5 * (x_lo + tag.edges.front()), 0);
-  for (std::size_t b = 0; b < n; ++b) label(0.5 * (tag.edges[b] + tag.edges[b + 1]), int(b + 1));
-  label(0.5 * (tag.edges.back() + x_hi), int(n + 1));
+  label(0.5 * (x_lo + axis.edges.front()), 0);
+  for (std::size_t b = 0; b < n; ++b) label(0.5 * (axis.edges[b] + axis.edges[b + 1]), int(b + 1));
+  label(0.5 * (axis.edges.back() + x_hi), int(n + 1));
 }
 
 void DrawViz(const Config& cfg, std::vector<std::unique_ptr<TH1D>>& hists, const std::string& out_dir) {
-  const int n = int(cfg.tags.size());
+  const int n = int(cfg.axes.size());
   const int cols = int(std::ceil(std::sqrt(double(n))));
   const int rows = (n + cols - 1) / cols;
   TCanvas c("evtag_viz", "EventTag binning", 600 * cols, 450 * rows);
   c.Divide(cols, rows);
   for (int k = 0; k < n; ++k) {
     c.cd(k + 1);
-    DrawVizTag(cfg.tags[k], *hists[k]);
+    DrawVizAxis(cfg.axes[k], *hists[k]);
   }
   for (const char* ext : {".pdf", ".png"}) c.SaveAs((fs::path(out_dir) / ("evtag_viz" + std::string(ext))).c_str());
 }

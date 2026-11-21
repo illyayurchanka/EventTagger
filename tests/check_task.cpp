@@ -62,7 +62,7 @@ int main(int argc, char** argv) {
     const auto files = ReadFileList(argv[2]);
     const std::string task_dir = argv[3];
     const bool compare = argc == 5;
-    const std::size_t ntag = cfg.tags.size();
+    const std::size_t n_axes = cfg.axes.size();
 
     Long64_t total = 0, under = 0, over = 0;
     for (const auto& path : files) {
@@ -79,28 +79,28 @@ int main(int argc, char** argv) {
       if (task->tree->GetEntries() != n || (enc && enc->tree->GetEntries() != n)) continue;
 
       const TreeHeaders headers(*tree, cfg);
-      const TagHeaders& h = headers.ByTag();
+      const AxisHeaders& h = headers.ByAxis();
       for (Long64_t i = 0; i < n; ++i, ++total) {
         tree->GetEntry(i);
         task->tree->GetEntry(i);
-        const ULong64_t expected = Encode(cfg, [&h](const Tag& t, std::size_t k) { return ReadField(*h[k], t); });
+        const ULong64_t expected = Encode(cfg, [&h](const TagAxis& a, std::size_t k) { return ReadField(*h[k], a); });
         EXPECT(task->tag == expected, path << " entry " << i << ": evtag " << task->tag << ", recomputed " << expected);
         if (compare) {
           enc->tree->GetEntry(i);
           EXPECT(enc->tag == task->tag, path << " entry " << i << ": encoder " << enc->tag << ", task " << task->tag);
         }
         EXPECT(ParseTag(cfg, FormatTag(cfg, task->tag)) == task->tag, path << " entry " << i << ": FormatTag/ParseTag changed " << task->tag);
-        for (std::size_t k = 0; k < ntag; ++k) {
-          const double x = ReadField(*h[k], cfg.tags[k]);
-          const DecodedTag d = DecodeBin(cfg.tags[k], BinOf(cfg, task->tag, k));
+        for (std::size_t k = 0; k < n_axes; ++k) {
+          const double x = ReadField(*h[k], cfg.axes[k]);
+          const DecodedBin d = DecodeBin(cfg.axes[k], BinOf(cfg, task->tag, k));
           const bool ok = std::isnan(x) ? d.overflow : (d.lo <= x && x < d.hi);
-          EXPECT(ok, path << " entry " << i << " " << cfg.tags[k].name << "=" << x << " not in [" << d.lo << ", " << d.hi << ")");
+          EXPECT(ok, path << " entry " << i << " " << cfg.axes[k].name << "=" << x << " not in [" << d.lo << ", " << d.hi << ")");
           under += d.underflow;
           over += d.overflow;
         }
       }
     }
-    std::cout << "check_task: " << total << " events from " << files.size() << " files, " << ntag << " tags (" << under
+    std::cout << "check_task: " << total << " events from " << files.size() << " files, " << n_axes << " tags (" << under
               << " underflow, " << over << " overflow values)" << (compare ? ", encoder == task" : "") << ": "
               << (g_fail ? "FAILED" : "OK") << "\n";
   } catch (const std::exception& e) {

@@ -36,7 +36,7 @@ class EventTagTask : public AnalysisTree::Task {
   std::string fOutputDir;  //!
 
   AnalysisTree::Chain* fChain{nullptr};  //!
-  TagHeaders fHeaders{};  //!
+  AxisHeaders fHeaders{};  //!
   TagFileWriter fWriter;  //!
   ULong64_t fTag{0};  //!
   Int_t fTreeNumber{-1};  //!

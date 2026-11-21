@@ -41,13 +41,13 @@ int main(int argc, char** argv) {
   try {
     const Config cfg = ReadConfig(cfg_path);
     size_t width = 0;
-    for (const auto& t : cfg.tags) width = std::max(width, t.branch.size() + t.field.size() + 1);
+    for (const auto& a : cfg.axes) width = std::max(width, a.branch.size() + a.field.size() + 1);
     for (const auto& text : tags) {
       const auto bins = Bins(cfg, ParseTag(cfg, text));
       std::cout << "tag " << text << "\n";
-      for (std::size_t k = 0; k < cfg.tags.size(); ++k) {
-        const DecodedTag d = DecodeBin(cfg.tags[k], bins[k]);
-        const std::string src = d.tag->branch + "." + d.tag->field;
+      for (std::size_t k = 0; k < cfg.axes.size(); ++k) {
+        const DecodedBin d = DecodeBin(cfg.axes[k], bins[k]);
+        const std::string src = d.axis->branch + "." + d.axis->field;
         std::cout << "  " << src << std::string(width - src.size() + 2, ' ') << Describe(d) << "\n";
       }
     }

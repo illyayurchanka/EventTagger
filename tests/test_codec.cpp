@@ -25,7 +25,7 @@ int ExpectedBin(const std::vector<double>& edges, double x) {
   return b;
 }
 
-ULong64_t TagOf(const std::array<int, kMaxTags>& bins, int n) {
+ULong64_t TagOf(const std::array<int, kMaxAxes>& bins, int n) {
   ULong64_t tag = 0;
   for (int k = 0; k < n; ++k) tag = AppendBin(tag, bins[k]);
   return tag;
@@ -46,7 +46,7 @@ std::vector<double> Probes(const std::vector<double>& e) {
   return v;
 }
 
-std::string Digits(const std::array<int, kMaxTags>& bins, int n) {
+std::string Digits(const std::array<int, kMaxAxes>& bins, int n) {
   std::string s;
   for (int k = 0; k < n; ++k) s += std::string(bins[k] < 10 ? "0" : "") + std::to_string(bins[k]);
   return s;
@@ -54,27 +54,27 @@ std::string Digits(const std::array<int, kMaxTags>& bins, int n) {
 
 void RoundTrip(int n) {
   const Config cfg = ReadConfig(ConfigPath(n));
-  REQUIRE(cfg.tags.size() == size_t(n));
+  REQUIRE(cfg.axes.size() == size_t(n));
 
   std::vector<std::vector<double>> probes;
   size_t events = 0;
-  for (const auto& t : cfg.tags) {
-    probes.push_back(Probes(t.edges));
+  for (const auto& a : cfg.axes) {
+    probes.push_back(Probes(a.edges));
     events = std::max(events, probes.back().size());
   }
 
   std::vector<std::set<int>> seen(n);
   for (size_t j = 0; j < events; ++j) {
-    std::array<double, kMaxTags> values{};
-    std::array<int, kMaxTags> expected{};
+    std::array<double, kMaxAxes> values{};
+    std::array<int, kMaxAxes> expected{};
     for (int k = 0; k < n; ++k) {
       values[k] = probes[k][(j + k) % probes[k].size()];
-      expected[k] = ExpectedBin(cfg.tags[k].edges, values[k]);
+      expected[k] = ExpectedBin(cfg.axes[k].edges, values[k]);
     }
     CAPTURE(j);
 
-    const ULong64_t tag = Encode(cfg, [&](const Tag& t, std::size_t k) {
-      CHECK(&t == &cfg.tags[k]);
+    const ULong64_t tag = Encode(cfg, [&](const TagAxis& a, std::size_t k) {
+      CHECK(&a == &cfg.axes[k]);
       return values[k];
     });
     CHECK(tag == TagOf(expected, n));
@@ -88,13 +88,13 @@ void RoundTrip(int n) {
     CHECK(TagDistance(tag, tag) == 0.);
 
     for (int k = 0; k < n; ++k) {
-      const auto& e = cfg.tags[k].edges;
+      const auto& e = cfg.axes[k].edges;
       const int b = expected[k], nb = int(e.size()) - 1;
       CAPTURE(k);
       CAPTURE(values[k]);
       seen[k].insert(b);
-      const DecodedTag d = DecodeBin(cfg.tags[k], BinOf(cfg, tag, k));
-      CHECK(d.tag == &cfg.tags[k]);
+      const DecodedBin d = DecodeBin(cfg.axes[k], BinOf(cfg, tag, k));
+      CHECK(d.axis == &cfg.axes[k]);
       CHECK(d.bin == b);
       CHECK(d.underflow == (b == 0));
       CHECK(d.overflow == (b == nb + 1));
@@ -105,10 +105,10 @@ void RoundTrip(int n) {
     }
   }
   for (int k = 0; k < n; ++k)
-    CHECK_MESSAGE(seen[k].size() == cfg.tags[k].edges.size() + 1, "tag " << cfg.tags[k].name);
+    CHECK_MESSAGE(seen[k].size() == cfg.axes[k].edges.size() + 1, "tag " << cfg.axes[k].name);
 
-  std::array<int, kMaxTags> top{};
-  for (int k = 0; k < n; ++k) top[k] = int(cfg.tags[k].edges.size());
+  std::array<int, kMaxAxes> top{};
+  for (int k = 0; k < n; ++k) top[k] = int(cfg.axes[k].edges.size());
   const ULong64_t max_tag = TagOf(top, n);
   CHECK(Bins(cfg, max_tag) == top);
   CHECK(ParseTag(cfg, FormatTag(cfg, max_tag)) == max_tag);
@@ -135,14 +135,14 @@ TEST_CASE("codec errors") {
   CHECK(TagOf({7, 4}, 2) == 704);
   CHECK(FormatTag(cfg2, 704) == "0704");
   CHECK(ParseTag(cfg2, "0704") == 704);
-  CHECK(Bins(cfg2, 704) == std::array<int, kMaxTags>{7, 4});
+  CHECK(Bins(cfg2, 704) == std::array<int, kMaxAxes>{7, 4});
   CHECK(BinOf(cfg2, 704, 0) == 7);
   CHECK(BinOf(cfg2, 704, 1) == 4);
   CHECK_THROWS_AS(BinOf(cfg2, 704, 2), std::out_of_range);
   CHECK_THROWS_AS(FormatTag(cfg2, 10000), std::out_of_range);
-  CHECK_THROWS_AS(DecodeBin(cfg2.tags[1], 7), std::runtime_error);
+  CHECK_THROWS_AS(DecodeBin(cfg2.axes[1], 7), std::runtime_error);
 
-  const std::array<int, kMaxTags> nine{1, 2, 3, 4, 5, 6, 7, 8, 9};
+  const std::array<int, kMaxAxes> nine{1, 2, 3, 4, 5, 6, 7, 8, 9};
   const ULong64_t t9 = TagOf(nine, 9);
   CHECK(t9 == 10203040506070809ULL);
   CHECK(FormatTag(cfg9, t9) == "010203040506070809");

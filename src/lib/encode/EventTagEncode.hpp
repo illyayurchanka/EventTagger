@@ -12,9 +12,9 @@ inline ULong64_t AppendBin(ULong64_t tag, int bin) { return tag * 100 + ULong64_
 template <class ValueOf>
 ULong64_t Encode(const Config& cfg, ValueOf&& value_of) {
   ULong64_t tag = 0;
-  for (std::size_t k = 0; k < cfg.tags.size(); ++k) {
-    const Tag& t = cfg.tags[k];
-    tag = AppendBin(tag, t.Bin(value_of(t, k)));
+  for (std::size_t k = 0; k < cfg.axes.size(); ++k) {
+    const TagAxis& axis = cfg.axes[k];
+    tag = AppendBin(tag, axis.Bin(value_of(axis, k)));
   }
   return tag;
 }

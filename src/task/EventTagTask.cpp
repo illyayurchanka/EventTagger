@@ -17,7 +17,7 @@ void EventTagTask::SetYamlCfg(const std::string& path) {
   Config cfg = ReadConfig(path);
   fYamlCfgFileName = path;
   fCfg = std::move(cfg);
-  for (const auto& tag : fCfg.tags) AddInputBranch(tag.branch);
+  for (const auto& axis : fCfg.axes) AddInputBranch(axis.branch);
 }
 
 void EventTagTask::Init() {
@@ -30,8 +30,8 @@ void EventTagTask::Init() {
 
   fChain = TaskManager::GetInstance()->GetChain();
   ResolveFields(fCfg, *fChain->GetConfiguration());
-  for (std::size_t k = 0; k < fCfg.tags.size(); ++k)
-    fHeaders[k] = ANALYSISTREE_UTILS_GET<EventHeader*>(fChain->GetPointerToBranch(fCfg.tags[k].branch));
+  for (std::size_t k = 0; k < fCfg.axes.size(); ++k)
+    fHeaders[k] = ANALYSISTREE_UTILS_GET<EventHeader*>(fChain->GetPointerToBranch(fCfg.axes[k].branch));
 
   fTag = 0;
   fTreeNumber = -1;
@@ -47,7 +47,7 @@ void EventTagTask::OpenTagFile() {
 
 void EventTagTask::Exec() {
   if (fChain->GetTreeNumber() != fTreeNumber) OpenTagFile();
-  fTag = Encode(fCfg, [this](const Tag& t, std::size_t k) { return ReadField(*fHeaders[k], t); });
+  fTag = Encode(fCfg, [this](const TagAxis& a, std::size_t k) { return ReadField(*fHeaders[k], a); });
   fWriter.Fill(fTag);
   ++fEntries;
 }

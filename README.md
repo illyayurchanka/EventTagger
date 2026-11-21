@@ -17,10 +17,10 @@ The encoder is also available as an AnalysisTree task, `EventTagTask` (library `
 ```text
 EventTagger/
   src/lib/    libEventTag (EventTagger::EventTag)
-              config/EventTagConfig.hpp   Tag, Config, ReadConfig (yaml-cpp)
+              config/EventTagConfig.hpp   TagAxis, Config, ReadConfig (yaml-cpp)
               format/EventTagFormat.hpp   FormatTag, ParseTag ("070401"), TagDistance
               encode/EventTagEncode.hpp   AppendBin, Encode (header-only, values -> one ULong64_t tag)
-              decode/EventTagDecode.hpp   BinOf, Bins, DecodedTag, DecodeBin, Describe
+              decode/EventTagDecode.hpp   BinOf, Bins, DecodedBin, DecodeBin, Describe
               input/EventTagInput.hpp     ReadFileList, FindTree, TreeBranchName, ReadField, ResolveFields, TreeHeaders
               file/EventTagFile.hpp       TagFilePath, TagFileWriter, EncodeFile (the tag file, shared by encoder and task)
   src/task/   libEventTagTask (EventTagger::Task): EventTagTask.hpp/.cpp, EventTagLinkDef.h -> ROOT dictionary
@@ -150,12 +150,12 @@ tags:
     width: 2.0
 ```
 
-- Each entry of `tags` becomes one element of the tag, in the order the entries appear in the file.
+- Each entry of `tags` becomes one axis (`TagAxis`) of the tag, in the order the entries appear in the file.
 - `branch` must be an event-header branch, and `field` must be one of its fields. Fields can be float, double, int or bool. To list the available branches and fields, print the file's `Configuration`.
 - `name` is optional and defaults to the field name.
 - Give the binning either as `range: [lo, hi]` plus `width: w`, or as strictly increasing, finite `edges: [e0, ..., eN]`. If both are given, `edges` wins. `width` must divide `hi - lo` evenly (up to a relative 1e-9); `range: [0, 1], width: 0.3` is an error.
-- Tag names (`name`, or `field` when `name` is missing) must be unique.
-- At most 9 tags (`kMaxTags`). Other keys in a tag entry (a typo like `edge:`) are an error.
+- Axis names (`name`, or `field` when `name` is missing) must be unique.
+- At most 9 axes (`kMaxAxes`). Other keys in an entry (a typo like `edge:`) are an error.
 - A value of the wrong type (for example a non-number in `edges`) is an error, reported with its line and column.
 
 ### Tag numbering
@@ -372,26 +372,26 @@ EventTagger's tests aren't built in this mode.
 A minimal program:
 
 ```cpp
-#include "config/EventTagConfig.hpp"   // Tag, Config, ReadConfig
+#include "config/EventTagConfig.hpp"   // TagAxis, Config, ReadConfig
 #include "decode/EventTagDecode.hpp"   // BinOf, Bins, DecodeBin, Describe
 #include "encode/EventTagEncode.hpp"   // AppendBin, Encode
 #include "format/EventTagFormat.hpp"   // FormatTag, ParseTag, TagDistance
 
 const Config cfg = ReadConfig("config.yaml");
 const std::array<double, 3> values{13.0, 5.0, 42.0};                  // one value per tag, config order
-const ULong64_t tag = Encode(cfg, [&](const Tag&, std::size_t k) { return values[k]; });   // 70401
+const ULong64_t tag = Encode(cfg, [&](const TagAxis&, std::size_t k) { return values[k]; });   // 70401
 const std::string text = FormatTag(cfg, tag);                         // "070401"
-for (std::size_t k = 0; k < cfg.tags.size(); ++k)
-  std::cout << Describe(DecodeBin(cfg.tags[k], BinOf(cfg, ParseTag(cfg, text), k))) << "\n";
+for (std::size_t k = 0; k < cfg.axes.size(); ++k)
+  std::cout << Describe(DecodeBin(cfg.axes[k], BinOf(cfg, ParseTag(cfg, text), k))) << "\n";
 ```
 
 The library API:
 - `ReadConfig`: reads and checks the config
-- `kTagDigits` (2), `kMaxTagBin` (99), `kMaxTags` (9)
-- `Tag::Bin(x)`: value → index for one tag
-- `Encode(cfg, value_of)`: a whole event → one `ULong64_t` tag; `value_of(const Tag&, std::size_t k)` returns the value of tag `k`. `AppendBin(tag, bin)` is the step (`tag * 100 + bin`)
-- `BinOf(cfg, tag, k)`: index of tag `k`; `Bins(cfg, tag)`: all indices as a `std::array<int, kMaxTags>` (unused slots 0)
-- `FormatTag(cfg, tag)` and `ParseTag(cfg, text)`: convert between a tag and its `"070401"` text form (exactly 2 digits per config tag; `ParseTag` throws `std::runtime_error` on anything else)
+- `kDigitsPerAxis` (2), `kMaxBin` (99), `kMaxAxes` (9)
+- `TagAxis::Bin(x)`: value → bin index on one axis
+- `Encode(cfg, value_of)`: a whole event → one `ULong64_t` tag; `value_of(const TagAxis&, std::size_t k)` returns the value for axis `k`. `AppendBin(tag, bin)` is the step (`tag * 100 + bin`)
+- `BinOf(cfg, tag, k)`: bin index of axis `k`; `Bins(cfg, tag)`: all indices as a `std::array<int, kMaxAxes>` (unused slots 0)
+- `FormatTag(cfg, tag)` and `ParseTag(cfg, text)`: convert between a tag and its `"070401"` text form (exactly 2 digits per axis; `ParseTag` throws `std::runtime_error` on anything else)
 - `DecodeBin`, `Describe`: index → interval, and its text
 - `TagDistance(a, b)`: Euclidean distance between two tags, in bin units, over their 2-digit groups (no config needed)
 

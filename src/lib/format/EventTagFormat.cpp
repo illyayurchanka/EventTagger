@@ -4,7 +4,7 @@
 #include <stdexcept>
 
 std::string FormatTag(const Config& cfg, ULong64_t tag) {
-  const std::size_t width = cfg.tags.size() * kTagDigits;
+  const std::size_t width = cfg.axes.size() * kDigitsPerAxis;
   std::string s(width, '0');
   for (std::size_t i = width; i-- > 0; tag /= 10) s[i] = char('0' + tag % 10);
   if (tag != 0)
@@ -13,19 +13,19 @@ std::string FormatTag(const Config& cfg, ULong64_t tag) {
 }
 
 ULong64_t ParseTag(const Config& cfg, const std::string& text) {
-  const std::size_t n = cfg.tags.size();
-  if (text.size() != n * kTagDigits)
+  const std::size_t n = cfg.axes.size();
+  if (text.size() != n * kDigitsPerAxis)
     throw std::runtime_error("tag '" + text + "': " + std::to_string(text.size()) + " digits, the config's " +
-                             std::to_string(n) + " tags need exactly " + std::to_string(n * kTagDigits) +
+                             std::to_string(n) + " tags need exactly " + std::to_string(n * kDigitsPerAxis) +
                              " (two digits per tag)");
   for (const char ch : text)
     if (ch < '0' || ch > '9') throw std::runtime_error("tag '" + text + "': only digits allowed (two digits per tag)");
   ULong64_t tag = 0;
   for (std::size_t k = 0; k < n; ++k) {
-    const int bin = (text[k * kTagDigits] - '0') * 10 + (text[k * kTagDigits + 1] - '0');
-    const int max_bin = int(cfg.tags[k].edges.size());
+    const int bin = (text[k * kDigitsPerAxis] - '0') * 10 + (text[k * kDigitsPerAxis + 1] - '0');
+    const int max_bin = int(cfg.axes[k].edges.size());
     if (bin > max_bin)
-      throw std::runtime_error("tag '" + text + "': bin " + std::to_string(bin) + " of tag '" + cfg.tags[k].name +
+      throw std::runtime_error("tag '" + text + "': bin " + std::to_string(bin) + " of tag '" + cfg.axes[k].name +
                                "' is above its overflow bin " + std::to_string(max_bin));
     tag = tag * 100 + ULong64_t(bin);
   }

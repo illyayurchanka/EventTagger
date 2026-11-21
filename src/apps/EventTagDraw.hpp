@@ -16,7 +16,7 @@ std::vector<std::unique_ptr<TH1D>> MakeVizHists(const Config& cfg);
 
 long long FillVizHists(const std::string& path, Config& cfg, std::vector<std::unique_ptr<TH1D>>& hists);
 
-void DrawVizTag(const Tag& tag, TH1D& h);
+void DrawVizAxis(const TagAxis& axis, TH1D& h);
 
 void DrawViz(const Config& cfg, std::vector<std::unique_ptr<TH1D>>& hists, const std::string& out_dir);
 

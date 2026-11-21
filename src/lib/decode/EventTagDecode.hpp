@@ -9,8 +9,8 @@
 
 #include "config/EventTagConfig.hpp"
 
-struct DecodedTag {
-  const Tag* tag{nullptr};
+struct DecodedBin {
+  const TagAxis* axis{nullptr};
   int bin{0};
   double lo{0}, hi{0};
   bool underflow{false}, overflow{false};
@@ -18,10 +18,10 @@ struct DecodedTag {
 
 int BinOf(const Config& cfg, ULong64_t tag, std::size_t k);
 
-std::array<int, kMaxTags> Bins(const Config& cfg, ULong64_t tag);
+std::array<int, kMaxAxes> Bins(const Config& cfg, ULong64_t tag);
 
-DecodedTag DecodeBin(const Tag& tag, int bin);
+DecodedBin DecodeBin(const TagAxis& axis, int bin);
 
-std::string Describe(const DecodedTag& d);
+std::string Describe(const DecodedBin& d);
 
 #endif

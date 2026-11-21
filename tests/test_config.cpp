@@ -22,7 +22,7 @@ void Rejects(const std::string& name, const std::string& yaml, const std::string
   CHECK_THROWS_WITH_AS(Read(name, yaml), doctest::Contains(part.c_str()), std::runtime_error);
 }
 
-std::string NTags(int n) {
+std::string NAxes(int n) {
   std::string y = "tags:\n";
   for (int i = 0; i < n; ++i) y += "  - {name: b" + std::to_string(i) + ", branch: SimEventHeader, field: b, edges: [0, 1]}\n";
   return y;
@@ -52,20 +52,20 @@ tags:
   CHECK(c.filelist == "files.txt");
   CHECK(c.tree == "rTree");
   CHECK(c.output_dir == "evtag_out");
-  REQUIRE(c.tags.size() == 3);
+  REQUIRE(c.axes.size() == 3);
 
-  CHECK(c.tags[0].name == "b");
-  CHECK(c.tags[0].branch == "SimEventHeader");
-  CHECK(c.tags[0].field == "b");
-  CheckEdges(c.tags[0].edges, {0, 2, 4, 6, 8, 10, 12, 14, 16});
+  CHECK(c.axes[0].name == "b");
+  CHECK(c.axes[0].branch == "SimEventHeader");
+  CHECK(c.axes[0].field == "b");
+  CheckEdges(c.axes[0].edges, {0, 2, 4, 6, 8, 10, 12, 14, 16});
 
-  CHECK(c.tags[1].name == "psi");
-  CHECK(c.tags[1].field == "psi_RP");
-  CheckEdges(c.tags[1].edges, {0.0, 1.5708, 3.1416, 4.7124, 6.2832});
+  CHECK(c.axes[1].name == "psi");
+  CHECK(c.axes[1].field == "psi_RP");
+  CheckEdges(c.axes[1].edges, {0.0, 1.5708, 3.1416, 4.7124, 6.2832});
 
-  CHECK(c.tags[2].name == "M");
-  CHECK(c.tags[2].branch == "RecEventHeader");
-  CheckEdges(c.tags[2].edges, {0, 50, 100, 200, 400, 1000});
+  CHECK(c.axes[2].name == "M");
+  CHECK(c.axes[2].branch == "RecEventHeader");
+  CheckEdges(c.axes[2].edges, {0, 50, 100, 200, 400, 1000});
 }
 
 TEST_CASE("valid: optional keys") {
@@ -73,25 +73,25 @@ TEST_CASE("valid: optional keys") {
   CHECK(c.filelist.empty());
   CHECK(c.tree.empty());
   CHECK(c.output_dir.empty());
-  REQUIRE(c.tags.size() == 1);
-  CHECK(c.tags[0].name == "x");
+  REQUIRE(c.axes.size() == 1);
+  CHECK(c.axes[0].name == "x");
 }
 
 TEST_CASE("valid: edges win over range + width") {
   const Config c = Read("both", "tags:\n  - {branch: B, field: x, edges: [0, 5, 7], range: [0, 10], width: 1}\n");
-  CheckEdges(c.tags[0].edges, {0, 5, 7});
+  CheckEdges(c.axes[0].edges, {0, 5, 7});
 }
 
 TEST_CASE("valid: negative range, width that divides it up to rounding") {
-  CheckEdges(Read("r1", "tags:\n  - {branch: B, field: x, range: [-1.0, 1.0], width: 0.25}\n").tags[0].edges,
+  CheckEdges(Read("r1", "tags:\n  - {branch: B, field: x, range: [-1.0, 1.0], width: 0.25}\n").axes[0].edges,
              {-1, -0.75, -0.5, -0.25, 0, 0.25, 0.5, 0.75, 1});
-  CheckEdges(Read("r2", "tags:\n  - {branch: B, field: x, range: [0, 0.3], width: 0.1}\n").tags[0].edges, {0, 0.1, 0.2, 0.3});
+  CheckEdges(Read("r2", "tags:\n  - {branch: B, field: x, range: [0, 0.3], width: 0.1}\n").axes[0].edges, {0, 0.1, 0.2, 0.3});
 }
 
-TEST_CASE("valid: 98 bins, the most a 2-digit tag holds, and kMaxTags tags") {
-  CHECK(kMaxTags == 9);
-  CHECK(Read("bins98", "tags:\n  - {branch: B, field: x, range: [0, 98], width: 1}\n").tags[0].edges.size() == 99);
-  CHECK(Read("tags9", NTags(kMaxTags)).tags.size() == std::size_t(kMaxTags));
+TEST_CASE("valid: 98 bins, the most a 2-digit tag holds, and kMaxAxes tags") {
+  CHECK(kMaxAxes == 9);
+  CHECK(Read("bins98", "tags:\n  - {branch: B, field: x, range: [0, 98], width: 1}\n").axes[0].edges.size() == 99);
+  CHECK(Read("tags9", NAxes(kMaxAxes)).axes.size() == std::size_t(kMaxAxes));
 }
 
 TEST_CASE("invalid: missing or empty tags") {
@@ -102,8 +102,8 @@ TEST_CASE("invalid: missing or empty tags") {
 }
 
 TEST_CASE("invalid: 10 or more tags") {
-  Rejects("tags10", NTags(kMaxTags + 1), "no more than 9 tags are supported");
-  Rejects("tags12", NTags(12), "no more than 9 tags are supported");
+  Rejects("tags10", NAxes(kMaxAxes + 1), "no more than 9 tags are supported");
+  Rejects("tags12", NAxes(12), "no more than 9 tags are supported");
 }
 
 TEST_CASE("invalid: duplicate tag names") {

@@ -57,14 +57,14 @@ EncodeResult EncodeFile(const std::string& in_path, const Config& cfg, const std
   Config resolved = cfg;
   ResolveFields(resolved, *in_conf);
   const TreeHeaders headers(*tree, resolved);
-  const TagHeaders& h = headers.ByTag();
+  const AxisHeaders& h = headers.ByAxis();
 
   TagFileWriter out;
   out.Open(TagFilePath(out_dir, in_path), resolved.tree);
   const Long64_t n = tree->GetEntries();
   for (Long64_t i = 0; i < n; ++i) {
     tree->GetEntry(i);
-    out.Fill(Encode(resolved, [&h](const Tag& t, std::size_t k) { return ReadField(*h[k], t); }));
+    out.Fill(Encode(resolved, [&h](const TagAxis& a, std::size_t k) { return ReadField(*h[k], a); }));
   }
   const std::string path = out.Path();
   out.Close();

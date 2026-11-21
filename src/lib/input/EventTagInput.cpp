@@ -31,34 +31,34 @@ std::string TreeBranchName(TTree& t, const std::string& b) {
   throw std::runtime_error("branch " + b + " not in tree");
 }
 
-double ReadField(const AnalysisTree::EventHeader& h, const Tag& tag) {
+double ReadField(const AnalysisTree::EventHeader& h, const TagAxis& axis) {
   using AnalysisTree::Types;
-  switch (tag.type) {
-    case Types::kFloat: return h.GetField<float>(tag.field_id);
-    case Types::kDouble: return h.GetField<double>(tag.field_id);
-    case Types::kInteger: return h.GetField<int>(tag.field_id);
-    case Types::kBool: return h.GetField<bool>(tag.field_id);
+  switch (axis.type) {
+    case Types::kFloat: return h.GetField<float>(axis.field_id);
+    case Types::kDouble: return h.GetField<double>(axis.field_id);
+    case Types::kInteger: return h.GetField<int>(axis.field_id);
+    case Types::kBool: return h.GetField<bool>(axis.field_id);
     default: throw std::runtime_error("unsupported field type");
   }
 }
 
 void ResolveFields(Config& cfg, const AnalysisTree::Configuration& conf) {
-  for (auto& tag : cfg.tags) {
-    const auto& bc = conf.GetBranchConfig(tag.branch);
+  for (auto& axis : cfg.axes) {
+    const auto& bc = conf.GetBranchConfig(axis.branch);
     if (bc.GetType() != AnalysisTree::DetType::kEventHeader)
-      throw std::runtime_error("tag '" + tag.name + "': branch " + tag.branch + " is not an event header");
-    if (!bc.HasField(tag.field)) throw std::runtime_error("tag '" + tag.name + "': no field " + tag.field + " in " + tag.branch);
-    tag.type = bc.GetFieldType(tag.field);
-    tag.field_id = bc.GetFieldId(tag.field);
+      throw std::runtime_error("tag '" + axis.name + "': branch " + axis.branch + " is not an event header");
+    if (!bc.HasField(axis.field)) throw std::runtime_error("tag '" + axis.name + "': no field " + axis.field + " in " + axis.branch);
+    axis.type = bc.GetFieldType(axis.field);
+    axis.field_id = bc.GetFieldId(axis.field);
   }
 }
 
 TreeHeaders::TreeHeaders(TTree& tree, const Config& cfg) : tree_(tree) {
-  if (cfg.tags.size() > std::size_t(kMaxTags)) throw std::runtime_error("no more than " + std::to_string(kMaxTags) + " tags are supported");
-  std::array<const std::string*, kMaxTags> branches{};
+  if (cfg.axes.size() > std::size_t(kMaxAxes)) throw std::runtime_error("no more than " + std::to_string(kMaxAxes) + " tags are supported");
+  std::array<const std::string*, kMaxAxes> branches{};
   tree.SetBranchStatus("*", false);
-  for (std::size_t k = 0; k < cfg.tags.size(); ++k) {
-    const std::string& branch = cfg.tags[k].branch;
+  for (std::size_t k = 0; k < cfg.axes.size(); ++k) {
+    const std::string& branch = cfg.axes[k].branch;
     std::size_t slot = 0;
     while (slot < n_owned_ && *branches[slot] != branch) ++slot;
     if (slot == n_owned_) {
@@ -79,7 +79,7 @@ TreeHeaders::TreeHeaders(TTree& tree, const Config& cfg) : tree_(tree) {
       ++n_owned_;
       tree.SetBranchAddress(bname.c_str(), &owned_[slot]);
     }
-    by_tag_[k] = owned_[slot];
+    by_axis_[k] = owned_[slot];
   }
 }
 

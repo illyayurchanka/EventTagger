@@ -7,11 +7,11 @@
 
 #include <AnalysisTree/Constants.hpp>
 
-constexpr int kTagDigits = 2;
-constexpr int kMaxTagBin = 99;
-constexpr int kMaxTags = 9;
+constexpr int kDigitsPerAxis = 2;
+constexpr int kMaxBin = 99;
+constexpr int kMaxAxes = 9;
 
-struct Tag {
+struct TagAxis {
   std::string name, branch, field;
   std::vector<double> edges;
   AnalysisTree::Types type{AnalysisTree::Types::kFloat};
@@ -26,7 +26,7 @@ struct Config {
   std::string tree;
   std::string filelist;
   std::string output_dir;
-  std::vector<Tag> tags;
+  std::vector<TagAxis> axes;
 };
 
 Config ReadConfig(const std::string& path);

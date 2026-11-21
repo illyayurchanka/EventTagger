@@ -21,14 +21,14 @@ The script exits with 0 only if every check reports 0 mismatches. The report is 
 
 ## Fields used
 
-| Tag     | AT branch.field             | Meaning |
+| Axis    | AT branch.field             | Meaning |
 |---------|-----------------------------|---------|
 | `nSTS`  | `RecEventHeader.M`          | "total multiplicity in STS(+MVD)". In the example data it equals the number of `VtxTracks` (reconstructed STS tracks) in all 1000 events, and the macro re-checks this. |
 | `phiRP` | `SimEventHeader.psi_RP`     | MC reaction-plane angle, in [0, 2π). It is simulation information, so it is only available for MC input. |
 
 The encoder can only tag event-header fields, so `M` is used rather than counting `VtxTracks` directly.
 
-## Tag order and the `% 100` arithmetic
+## Axis order and the `% 100` arithmetic
 
 Each tag file holds one tree, named like the AT tree (`rTree`), with one branch `evtag` (`ULong64_t`) and one entry per AT event. The tag puts **2 decimal digits per tag, in config order, with the first tag in the most significant digits** (bins 7, 4, 1 → `70401`). Bin k of an n-tag config is `(evtag / 100^(n-1-k)) % 100` (`BinOf(cfg, evtag, k)`).
 
@@ -55,7 +55,7 @@ at->Draw("evtag / 100 % 100");
 2. `first == second % 100` (spec step 5).
 3. phiRP element of second `== second % 1e4 / 1e2` (spec step 7).
 4. `first ==` the nSTS bin of second (`BinOf`), located from the config order rather than assumed.
-5. nSTS category `== Tag::Bin(RecEventHeader.M)`, and phiRP category `== Tag::Bin(SimEventHeader.psi_RP)`. Each bin is recomputed independently from the AT value read through the friend.
+5. nSTS category `== TagAxis::Bin(RecEventHeader.M)`, and phiRP category `== TagAxis::Bin(SimEventHeader.psi_RP)`. Each bin is recomputed independently from the AT value read through the friend.
 6. Each tag file holds exactly one key, the tree, and that tree exactly one branch, `evtag`.
 7. `ParseTag(cfg, FormatTag(cfg, evtag)) == evtag`.
 8. `RecEventHeader.M ==` the number of `VtxTracks`.

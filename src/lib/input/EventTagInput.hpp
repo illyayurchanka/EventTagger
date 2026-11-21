@@ -14,7 +14,7 @@
 
 #include "config/EventTagConfig.hpp"
 
-using TagHeaders = std::array<const AnalysisTree::EventHeader*, kMaxTags>;
+using AxisHeaders = std::array<const AnalysisTree::EventHeader*, kMaxAxes>;
 
 std::vector<std::string> ReadFileList(const std::string& path);
 
@@ -22,7 +22,7 @@ TTree* FindTree(TFile& f, const std::string& name);
 
 std::string TreeBranchName(TTree& t, const std::string& b);
 
-double ReadField(const AnalysisTree::EventHeader& h, const Tag& tag);
+double ReadField(const AnalysisTree::EventHeader& h, const TagAxis& axis);
 
 void ResolveFields(Config& cfg, const AnalysisTree::Configuration& conf);
 
@@ -33,13 +33,13 @@ class TreeHeaders {
   TreeHeaders(const TreeHeaders&) = delete;
   TreeHeaders& operator=(const TreeHeaders&) = delete;
 
-  const TagHeaders& ByTag() const { return by_tag_; }
+  const AxisHeaders& ByAxis() const { return by_axis_; }
 
  private:
   TTree& tree_;
-  std::array<AnalysisTree::EventHeader*, kMaxTags> owned_{};
+  std::array<AnalysisTree::EventHeader*, kMaxAxes> owned_{};
   std::size_t n_owned_{0};
-  TagHeaders by_tag_{};
+  AxisHeaders by_axis_{};
 };
 
 #endif

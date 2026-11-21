@@ -52,7 +52,7 @@ void SetBluePalette() {
   gStyle->SetNumberContours(99);
 }
 
-void SavePlot(TH2D& h, const Tag& tag, const std::string& out_base) {
+void SavePlot(TH2D& h, const TagAxis& axis, const std::string& out_base) {
   TCanvas c("c", "", 800, 600);
   c.SetRightMargin(0.14);
   c.SetLeftMargin(0.12);
@@ -62,9 +62,9 @@ void SavePlot(TH2D& h, const Tag& tag, const std::string& out_base) {
   h.SetMinimum(0.5);
   h.Draw("COLZ");
 
-  const int nbins = int(tag.edges.size()) - 1;
+  const int nbins = int(axis.edges.size()) - 1;
   TGraph centres;
-  for (int i = 1; i <= nbins; ++i) centres.AddPoint(i, 0.5 * (tag.edges[i - 1] + tag.edges[i]));
+  for (int i = 1; i <= nbins; ++i) centres.AddPoint(i, 0.5 * (axis.edges[i - 1] + axis.edges[i]));
   centres.SetLineStyle(2);
   centres.SetLineWidth(2);
   centres.SetLineColor(kGray + 2);
@@ -87,23 +87,23 @@ int validate_evtag(const std::string& at_path, const std::string& first_path, co
   gStyle->SetOptTitle(true);
   SetBluePalette();
   const Config cfg1 = ReadConfig(first_cfg_path), cfg2 = ReadConfig(second_cfg_path);
-  const int k_sts = cfg2.tags.size() == 2 && cfg2.tags[1].name == cfg1.tags[0].name ? 1 : 0;
+  const int k_sts = cfg2.axes.size() == 2 && cfg2.axes[1].name == cfg1.axes[0].name ? 1 : 0;
   const int k_phi = 1 - k_sts;
-  if (cfg1.tags.size() != 1 || cfg2.tags.size() != 2 || cfg2.tags[k_sts].name != cfg1.tags[0].name ||
-      cfg2.tags[k_sts].edges != cfg1.tags[0].edges)
+  if (cfg1.axes.size() != 1 || cfg2.axes.size() != 2 || cfg2.axes[k_sts].name != cfg1.axes[0].name ||
+      cfg2.axes[k_sts].edges != cfg1.axes[0].edges)
     throw std::runtime_error("expected first = {nSTS}, second = {phiRP, nSTS (same binning as first)}");
-  const Tag& tag_sts = cfg2.tags[k_sts];
-  const Tag& tag_phi = cfg2.tags[k_phi];
+  const TagAxis& axis_sts = cfg2.axes[k_sts];
+  const TagAxis& axis_phi = cfg2.axes[k_phi];
   std::printf("second.eventtag.root tag order: %s (element 0, most significant), %s (element 1)\n",
-              cfg2.tags[0].name.c_str(), cfg2.tags[1].name.c_str());
+              cfg2.axes[0].name.c_str(), cfg2.axes[1].name.c_str());
 
   std::unique_ptr<TFile> at_file(TFile::Open(at_path.c_str(), "READ"));
   if (!at_file || at_file->IsZombie()) throw std::runtime_error("cannot open " + at_path);
   auto* at = at_file->Get<TTree>(cfg1.tree.c_str());
   auto* at_conf = at_file->Get<AnalysisTree::Configuration>("Configuration");
   if (!at || !at_conf) throw std::runtime_error(at_path + ": no tree or Configuration");
-  const int id_M = at_conf->GetBranchConfig(tag_sts.branch).GetFieldId(tag_sts.field);
-  const int id_psi = at_conf->GetBranchConfig(tag_phi.branch).GetFieldId(tag_phi.field);
+  const int id_M = at_conf->GetBranchConfig(axis_sts.branch).GetFieldId(axis_sts.field);
+  const int id_psi = at_conf->GetBranchConfig(axis_phi.branch).GetFieldId(axis_phi.field);
 
   const auto et1 = OpenEt(first_path, cfg1), et2 = OpenEt(second_path, cfg2);
   const Long64_t n = at->GetEntries();
@@ -118,19 +118,19 @@ int validate_evtag(const std::string& at_path, const std::string& first_path, co
 
   AnalysisTree::EventHeader *rec = nullptr, *sim = nullptr;
   AnalysisTree::TrackDetector* vtx = nullptr;
-  at->SetBranchAddress((tag_sts.branch + ".").c_str(), &rec);
-  at->SetBranchAddress((tag_phi.branch + ".").c_str(), &sim);
+  at->SetBranchAddress((axis_sts.branch + ".").c_str(), &rec);
+  at->SetBranchAddress((axis_phi.branch + ".").c_str(), &sim);
   at->SetBranchAddress("VtxTracks.", &vtx);
   for (EtFile* et : {et1.get(), et2.get()}) {
     et->tree->SetBranchStatus("*", true);
     et->tree->SetBranchAddress(kTagBranch, &et->evtag);
   }
 
-  const int nb_sts = int(tag_sts.edges.size()) - 1, nb_phi = int(tag_phi.edges.size()) - 1;
+  const int nb_sts = int(axis_sts.edges.size()) - 1, nb_phi = int(axis_phi.edges.size()) - 1;
   TH2D h_sts("h_sts", "first.eventtag.root: N_{STS tracks} vs category;nSTS category (first);N_{STS tracks} (RecEventHeader.M)",
-             nb_sts + 2, -0.5, nb_sts + 1.5, 100, tag_sts.edges.front(), tag_sts.edges.back());
+             nb_sts + 2, -0.5, nb_sts + 1.5, 100, axis_sts.edges.front(), axis_sts.edges.back());
   TH2D h_phi("h_phi", "second.eventtag.root: #Psi_{RP} vs category;phiRP category = (second % 10000) / 100;#Psi_{RP} (SimEventHeader.psi_RP) [rad]",
-             nb_phi + 2, -0.5, nb_phi + 1.5, 120, tag_phi.edges.front(), tag_phi.edges.back());
+             nb_phi + 2, -0.5, nb_phi + 1.5, 120, axis_phi.edges.front(), axis_phi.edges.back());
 
   int bad_first_vs_second = 0;
   int spec_first_vs_second = 0;
@@ -155,8 +155,8 @@ int validate_evtag(const std::string& at_path, const std::string& first_path, co
     if (T1 != T2 % 100) ++spec_first_vs_second;
     if (ULong64_t(phi_cat) != (T2 % 10000) / 100) ++spec_phi;
 
-    if (first_cat != tag_sts.Bin(M)) ++bad_bin_sts;
-    if (phi_cat != tag_phi.Bin(psi)) ++bad_bin_phi;
+    if (first_cat != axis_sts.Bin(M)) ++bad_bin_sts;
+    if (phi_cat != axis_phi.Bin(psi)) ++bad_bin_phi;
     if (first_cat == 0 || first_cat == nb_sts + 1 || phi_cat == 0 || phi_cat == nb_phi + 1) ++under_over;
 
     h_sts.Fill(double(first_cat), M);
@@ -167,14 +167,14 @@ int validate_evtag(const std::string& at_path, const std::string& first_path, co
   et2->tree->ResetBranchAddresses();
 
   gSystem->mkdir(out_dir.c_str(), true);
-  SavePlot(h_sts, tag_sts, out_dir + "/nsts_vs_category");
-  SavePlot(h_phi, tag_phi, out_dir + "/phirp_vs_category");
+  SavePlot(h_sts, axis_sts, out_dir + "/nsts_vs_category");
+  SavePlot(h_phi, axis_phi, out_dir + "/phirp_vs_category");
 
   const int failures = bad_entries + bad_first_vs_second + spec_first_vs_second + spec_phi + bad_bin_sts + bad_bin_phi +
                        bad_layout + bad_roundtrip + bad_nvtx;
   std::printf("\n================ EventTagger consistency validation (%lld events) ================\n", n);
   std::printf("tag layout: one ULong64_t evtag per event, 2 decimal digits per tag, first tag most significant\n");
-  std::printf("  first = nSTS,  second = %s*100 + %s\n\n", cfg2.tags[0].name.c_str(), cfg2.tags[1].name.c_str());
+  std::printf("  first = nSTS,  second = %s*100 + %s\n\n", cfg2.axes[0].name.c_str(), cfg2.axes[1].name.c_str());
   std::printf("checks (must be 0):\n");
   std::printf("  entry count AT/first/second differ                 : %d\n", bad_entries);
   std::printf("  first != second %% 100           (spec, step 5)     : %d\n", spec_first_vs_second);
