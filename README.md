@@ -392,7 +392,7 @@ The library API:
 - `ReadConfig`: reads and checks the config
 - `tag/EventTagLayout.hpp` (no config needed): `kDigitsPerAxis` (2), `kAxisBase` (100), `kMaxAxes` (9); `config/` adds `kMaxBin` (99)
 - `TagAxis::Bin(x)`: value → bin index on one axis
-- `Encode(cfg, value_of)`: a whole event → one `ULong64_t` tag; `value_of(const TagAxis&, std::size_t k)` returns the value for axis `k`. `AppendBin(tag, bin)` (`tag/`) is the step (`tag * 100 + bin`)
+- `Encode(cfg, read_value)`: a whole event → one `ULong64_t` tag; `read_value(const TagAxis&, std::size_t k)` returns the value for axis `k`. `AppendBin(tag, bin)` (`tag/`) is the step (`tag * 100 + bin`)
 - `BinOf(tag, n_axes, k)`: bin index of axis `k` of an `n_axes`-axis tag; `Bins(tag, n_axes)`: all indices as a `std::array<int, kMaxAxes>` (unused slots 0). Pass `cfg.axes.size()` as `n_axes`
 - `FormatTag(cfg, tag)` and `ParseTag(cfg, text)`: convert between a tag and its `"070401"` text form (exactly 2 digits per axis; `ParseTag` throws `std::runtime_error` on anything else)
 - `DecodeBin`, `Describe`: index → interval, and its text
