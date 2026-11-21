@@ -2,9 +2,6 @@
 input:
   tree: rTree
 
-output:
-  csv: evtag.db.csv
-
 tags:
   - {name: b,   branch: SimEventHeader, field: b,      range: [0.0, 16.0], width: 2.0}
   - {name: psi, branch: SimEventHeader, field: psi_RP, edges: [0.0, 1.5708, 3.1416, 4.7124, 6.2832]}

@@ -12,7 +12,6 @@ input:
 ######################### Output ###########################
 output:
   dir: evtag_out    # output folder; -o overrides
-  csv: evtag.db.csv # written into the output folder
 
 ########################## Tags ############################
 tags:

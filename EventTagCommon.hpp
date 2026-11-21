@@ -3,7 +3,6 @@
 //   - the YAML config:      Tag, Config, ReadConfig
 //   - the bin convention:   Tag::Bin (0 underflow, 1..N bins [e_i, e_i+1), N+1 overflow incl. NaN)
 //   - the tag text format:  FormatTag / ParseTag ("070401", two digits per entry of tags, in config order)
-//   - the CSV database:     CsvHeader ("file,entry,evtag,evtag_<name>...")
 //   - comparing tags:       TagDistance (Euclidean, in bin units)
 // and the encoder and EventTagViz.cpp read the input files the same way:
 //   - ReadFileList, FindTree, TreeBranchName, ReadField, ResolveFields, AttachHeaders
@@ -46,7 +45,6 @@ struct Tag {
 
 struct Config {
   std::string tree;// input.tree, required by FindTree
-  std::string csv{"evtag.db.csv"};
   std::string filelist;  // input.filelist, overridden by -f
   std::string output_dir;// output.dir, overridden by -o
   std::vector<Tag> tags;
@@ -70,7 +68,6 @@ inline Config ReadConfig(const std::string& path) {
     c.tree = YamlGet<std::string>(in, "tree", "");
     c.filelist = YamlGet<std::string>(in, "filelist", "");
     c.output_dir = YamlGet<std::string>(out, "dir", "");
-    c.csv = YamlGet<std::string>(out, "csv", c.csv);
 
     const YAML::Node tags = t["tags"];
     if (!tags || !tags.IsSequence() || tags.size() == 0) throw std::runtime_error("no 'tags' list");
@@ -186,22 +183,12 @@ inline void AttachHeaders(TTree& tree, const Config& cfg, std::map<std::string, 
   }
 }
 
-// ---------------------------------------------------------------- CSV database
-
-// header line of the CSV database the encoder writes (no newline); kept here so a future
-// CSV reader (e.g. in the decoder) checks against the same format
-inline std::string CsvHeader(const Config& cfg) {
-  std::string h = "file,entry,evtag";
-  for (const auto& t : cfg.tags) h += ",evtag_" + t.name;
-  return h;
-}
-
 // ---------------------------------------------------------------- tag text format
 // A tag is written as two decimal digits per entry of tags, in config order, zero-padded:
 // {7, 4, 1} -> "070401", {12, 0, 3} -> "120003". So every bin index must be in 0..99
 // (ReadConfig enforces this: at most kMaxTagBin - 1 bins per tag, overflow = N+1 <= 99).
 
-// {7, 4, 1} -> "070401" (the evtag column of the encoder's CSV database)
+// {7, 4, 1} -> "070401"
 inline std::string FormatTag(const std::vector<int>& bins) {
   std::string s;
   s.reserve(bins.size() * kTagDigits);

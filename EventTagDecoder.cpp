@@ -1,7 +1,7 @@
 // EventTagDecoder — turns event tags written by EventTagEncoder back into event properties.
 //
-// A tag is the vector of bin indices EventTagEncoder stores per event (evtag branch, or the
-// "evtag" column of its CSV database, e.g. "070401"). With the same YAML config the encoder
+// A tag is the vector of bin indices EventTagEncoder stores per event (evtag branch), written
+// as text with two digits per index, e.g. "070401". With the same YAML config the encoder
 // used, each index is mapped back to the interval its field value lies in:
 //   0        underflow   value <  edges[0]
 //   1..N     bin i       edges[i-1] <= value < edges[i]

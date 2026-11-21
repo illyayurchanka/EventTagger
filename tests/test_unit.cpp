@@ -108,19 +108,17 @@ TEST_CASE("ReadConfig: input/output keys and defaults") {
   SUBCASE("defaults") {
     const Config c = ReadConfig(TempFile("def.yaml", std::string(kTag) + "    edges: [0, 1]\n"));
     CHECK(c.tree.empty());
-    CHECK(c.csv == "evtag.db.csv");
     CHECK(c.filelist.empty());
     CHECK(c.output_dir.empty());
   }
   SUBCASE("all set") {
     const Config c = ReadConfig(TempFile("io.yaml",
                                          "input:\n  tree: rTree\n  filelist: list.txt\n"
-                                         "output:\n  dir: out\n  csv: db.csv\n" +
+                                         "output:\n  dir: out\n" +
                                              std::string(kTag) + "    edges: [0, 1]\n"));
     CHECK(c.tree == "rTree");
     CHECK(c.filelist == "list.txt");
     CHECK(c.output_dir == "out");
-    CHECK(c.csv == "db.csv");
   }
 }
 

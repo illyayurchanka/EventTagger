@@ -1,7 +1,6 @@
 // EventTagTask.cpp — see EventTagTask.hpp
 #include "EventTagTask.hpp"
 
-#include <filesystem>
 #include <iostream>
 #include <stdexcept>
 
@@ -44,12 +43,6 @@ void EventTagTask::Init() {
 
   fTag.assign(fCfg.tags.size(), 0);
   fEntry = 0;
-  if (!fCsvFileName.empty()) {
-    fCsv.open(fCsvFileName);
-    if (!fCsv) throw std::runtime_error("EventTagTask: cannot create " + fCsvFileName);
-    fCsv << CsvHeader(fCfg) << '\n';
-    fCsvFileColumn = std::filesystem::path(fOutputFileName).filename().string();
-  }
 }
 
 void EventTagTask::Exec() {
@@ -58,16 +51,10 @@ void EventTagTask::Exec() {
     fTag[k] = tag.Bin(ReadField(*fHeaders.at(tag.branch), tag));
     fTagHeader->SetField(fTag[k], tag.out_field_id);
   }
-  if (fCsv.is_open()) {// entry = entry of the output tree (one output row per input event)
-    fCsv << fCsvFileColumn << ',' << fEntry << ',' << FormatTag(fTag);
-    for (int v : fTag) fCsv << ',' << v;
-    fCsv << '\n';
-  }
   ++fEntry;
   // no Fill(): the TaskManager fills the output tree after all tasks ran Exec()
 }
 
 void EventTagTask::Finish() {
-  if (fCsv.is_open()) fCsv.close();
   std::cout << "EventTagTask: tagged " << fEntry << " events\n";
 }

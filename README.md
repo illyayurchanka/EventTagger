@@ -4,7 +4,7 @@ Three command-line tools for tagging events in [AnalysisTree](https://github.com
 
 | Executable        | What it does                                                                      |
 |-------------------|-----------------------------------------------------------------------------------|
-| `EventTagEncoder` | Bins chosen event-header fields into a tag per event; writes `evtag.*.root` copies and a CSV database |
+| `EventTagEncoder` | Bins chosen event-header fields into a tag per event; writes `evtag.*.root` copies |
 | `EventTagDecoder` | Turns tags given on the command line back into value intervals                    |
 | `EventTagViz`     | Plots each tagged field with the bin edges and tag numbers drawn on top           |
 
@@ -76,7 +76,6 @@ input:
 
 output:
   dir: evtag_out        # output folder; -o overrides; created if missing
-  csv: evtag.db.csv     # name of the CSV database inside the output folder
 
 tags:
   # uniform bins: range + width -> 8 bins: [0,2) [2,4) ... [14,16)
@@ -150,14 +149,6 @@ For each input `X.root`, the encoder writes `<output_dir>/evtag.X.root`. This is
 - `EventTag.`: an `AnalysisTree::EventHeader` holding one int field per tag, named `evtag_<name>`.
 - `evtag`: a `std::vector<int>` with all bin indices in config order.
 
-It also writes one CSV database for all input files, `<output_dir>/<csv>`:
-
-```text
-file,entry,evtag,evtag_b,evtag_psi,evtag_M
-evtag.00001.analysistree.root,0,070401,7,4,1
-evtag.00001.analysistree.root,1,070401,7,4,1
-```
-
 ### Example
 
 ```bash
@@ -187,7 +178,7 @@ EventTagDecoder -i config.yaml TAG [TAG ...]
 | `-i` | YAML config (required)                                           |
 | `-h` | help                                                             |
 
-A TAG has exactly two digits per entry of `tags`, in config order, with a leading `0` for indices 0–9 (`XXYYZZ...`), for example `070401` for bins 7, 4, 1. No separators. You can copy a tag straight from the `evtag` column of the encoder's CSV database.
+A TAG has exactly two digits per entry of `tags`, in config order, with a leading `0` for indices 0–9 (`XXYYZZ...`), for example `070401` for bins 7, 4, 1. No separators.
 
 ### Decoding tags on the command line
 
@@ -253,7 +244,6 @@ It writes these files into the output folder:
 | File                       | Content |
 |----------------------------|---------|
 | `evtag.analysistree.root`  | one tree for **all** input files, named like `input.tree`, holding every input branch plus `EventTag.` (int fields `evtag_<name>`) and the updated `Configuration` |
-| `<output.csv>`             | CSV database `file,entry,evtag,evtag_<name>...`, where `entry` is the entry in the merged tree |
 | `evtag.filelist.txt`       | the input list as passed to the `TaskManager`; the macro removes `#` comments and blank lines, because AnalysisTree's `Chain` can't skip them |
 
 The task's output differs from `EventTagEncoder`'s in three ways:
@@ -266,8 +256,6 @@ How the macro uses it (the same steps as `run_dilepton.C`):
 ```cpp
 auto* task = new EventTagTask();
 task->SetYamlCfg("config.yaml");             // loads the config NOW: the tag branches become the task's input branches
-task->SetOutputFileName(out_file);           // only for the CSV 'file' column
-task->SetCsvFileName("evtag_out/evtag.db.csv"); // optional, empty = no CSV
 
 auto* man = AnalysisTree::TaskManager::GetInstance();
 man->SetOutputName(out_file, "rTree");
@@ -298,6 +286,5 @@ If you write your own code, `EventTagCommon.hpp` gives you the logic all three t
 - `ReadConfig`: reads the config
 - `Tag::Bin`: value → index
 - `FormatTag` and `ParseTag`: convert between a tag and its `"070401"` text form (2 digits per element)
-- `CsvHeader`: the CSV database header line
 - `TagDistance(a, b)`: Euclidean distance between two tags, in bin units
 - the AnalysisTree input helpers (`ReadFileList`, `FindTree`, …)

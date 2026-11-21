@@ -130,7 +130,7 @@ TEST_CASE("Describe: readable text") {
 // ---------------------------------------------------------------- ParseTag
 
 TEST_CASE("ParseTag: two digits per element") {
-  CHECK(ParseTag("070401") == std::vector<int>{7, 4, 1});// encoder CSV evtag column
+  CHECK(ParseTag("070401") == std::vector<int>{7, 4, 1});
   CHECK(ParseTag("120003") == std::vector<int>{12, 0, 3});
   CHECK(ParseTag(" 0704 \n") == std::vector<int>{7, 4});
   CHECK(ParseTag("99") == std::vector<int>{99});

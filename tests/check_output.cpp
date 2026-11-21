@@ -1,6 +1,6 @@
 // End-to-end check of one EventTagEncoder output file against its input.
 //   check_output <config.yaml> <input.root> <output_dir>
-// Verifies the tagged copy evtag.<input>, its Configuration, and the CSV rows for it.
+// Verifies the tagged copy evtag.<input> and its Configuration.
 // Exit code 0 = all checks passed; every failure is printed.
 #define EVENTTAGGER_NO_MAIN
 #include "../EventTagEncoder.cpp"
@@ -17,15 +17,6 @@ static int g_fail = 0;
       if (g_fail <= 20) std::cerr << "FAIL " << __LINE__ << ": " << msg << "\n";              \
     }                                                                                         \
   } while (0)
-
-static std::vector<std::string> Split(const std::string& s, char d) {
-  std::vector<std::string> out;
-  std::string cur;
-  std::istringstream is(s);
-  while (std::getline(is, cur, d)) out.push_back(cur);
-  if (!s.empty() && s.back() == d) out.emplace_back();
-  return out;
-}
 
 int main(int argc, char** argv) {
   if (argc != 4) {
@@ -102,7 +93,6 @@ int main(int argc, char** argv) {
       if (t.field == "b") tb = &t;
 
     const Long64_t n = tin->GetEntries();
-    std::vector<std::vector<int>> expected(n);
     for (Long64_t i = 0; i < n; ++i) {
       tin->GetEntry(i);
       tout->GetEntry(i);
@@ -111,7 +101,6 @@ int main(int argc, char** argv) {
       for (size_t k = 0; k < ntag; ++k) {
         const auto& t = cfg.tags[k];
         const int want = t.Bin(ReadField(*headers[t.branch], t));
-        expected[i].push_back(want);
         EXPECT((*evtag)[k] == want, "entry " << i << " tag " << t.name << ": got " << (*evtag)[k] << " want " << want);
         EXPECT(tag_header->GetField<int>(out_ids[k]) == (*evtag)[k], "entry " << i << ": EventTag." << t.name << " != evtag");
         EXPECT((*evtag)[k] >= 0 && (*evtag)[k] <= int(t.edges.size()), "entry " << i << ": index out of range");
@@ -127,35 +116,6 @@ int main(int argc, char** argv) {
     }
     tin->ResetBranchAddresses();
     tout->ResetBranchAddresses();
-
-    // ---------------- CSV
-    std::ifstream csv(out_dir / cfg.csv);
-    EXPECT(bool(csv), "CSV missing");
-    std::string line;
-    std::getline(csv, line);
-    std::string header = "file,entry,evtag";
-    for (const auto& t : cfg.tags) header += ",evtag_" + t.name;
-    EXPECT(line == header, "CSV header '" << line << "' want '" << header << "'");
-    Long64_t rows = 0;
-    while (std::getline(csv, line)) {
-      const auto col = Split(line, ',');
-      if (col.empty() || col[0] != out_name) continue;// rows of other files
-      EXPECT(col.size() == 3 + ntag, "CSV row has " << col.size() << " columns");
-      if (col.size() != 3 + ntag) continue;
-      const Long64_t entry = std::stoll(col[1]);
-      EXPECT(entry == rows, "CSV entries not in order: " << entry << " at row " << rows);
-      std::vector<std::string> packed;
-      for (size_t p = 0; p + 1 < col[2].size(); p += 2) packed.push_back(std::to_string(std::stoi(col[2].substr(p, 2))));
-      EXPECT(col[2].size() == 2 * ntag, "CSV evtag '" << col[2] << "' is not 2 digits per tag");
-      EXPECT(packed.size() == ntag, "CSV evtag '" << col[2] << "' has wrong length");
-      for (size_t k = 0; k < ntag && k < packed.size(); ++k) {
-        EXPECT(packed[k] == col[3 + k], "CSV row " << entry << ": packed and column differ");
-        if (entry >= 0 && entry < n && k < expected[entry].size())
-          EXPECT(std::stoi(col[3 + k]) == expected[entry][k], "CSV row " << entry << " tag " << k << " differs from ROOT");
-      }
-      ++rows;
-    }
-    EXPECT(rows == n, "CSV has " << rows << " rows for " << out_name << ", tree has " << n);
 
     std::cout << "checked " << n << " entries, " << ntag << " tags: " << (g_fail ? "FAILED" : "OK") << "\n";
   } catch (const std::exception& e) {

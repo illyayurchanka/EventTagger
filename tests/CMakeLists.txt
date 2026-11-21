@@ -122,7 +122,7 @@ if(EXISTS ${ET_EXAMPLE_FILE})
   set_tests_properties(e2e.run_override PROPERTIES FIXTURES_SETUP run_override)
   set_tests_properties(e2e.check_override PROPERTIES FIXTURES_REQUIRED run_override)
 
-  # two inputs -> two outputs, one CSV
+  # two inputs -> two outputs
   et_expect(e2e.run_two 0 "copy2" -i ${CFG}/example.yaml -f ${ET_TEST_DIR}/two.list -o ${ET_TEST_DIR}/out_two)
   add_test(NAME e2e.check_two_first COMMAND check_output ${CFG}/example.yaml ${ET_EXAMPLE_FILE} ${ET_TEST_DIR}/out_two)
   add_test(NAME e2e.check_two_second COMMAND check_output ${CFG}/example.yaml ${ET_TEST_DIR}/copy2.analysistree.root ${ET_TEST_DIR}/out_two)

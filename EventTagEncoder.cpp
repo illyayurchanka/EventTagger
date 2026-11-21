@@ -7,7 +7,6 @@
 // with two extra branches:
 //   EventTag.  AnalysisTree::EventHeader with int fields evtag_<name> (added to the Configuration)
 //   evtag      std::vector<int>
-// and one CSV database <output_dir>/<csv> maps (file, entry) -> tags.
 //
 // Usage: EventTagEncoder -i config.yaml [-f files.txt] [-o output_dir]
 // -f / -o override input.filelist / output.dir from the config.
@@ -15,7 +14,6 @@
 // #include <algorithm>
 // #include <cmath>
 #include <filesystem>
-#include <fstream>
 #include <iostream>
 #include <map>
 #include <memory>
@@ -41,12 +39,12 @@ using AnalysisTree::DetType;
 using AnalysisTree::EventHeader;
 // using AnalysisTree::Types;
 
-// Tag, Config, ReadConfig, CsvHeader, FormatTag and the input helpers (ReadFileList, FindTree,
+// Tag, Config, ReadConfig and the input helpers (ReadFileList, FindTree,
 // TreeBranchName, ReadField, ResolveFields, AttachHeaders) live in EventTagCommon.hpp
 
 // ---------------------------------------------------------------- one file
 
-static void ProcessFile(const std::string& in_path, Config& cfg, const fs::path& out_dir, std::ofstream& csv) {
+static void ProcessFile(const std::string& in_path, Config& cfg, const fs::path& out_dir) {
   TFile in(in_path.c_str(), "READ");
   if (in.IsZombie()) throw std::runtime_error("cannot open " + in_path);
   auto* in_conf = in.Get<Configuration>("Configuration");
@@ -80,7 +78,6 @@ static void ProcessFile(const std::string& in_path, Config& cfg, const fs::path&
   std::map<std::string, EventHeader*> headers;
   AttachHeaders(*tree, cfg, headers);
 
-  const std::string file_name = out_path.filename().string();
   const Long64_t n = tree->GetEntries();
   for (Long64_t i = 0; i < n; ++i) {
     tree->GetEntry(i);
@@ -90,10 +87,6 @@ static void ProcessFile(const std::string& in_path, Config& cfg, const fs::path&
       tag_header->SetField(evtag[k], tag.out_field_id);
     }
     out_tree->Fill();  // new tree: fill whole entries (branch-level Fill leaves GetEntries() at 0)
-
-    csv << file_name << ',' << i << ',' << FormatTag(evtag);
-    for (int v : evtag) csv << ',' << v;
-    csv << '\n';
   }
   tree->ResetBranchAddresses();
 
@@ -164,12 +157,9 @@ int main(int argc, char** argv) {
     const auto files = ReadFileList(list_path);
     fs::create_directories(out_dir);
 
-    std::ofstream csv(fs::path(out_dir) / cfg.csv);
-    csv << CsvHeader(cfg) << '\n';
-
     for (const auto& f : files) {
       std::cout << "Tagging " << f << "\n";
-      ProcessFile(f, cfg, out_dir, csv);
+      ProcessFile(f, cfg, out_dir);
     }
   } catch (const std::exception& e) {
     std::cerr << "EventTagEncoder: " << e.what() << "\n";

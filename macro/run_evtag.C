@@ -8,7 +8,6 @@
  * EventTagEncoder). Writes into output_dir:
  *   evtag.analysistree.root  all input files in one tree (named like input.tree), with every
  *                            input branch plus EventTag. (int fields evtag_<name>)
- *   <output.csv>             CSV database: file,entry,evtag,evtag_<name>...
  *   evtag.filelist.txt       the input files as passed to the TaskManager (comments removed)
  *
  * Needs libEventTagTask and the headers on ROOT's paths; from EventTagger/:
@@ -45,8 +44,6 @@ void run_evtag(const std::string& yaml_cfg = "config.yaml",
   }
   std::filesystem::create_directories(output_dir);
   const std::string out_file = (std::filesystem::path(output_dir) / "evtag.analysistree.root").string();
-  task->SetOutputFileName(out_file);
-  task->SetCsvFileName((std::filesystem::path(output_dir) / cfg.csv).string());
 
   auto* man = AnalysisTree::TaskManager::GetInstance();
   man->SetOutputName(out_file, cfg.tree);// keep the input tree name, as EventTagEncoder does
