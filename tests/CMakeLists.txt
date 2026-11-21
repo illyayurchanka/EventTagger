@@ -66,6 +66,13 @@ foreach(n ${ET_TAG_COUNTS})
   set_tests_properties(codec.task.tags_${n}.check PROPERTIES LABELS "codec;task" FIXTURES_REQUIRED task_tags_${n})
 endforeach()
 
+et_test_exe(check_cross_task EventTagger::Task)
+foreach(order after before)
+  add_test(NAME task.cross.${order} COMMAND check_cross_task ${ET_CONFIG_DIR}/tags_7.yaml ${ET_WORK_DIR}/example.list
+           ${ET_WORK_DIR}/cross_${order} ${order})
+  set_tests_properties(task.cross.${order} PROPERTIES ENVIRONMENT "${ET_TASK_ENV}" LABELS task)
+endforeach()
+
 add_test(NAME codec.task.tags_10_rejected COMMAND ${CMAKE_COMMAND}
          -DROOT_EXE=${ET_ROOT_EXE} -DMACRO=${ET_MACRO} -DCONFIG=${ET_CONFIG_DIR}/tags_10.yaml
          -DLIST=${ET_WORK_DIR}/example.list -DOUT=${ET_WORK_DIR}/task_tags_10

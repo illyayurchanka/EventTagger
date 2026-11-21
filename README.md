@@ -109,6 +109,7 @@ The tests are grouped by ctest label:
 | `config` | `config`       | `ReadConfig`: valid configs (names, branch/field, `edges` and `range`+`width`, input/output keys) and rejected ones (missing/empty `tags`, more than 98 bins, bad edges, bad range, missing or unknown keys, 10 or more tags) |
 | `codec`  | `codec.lib.*`  | round trip through the library for 1, 2, 7, 8 and 9 tags: known values (underflow, every edge and bin centre, overflow, NaN, ±inf) → `Encode` → `FormatTag` → `ParseTag` → `BinOf`/`Bins` → `DecodeBin` gives the same bins and intervals; tags built with `AppendBin` and `Bins` are inverse; `TagDistance` on known pairs; `ParseTag` rejects bad text; 10 tags are rejected |
 | `codec` and `task` | `codec.task.*` | the same through `EventTagTask` and the `TaskManager` (`macro/run_evtag.C`) on every `*/*.analysistree.root` under `../example_data`: each tag file must hold exactly one tree with one `evtag` branch and one entry per input event; every `evtag` must equal `Encode` of the input values, decode back to intervals that contain them, and match the `EventTagEncoder` tag file entry by entry. With 10 tags the macro must exit with code 1 and write nothing. Only with `EVENTTAGGER_BUILD_TASK=ON`. |
+| `task`   | `task.cross.*` | `EventTagTask` (`tags_7.yaml`) and a test task that reads `GetTag()` and its own `SimParticles` branch in one `TaskManager` job: added after `EventTagTask`, it sees each event's tag, equal to the tag files entry by entry; added before, it sees the previous event's tag (0 for the first). Only with `EVENTTAGGER_BUILD_TASK=ON`. |
 
 ```bash
 cd build
@@ -331,7 +332,30 @@ man->Run(-1);                                // -> EventTagTask::Exec() per even
 man->Finish();                               // -> EventTagTask::Finish(): closes the last tag file
 ```
 
-To combine it with other tasks, add them with `AddTask` before `man->Init(...)`. They run in the order they were added, so a task added after `EventTagTask` can read the current event's tag with `ULong64_t GetTag() const`. If another task sets an output file with `SetOutputName`, the `TaskManager` writes that file as usual; the tag files are separate from it.
+If another task sets an output file with `SetOutputName`, the `TaskManager` writes that file as usual; the tag files are separate from it.
+
+### Using EventTagTask with other tasks
+
+Add `EventTagTask` first, then the tasks that use the tag, all before `man->Init(...)`. The `TaskManager` calls `Exec()` in the order the tasks were added, so a later task reads the current event's tag with `GetTag()` in its own `Exec()`:
+
+```cpp
+class MyTask : public AnalysisTree::Task {
+ public:
+  explicit MyTask(const EventTagTask& tagger) : fTagger(tagger) { AddInputBranch("VtxTracks"); }
+  void Exec() override { const ULong64_t tag = fTagger.GetTag(); /* ... */ }
+  // Init(), Finish() ...
+ private:
+  const EventTagTask& fTagger;
+};
+
+auto* tagger = new EventTagTask("config.yaml");
+man->AddTask(tagger);                // first
+man->AddTask(new MyTask(*tagger));   // then the readers
+```
+
+Each task's input branches are loaded, so the readers can use branches the tag config doesn't mention. A task added before `EventTagTask` sees the previous event's tag (0 for the first event). The `task.cross.after` and `task.cross.before` tests check both orders.
+
+Event filters: the `TaskManager` skips a task's `Exec()` for events its `SetEventCuts` rejects. Event cuts on `EventTagTask` therefore give a shorter tag file whose entries no longer line up with the input entry numbers, and for a skipped event `GetTag()` still returns the last tagged event's tag.
 
 Setup allocates once (config, header pointers, the open tag file); the per-event work in `Exec()` doesn't allocate.
 
