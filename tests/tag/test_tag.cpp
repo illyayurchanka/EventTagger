@@ -72,21 +72,21 @@ TEST_CASE("the maximum 9-axis tag fits in ULong64_t") {
 }
 
 TEST_CASE("a tag with more digits than its axes throws") {
-  CHECK_THROWS_AS(Bins(10000, 2), std::out_of_range);
-  CHECK_THROWS_AS(BinOf(10000, 2, 0), std::out_of_range);
-  CHECK_THROWS_AS(Bins(100, 1), std::out_of_range);
-  CHECK_THROWS_AS(BinOf(100, 1, 0), std::out_of_range);
-  CHECK_THROWS_AS(Bins(Pow10(kDigitsPerAxis * 8), 8), std::out_of_range);
-  CHECK_THROWS_AS(BinOf(std::numeric_limits<ULong64_t>::max(), kMaxAxes, 0), std::out_of_range);
-  CHECK_THROWS_AS(Bins(std::numeric_limits<ULong64_t>::max(), kMaxAxes), std::out_of_range);
+  CHECK_THROWS_AS(Bins(10000, 2), std::runtime_error);
+  CHECK_THROWS_AS(BinOf(10000, 2, 0), std::runtime_error);
+  CHECK_THROWS_AS(Bins(100, 1), std::runtime_error);
+  CHECK_THROWS_AS(BinOf(100, 1, 0), std::runtime_error);
+  CHECK_THROWS_AS(Bins(Pow10(kDigitsPerAxis * 8), 8), std::runtime_error);
+  CHECK_THROWS_AS(BinOf(std::numeric_limits<ULong64_t>::max(), kMaxAxes, 0), std::runtime_error);
+  CHECK_THROWS_AS(Bins(std::numeric_limits<ULong64_t>::max(), kMaxAxes), std::runtime_error);
   CHECK_NOTHROW(Bins(9999, 2));
   CHECK_NOTHROW(BinOf(9999, 2, 1));
 }
 
 TEST_CASE("an axis index past the last axis throws") {
-  CHECK_THROWS_AS(BinOf(70401, 3, 3), std::out_of_range);
-  CHECK_THROWS_AS(BinOf(70401, 3, 100), std::out_of_range);
-  CHECK_THROWS_AS(BinOf(0, 1, 1), std::out_of_range);
-  CHECK_THROWS_AS(BinOf(0, kMaxAxes, kMaxAxes), std::out_of_range);
+  CHECK_THROWS_AS(BinOf(70401, 3, 3), std::runtime_error);
+  CHECK_THROWS_AS(BinOf(70401, 3, 100), std::runtime_error);
+  CHECK_THROWS_AS(BinOf(0, 1, 1), std::runtime_error);
+  CHECK_THROWS_AS(BinOf(0, kMaxAxes, kMaxAxes), std::runtime_error);
   CHECK(BinOf(70401, 3, 2) == 1);
 }

@@ -1,5 +1,6 @@
 #include "input/EventTagInput.hpp"
 
+#include <algorithm>
 #include <fstream>
 #include <stdexcept>
 
@@ -49,7 +50,10 @@ std::array<double, kMaxAxes> ReadValues(const AxisHeaders& headers, const Config
 }
 
 void ResolveFields(Config& cfg, const AnalysisTree::Configuration& conf) {
+  const auto& branches = conf.GetBranchConfigs();
   for (auto& axis : cfg.axes) {
+    if (std::none_of(branches.begin(), branches.end(), [&](const auto& b) { return b.second.GetName() == axis.branch; }))
+      throw std::runtime_error("tag '" + axis.name + "': no branch " + axis.branch + " in the file");
     const auto& bc = conf.GetBranchConfig(axis.branch);
     if (bc.GetType() != AnalysisTree::DetType::kEventHeader)
       throw std::runtime_error("tag '" + axis.name + "': branch " + axis.branch + " is not an event header");

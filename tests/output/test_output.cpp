@@ -93,12 +93,12 @@ TEST_CASE("EncodeFile throws when out_dir cannot be written") {
                        doctest::Contains("cannot create"), std::runtime_error);
 }
 
-TEST_CASE("todo: Fill before Open throws") {
+TEST_CASE("Fill before Open throws") {
   TagFileWriter w;
   CHECK_THROWS_AS(w.Fill(1), std::runtime_error);
 }
 
-TEST_CASE("todo: Fill after Close throws") {
+TEST_CASE("Fill after Close throws") {
   const std::string dir = FreshDir("output_fill_after_close");
   TagFileWriter w;
   w.Open(dir + "/tags.root", "rTree");

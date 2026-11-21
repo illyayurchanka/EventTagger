@@ -118,13 +118,13 @@ TEST_CASE("ParseTag rejects a bin above the overflow bin and names the axis") {
 
 TEST_CASE("FormatTag rejects a tag with too many digits") {
   const Config cfg = ThreeAxes();
-  CHECK_THROWS_AS(FormatTag(cfg, 1000000), std::out_of_range);
-  CHECK_THROWS_AS(FormatTag(OneAxis(), 100), std::out_of_range);
+  CHECK_THROWS_AS(FormatTag(cfg, 1000000), std::runtime_error);
+  CHECK_THROWS_AS(FormatTag(OneAxis(), 100), std::runtime_error);
 }
 
 TEST_CASE("FormatTag rejects a bin above the overflow bin and names the axis") {
   const Config cfg = ThreeAxes();
-  CHECK_THROWS_WITH_AS(FormatTag(cfg, 100401), doctest::Contains("axis 'b'"), std::out_of_range);
-  CHECK_THROWS_WITH_AS(FormatTag(cfg, 70601), doctest::Contains("axis 'M'"), std::out_of_range);
-  CHECK_THROWS_WITH_AS(FormatTag(cfg, 70404), doctest::Contains("axis 'trig'"), std::out_of_range);
+  CHECK_THROWS_WITH_AS(FormatTag(cfg, 100401), doctest::Contains("axis 'b'"), std::runtime_error);
+  CHECK_THROWS_WITH_AS(FormatTag(cfg, 70601), doctest::Contains("axis 'M'"), std::runtime_error);
+  CHECK_THROWS_WITH_AS(FormatTag(cfg, 70404), doctest::Contains("axis 'trig'"), std::runtime_error);
 }

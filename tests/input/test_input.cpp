@@ -137,6 +137,7 @@ TEST_CASE("ReadValues returns every field type per event") {
 
 TEST_CASE("ResolveFields rejects a missing branch") {
   const std::string msg = ResolveError("input_nobranch", "  - {name: x, branch: Nope, field: b, edges: [0, 1]}\n");
+  CHECK(doctest::String(msg.c_str()) == doctest::Contains("tag 'x'"));
   CHECK(doctest::String(msg.c_str()) == doctest::Contains("no branch Nope"));
 }
 

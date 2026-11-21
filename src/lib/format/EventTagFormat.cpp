@@ -11,7 +11,7 @@ std::string FormatTag(const Config& cfg, ULong64_t tag) {
   for (std::size_t k = 0; k < cfg.axes.size(); ++k) {
     const int max_bin = static_cast<int>(cfg.axes[k].edges.size());
     if (bins[k] > max_bin)
-      throw std::out_of_range("FormatTag: bin " + std::to_string(bins[k]) + " of axis '" + cfg.axes[k].name +
+      throw std::runtime_error("FormatTag: bin " + std::to_string(bins[k]) + " of axis '" + cfg.axes[k].name +
                               "' is above its overflow bin " + std::to_string(max_bin));
     for (int bin = bins[k], d = kDigitsPerAxis; d-- > 0; bin /= 10) s[k * kDigitsPerAxis + d] = static_cast<char>('0' + bin % 10);
   }
