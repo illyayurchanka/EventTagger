@@ -2,12 +2,11 @@
 
 #include <stdexcept>
 
-#include "decode/EventTagDecode.hpp"
-#include "encode/EventTagEncode.hpp"
+#include "tag/EventTagLayout.hpp"
 
 std::string FormatTag(const Config& cfg, ULong64_t tag) {
   const std::size_t width = cfg.axes.size() * kDigitsPerAxis;
-  const std::array<int, kMaxAxes> bins = Bins(cfg, tag);
+  const std::array<int, kMaxAxes> bins = Bins(tag, cfg.axes.size());
   std::string s(width, '0');
   ULong64_t repacked = 0;
   for (std::size_t k = 0; k < cfg.axes.size(); ++k) {

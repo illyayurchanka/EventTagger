@@ -17,6 +17,7 @@
 #include "file/EventTagFile.hpp"
 #include "format/EventTagFormat.hpp"
 #include "input/EventTagInput.hpp"
+#include "tag/EventTagLayout.hpp"
 
 static int g_fail = 0;
 #define EXPECT(cond, msg)                                                        \
@@ -92,7 +93,7 @@ int main(int argc, char** argv) {
         EXPECT(ParseTag(cfg, FormatTag(cfg, task->tag)) == task->tag, path << " entry " << i << ": FormatTag/ParseTag changed " << task->tag);
         for (std::size_t k = 0; k < n_axes; ++k) {
           const double x = ReadField(*h[k], cfg.axes[k]);
-          const DecodedBin d = DecodeBin(cfg.axes[k], BinOf(cfg, task->tag, k));
+          const DecodedBin d = DecodeBin(cfg.axes[k], BinOf(task->tag, cfg.axes.size(), k));
           const bool ok = std::isnan(x) ? d.overflow : (d.lo <= x && x < d.hi);
           EXPECT(ok, path << " entry " << i << " " << cfg.axes[k].name << "=" << x << " not in [" << d.lo << ", " << d.hi << ")");
           under += d.underflow;

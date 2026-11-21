@@ -1,13 +1,15 @@
-set(ET_LIB_FEATURES Config Format Encode Decode Distance Input File)
-set(ET_HEADER_ONLY_FEATURES Encode)
+set(ET_LIB_FEATURES
+  config/EventTagConfig tag/EventTagLayout format/EventTagFormat encode/EventTagEncode
+  decode/EventTagDecode distance/EventTagDistance input/EventTagInput file/EventTagFile)
+set(ET_HEADER_ONLY_FEATURES encode/EventTagEncode)
 
 set(ET_LIB_SOURCES)
 foreach(feature IN LISTS ET_LIB_FEATURES)
-  string(TOLOWER ${feature} dir)
+  get_filename_component(dir ${feature} DIRECTORY)
   if(NOT feature IN_LIST ET_HEADER_ONLY_FEATURES)
-    list(APPEND ET_LIB_SOURCES ${dir}/EventTag${feature}.cpp)
+    list(APPEND ET_LIB_SOURCES ${feature}.cpp)
   endif()
-  install(FILES ${dir}/EventTag${feature}.hpp DESTINATION ${EVENTTAGGER_INSTALL_INCLUDEDIR}/${dir})
+  install(FILES ${feature}.hpp DESTINATION ${EVENTTAGGER_INSTALL_INCLUDEDIR}/${dir})
 endforeach()
 
 add_library(EventTag SHARED ${ET_LIB_SOURCES})

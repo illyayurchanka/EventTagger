@@ -8,6 +8,7 @@
 #include "config/EventTagConfig.hpp"
 #include "decode/EventTagDecode.hpp"
 #include "format/EventTagFormat.hpp"
+#include "tag/EventTagLayout.hpp"
 
 int main(int argc, char** argv) {
   const std::string usage = std::string("Usage: ") + argv[0] + " -i config.yaml TAG [TAG ...]\n"
@@ -43,7 +44,7 @@ int main(int argc, char** argv) {
     size_t width = 0;
     for (const auto& a : cfg.axes) width = std::max(width, a.branch.size() + a.field.size() + 1);
     for (const auto& text : tags) {
-      const auto bins = Bins(cfg, ParseTag(cfg, text));
+      const auto bins = Bins(ParseTag(cfg, text), cfg.axes.size());
       std::cout << "tag " << text << "\n";
       for (std::size_t k = 0; k < cfg.axes.size(); ++k) {
         const DecodedBin d = DecodeBin(cfg.axes[k], bins[k]);

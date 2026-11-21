@@ -30,7 +30,7 @@ The encoder can only tag event-header fields, so `M` is used rather than countin
 
 ## Axis order and the `% 100` arithmetic
 
-Each tag file holds one tree, named like the AT tree (`rTree`), with one branch `evtag` (`ULong64_t`) and one entry per AT event. The tag puts **2 decimal digits per tag, in config order, with the first tag in the most significant digits** (bins 7, 4, 1 → `70401`). Bin k of an n-tag config is `(evtag / 100^(n-1-k)) % 100` (`BinOf(cfg, evtag, k)`).
+Each tag file holds one tree, named like the AT tree (`rTree`), with one branch `evtag` (`ULong64_t`) and one entry per AT event. The tag puts **2 decimal digits per tag, in config order, with the first tag in the most significant digits** (bins 7, 4, 1 → `70401`). Bin k of an n-tag config is `(evtag / 100^(n-1-k)) % 100` (`BinOf(evtag, cfg.axes.size(), k)`).
 
 The spec extracts the categories as `second % 100` (nSTS) and `second % 1e4 / 1e2` (phi). Those formulas only hold if **nSTS is the last tag and phi the first**. That is why `second.yaml` lists `phiRP` first and `nSTS` last:
 

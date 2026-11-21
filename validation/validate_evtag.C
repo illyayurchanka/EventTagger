@@ -1,6 +1,7 @@
 #include "decode/EventTagDecode.hpp"
 #include "file/EventTagFile.hpp"
 #include "format/EventTagFormat.hpp"
+#include "tag/EventTagLayout.hpp"
 
 #include <AnalysisTree/Configuration.hpp>
 #include <AnalysisTree/Detector.hpp>
@@ -149,8 +150,8 @@ int validate_evtag(const std::string& at_path, const std::string& first_path, co
     const ULong64_t T1 = et1->evtag, T2 = et2->evtag;
     if (ParseTag(cfg1, FormatTag(cfg1, T1)) != T1 || ParseTag(cfg2, FormatTag(cfg2, T2)) != T2) ++bad_roundtrip;
 
-    const int first_cat = BinOf(cfg1, T1, 0);
-    const int sts_cat = BinOf(cfg2, T2, k_sts), phi_cat = BinOf(cfg2, T2, k_phi);
+    const int first_cat = BinOf(T1, cfg1.axes.size(), 0);
+    const int sts_cat = BinOf(T2, cfg2.axes.size(), k_sts), phi_cat = BinOf(T2, cfg2.axes.size(), k_phi);
     if (first_cat != sts_cat) ++bad_first_vs_second;
     if (T1 != T2 % kAxisBase) ++spec_first_vs_second;
     if (ULong64_t(phi_cat) != (T2 % (kAxisBase * kAxisBase)) / kAxisBase) ++spec_phi;

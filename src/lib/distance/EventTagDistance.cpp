@@ -2,7 +2,7 @@
 
 #include <cmath>
 
-#include "config/EventTagConfig.hpp"
+#include "tag/EventTagLayout.hpp"
 
 double TagDistance(ULong64_t a, ULong64_t b) {
   double sum = 0.;

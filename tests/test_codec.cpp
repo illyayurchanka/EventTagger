@@ -13,6 +13,7 @@
 #include "distance/EventTagDistance.hpp"
 #include "encode/EventTagEncode.hpp"
 #include "format/EventTagFormat.hpp"
+#include "tag/EventTagLayout.hpp"
 
 namespace {
 constexpr double kInf = std::numeric_limits<double>::infinity();
@@ -79,8 +80,8 @@ void RoundTrip(int n) {
       return values[k];
     });
     CHECK(tag == TagOf(expected, n));
-    REQUIRE(Bins(cfg, tag) == expected);
-    for (int k = 0; k < n; ++k) CHECK(BinOf(cfg, tag, k) == expected[k]);
+    REQUIRE(Bins(tag, cfg.axes.size()) == expected);
+    for (int k = 0; k < n; ++k) CHECK(BinOf(tag, cfg.axes.size(), k) == expected[k]);
 
     const std::string text = FormatTag(cfg, tag);
     CAPTURE(text);
@@ -94,7 +95,7 @@ void RoundTrip(int n) {
       CAPTURE(k);
       CAPTURE(values[k]);
       seen[k].insert(b);
-      const DecodedBin d = DecodeBin(cfg.axes[k], BinOf(cfg, tag, k));
+      const DecodedBin d = DecodeBin(cfg.axes[k], BinOf(tag, cfg.axes.size(), k));
       CHECK(d.axis == &cfg.axes[k]);
       CHECK(d.bin == b);
       CHECK(d.underflow == (b == 0));
@@ -111,7 +112,7 @@ void RoundTrip(int n) {
   std::array<int, kMaxAxes> top{};
   for (int k = 0; k < n; ++k) top[k] = int(cfg.axes[k].edges.size());
   const ULong64_t max_tag = TagOf(top, n);
-  CHECK(Bins(cfg, max_tag) == top);
+  CHECK(Bins(max_tag, cfg.axes.size()) == top);
   CHECK(ParseTag(cfg, FormatTag(cfg, max_tag)) == max_tag);
   CHECK(FormatTag(cfg, 0) == std::string(2 * n, '0'));
 }
@@ -136,10 +137,10 @@ TEST_CASE("codec errors") {
   CHECK(TagOf({7, 4}, 2) == 704);
   CHECK(FormatTag(cfg2, 704) == "0704");
   CHECK(ParseTag(cfg2, "0704") == 704);
-  CHECK(Bins(cfg2, 704) == std::array<int, kMaxAxes>{7, 4});
-  CHECK(BinOf(cfg2, 704, 0) == 7);
-  CHECK(BinOf(cfg2, 704, 1) == 4);
-  CHECK_THROWS_AS(BinOf(cfg2, 704, 2), std::out_of_range);
+  CHECK(Bins(704, cfg2.axes.size()) == std::array<int, kMaxAxes>{7, 4});
+  CHECK(BinOf(704, cfg2.axes.size(), 0) == 7);
+  CHECK(BinOf(704, cfg2.axes.size(), 1) == 4);
+  CHECK_THROWS_AS(BinOf(704, cfg2.axes.size(), 2), std::out_of_range);
   CHECK_THROWS_AS(FormatTag(cfg2, 10000), std::out_of_range);
   CHECK_THROWS_AS(DecodeBin(cfg2.axes[1], 7), std::runtime_error);
 
@@ -147,7 +148,7 @@ TEST_CASE("codec errors") {
   const ULong64_t t9 = TagOf(nine, 9);
   CHECK(t9 == 10203040506070809ULL);
   CHECK(FormatTag(cfg9, t9) == "010203040506070809");
-  CHECK(Bins(cfg9, t9) == nine);
+  CHECK(Bins(t9, cfg9.axes.size()) == nine);
 
   CHECK_THROWS_WITH(ParseTag(cfg2, "07x1"), doctest::Contains("only digits allowed"));
   CHECK_THROWS_WITH(ParseTag(cfg2, "070"), doctest::Contains("need exactly 4"));

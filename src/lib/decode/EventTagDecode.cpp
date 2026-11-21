@@ -4,19 +4,6 @@
 #include <sstream>
 #include <stdexcept>
 
-int BinOf(const Config& cfg, ULong64_t tag, std::size_t k) {
-  const std::size_t n = cfg.axes.size();
-  if (k >= n) throw std::out_of_range("BinOf: axis index " + std::to_string(k) + ", config defines " + std::to_string(n) + " axes");
-  for (std::size_t i = k + 1; i < n; ++i) tag /= kAxisBase;
-  return int(tag % kAxisBase);
-}
-
-std::array<int, kMaxAxes> Bins(const Config& cfg, ULong64_t tag) {
-  std::array<int, kMaxAxes> bins{};
-  for (std::size_t k = cfg.axes.size(); k-- > 0; tag /= kAxisBase) bins[k] = int(tag % kAxisBase);
-  return bins;
-}
-
 DecodedBin DecodeBin(const TagAxis& axis, int bin) {
   const int n = int(axis.edges.size()) - 1;
   if (bin < 0 || bin > n + 1)
