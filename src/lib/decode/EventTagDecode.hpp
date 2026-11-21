@@ -4,7 +4,7 @@
 #include <string>
 #include <vector>
 
-#include "EventTagConfig.hpp"
+#include "config/EventTagConfig.hpp"
 
 struct DecodedTag {
   const Tag* tag{nullptr};

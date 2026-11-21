@@ -8,8 +8,8 @@
 #include <AnalysisTree/EventHeader.hpp>
 #include <AnalysisTree/Task.hpp>
 
-#include "EventTagConfig.hpp"
-#include "EventTagInput.hpp"
+#include "config/EventTagConfig.hpp"
+#include "input/EventTagInput.hpp"
 
 class EventTagTask : public AnalysisTree::Task {
  public:

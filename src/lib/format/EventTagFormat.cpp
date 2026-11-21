@@ -1,4 +1,4 @@
-#include "EventTagFormat.hpp"
+#include "format/EventTagFormat.hpp"
 
 std::string FormatTag(const std::vector<int>& bins) {
   std::string s;

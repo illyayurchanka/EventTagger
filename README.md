@@ -17,11 +17,11 @@ The encoder is also available as an AnalysisTree task, `EventTagTask` (library `
 ```text
 EventTagger/
   src/lib/    libEventTag (EventTagger::EventTag)
-              EventTagConfig.hpp   Tag, Config, ReadConfig (yaml-cpp)
-              EventTagFormat.hpp   FormatTag, ParseTag ("070401"), TagDistance
-              EventTagEncode.hpp   EncodeValues (values -> bins, in memory), EncodeFile (one AnalysisTree file)
-              EventTagDecode.hpp   DecodedTag, DecodeBin, Decode, Describe
-              EventTagInput.hpp    ReadFileList, FindTree, TreeBranchName, ReadField, ResolveFields, AttachHeaders
+              config/EventTagConfig.hpp   Tag, Config, ReadConfig (yaml-cpp)
+              format/EventTagFormat.hpp   FormatTag, ParseTag ("070401"), TagDistance
+              encode/EventTagEncode.hpp   EncodeValues (values -> bins, in memory), EncodeFile (one AnalysisTree file)
+              decode/EventTagDecode.hpp   DecodedTag, DecodeBin, Decode, Describe
+              input/EventTagInput.hpp     ReadFileList, FindTree, TreeBranchName, ReadField, ResolveFields, AttachHeaders
   src/task/   libEventTagTask (EventTagger::Task): EventTagTask.hpp/.cpp, EventTagLinkDef.h -> ROOT dictionary
   src/apps/   EventTagEncoder.cpp, EventTagDecoder.cpp, EventTagViz.cpp (argv parsing + printing),
               EventTagDraw.hpp/.cpp (EventTagViz's plots)
@@ -30,7 +30,7 @@ EventTagger/
   tests/      ctest suite, see Running the tests
 ```
 
-Public headers sit next to their sources and are installed to `<prefix>/include/EventTagger/`. Include them by file name, e.g. `#include "EventTagConfig.hpp"`. The library needs ROOT, AnalysisTreeBase and yaml-cpp (yaml-cpp only privately). Only the task needs AnalysisTreeInfra (`TaskManager`) and rootcling.
+Each feature of the library has its own folder under `src/lib/`; the headers sit next to their sources and are installed to `<prefix>/include/EventTagger/<feature>/`. Include them by their path relative to `src/lib/`, e.g. `#include "config/EventTagConfig.hpp"`; `EventTagTask.hpp` is included by file name. The library needs ROOT, AnalysisTreeBase and yaml-cpp (yaml-cpp only privately). Only the task needs AnalysisTreeInfra (`TaskManager`) and rootcling.
 
 ---
 
@@ -91,7 +91,7 @@ cmake --build build-notask -j
 cmake --install build --prefix /my/prefix
 ```
 
-This installs `bin/EventTag{Encoder,Decoder,Viz}`, `lib/libEventTag*` (with the task's `_rdict.pcm` and `.rootmap`), the headers in `include/EventTagger/`, the CMake package in `lib/cmake/EventTagger/`, and, with the task, `share/EventTagger/macro/run_evtag.C` and `share/EventTagger/evtag_env.sh`.
+This installs `bin/EventTag{Encoder,Decoder,Viz}`, `lib/libEventTag*` (with the task's `_rdict.pcm` and `.rootmap`), the headers in `include/EventTagger/` (library headers in `include/EventTagger/<feature>/`), the CMake package in `lib/cmake/EventTagger/`, and, with the task, `share/EventTagger/macro/run_evtag.C` and `share/EventTagger/evtag_env.sh`.
 
 ### 4. Run the tests (optional)
 
@@ -367,10 +367,10 @@ EventTagger's tests aren't built in this mode.
 A minimal program:
 
 ```cpp
-#include "EventTagConfig.hpp"   // Tag, Config, ReadConfig
-#include "EventTagDecode.hpp"   // Decode, Describe
-#include "EventTagEncode.hpp"   // EncodeValues, EncodeFile
-#include "EventTagFormat.hpp"   // FormatTag, ParseTag, TagDistance
+#include "config/EventTagConfig.hpp"   // Tag, Config, ReadConfig
+#include "decode/EventTagDecode.hpp"   // Decode, Describe
+#include "encode/EventTagEncode.hpp"   // EncodeValues, EncodeFile
+#include "format/EventTagFormat.hpp"   // FormatTag, ParseTag, TagDistance
 
 const Config cfg = ReadConfig("config.yaml");
 const std::vector<int> bins = EncodeValues(cfg, {13.0, 2.0, 42.0});   // one value per tag, config order

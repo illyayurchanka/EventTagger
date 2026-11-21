@@ -11,7 +11,7 @@
 #include <AnalysisTree/Configuration.hpp>
 #include <AnalysisTree/EventHeader.hpp>
 
-#include "EventTagConfig.hpp"
+#include "config/EventTagConfig.hpp"
 
 std::vector<std::string> ReadFileList(const std::string& path);
 

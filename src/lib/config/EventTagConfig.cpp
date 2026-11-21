@@ -1,4 +1,4 @@
-#include "EventTagConfig.hpp"
+#include "config/EventTagConfig.hpp"
 
 #include <cmath>
 #include <functional>

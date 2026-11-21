@@ -1,4 +1,4 @@
-#include "EventTagInput.hpp"
+#include "input/EventTagInput.hpp"
 
 #include <fstream>
 #include <stdexcept>

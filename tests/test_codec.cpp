@@ -7,10 +7,10 @@
 #include <string>
 #include <vector>
 
-#include "EventTagConfig.hpp"
-#include "EventTagDecode.hpp"
-#include "EventTagEncode.hpp"
-#include "EventTagFormat.hpp"
+#include "config/EventTagConfig.hpp"
+#include "decode/EventTagDecode.hpp"
+#include "encode/EventTagEncode.hpp"
+#include "format/EventTagFormat.hpp"
 
 namespace {
 constexpr double kInf = std::numeric_limits<double>::infinity();

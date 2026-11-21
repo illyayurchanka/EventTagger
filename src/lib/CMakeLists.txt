@@ -1,16 +1,13 @@
-set(ET_LIB_HEADERS
-  EventTagConfig.hpp
-  EventTagFormat.hpp
-  EventTagDecode.hpp
-  EventTagInput.hpp
-  EventTagEncode.hpp)
+set(ET_LIB_FEATURES Config Format Encode Decode Input)
 
-add_library(EventTag SHARED
-  EventTagConfig.cpp
-  EventTagFormat.cpp
-  EventTagDecode.cpp
-  EventTagInput.cpp
-  EventTagEncode.cpp)
+set(ET_LIB_SOURCES)
+foreach(feature IN LISTS ET_LIB_FEATURES)
+  string(TOLOWER ${feature} dir)
+  list(APPEND ET_LIB_SOURCES ${dir}/EventTag${feature}.cpp)
+  install(FILES ${dir}/EventTag${feature}.hpp DESTINATION ${EVENTTAGGER_INSTALL_INCLUDEDIR}/${dir})
+endforeach()
+
+add_library(EventTag SHARED ${ET_LIB_SOURCES})
 add_library(EventTagger::EventTag ALIAS EventTag)
 target_compile_features(EventTag PUBLIC cxx_std_17)
 target_include_directories(EventTag PUBLIC
@@ -30,4 +27,3 @@ install(TARGETS EventTag EXPORT EventTaggerTargets
   LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
   ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
   RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
-install(FILES ${ET_LIB_HEADERS} DESTINATION ${EVENTTAGGER_INSTALL_INCLUDEDIR})

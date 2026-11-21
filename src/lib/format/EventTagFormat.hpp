@@ -8,7 +8,7 @@
 #include <type_traits>
 #include <vector>
 
-#include "EventTagConfig.hpp"
+#include "config/EventTagConfig.hpp"
 
 std::string FormatTag(const std::vector<int>& bins);
 

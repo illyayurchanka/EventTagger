@@ -6,7 +6,7 @@
 #include <string>
 #include <vector>
 
-#include "EventTagConfig.hpp"
+#include "config/EventTagConfig.hpp"
 
 namespace {
 std::string Write(const std::string& name, const std::string& yaml) {

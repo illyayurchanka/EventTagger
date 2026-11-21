@@ -4,7 +4,7 @@
 #include <string>
 #include <vector>
 
-#include "EventTagConfig.hpp"
+#include "config/EventTagConfig.hpp"
 
 std::vector<int> EncodeValues(const Config& cfg, const std::vector<double>& values);
 

@@ -3,9 +3,9 @@
 #include <stdexcept>
 #include <string>
 
-#include "EventTagConfig.hpp"
-#include "EventTagEncode.hpp"
-#include "EventTagInput.hpp"
+#include "config/EventTagConfig.hpp"
+#include "encode/EventTagEncode.hpp"
+#include "input/EventTagInput.hpp"
 
 namespace fs = std::filesystem;
 

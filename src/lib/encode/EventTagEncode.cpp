@@ -1,4 +1,4 @@
-#include "EventTagEncode.hpp"
+#include "encode/EventTagEncode.hpp"
 
 #include <filesystem>
 #include <map>
@@ -14,7 +14,7 @@
 #include <AnalysisTree/Configuration.hpp>
 #include <AnalysisTree/EventHeader.hpp>
 
-#include "EventTagInput.hpp"
+#include "input/EventTagInput.hpp"
 
 namespace fs = std::filesystem;
 using AnalysisTree::BranchConfig;

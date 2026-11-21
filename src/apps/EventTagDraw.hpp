@@ -7,7 +7,7 @@
 
 #include <TH1D.h>
 
-#include "EventTagConfig.hpp"
+#include "config/EventTagConfig.hpp"
 
 constexpr int kVizFineBins = 200;
 constexpr double kVizMargin = 0.1;

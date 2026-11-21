@@ -6,9 +6,9 @@
 #include <TROOT.h>
 #include <TStyle.h>
 
-#include "EventTagConfig.hpp"
+#include "config/EventTagConfig.hpp"
 #include "EventTagDraw.hpp"
-#include "EventTagInput.hpp"
+#include "input/EventTagInput.hpp"
 
 namespace fs = std::filesystem;
 

@@ -5,9 +5,9 @@
 #include <string>
 #include <vector>
 
-#include "EventTagConfig.hpp"
-#include "EventTagDecode.hpp"
-#include "EventTagFormat.hpp"
+#include "config/EventTagConfig.hpp"
+#include "decode/EventTagDecode.hpp"
+#include "format/EventTagFormat.hpp"
 
 int main(int argc, char** argv) {
   const std::string usage = std::string("Usage: ") + argv[0] + " -i config.yaml TAG [TAG ...]\n"

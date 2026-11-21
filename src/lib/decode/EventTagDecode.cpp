@@ -1,4 +1,4 @@
-#include "EventTagDecode.hpp"
+#include "decode/EventTagDecode.hpp"
 
 #include <limits>
 #include <sstream>
