@@ -139,12 +139,16 @@ TEST_CASE("codec errors") {
   CHECK(BinOf(704, cfg2.axes.size(), 1) == 4);
   CHECK_THROWS_AS(BinOf(704, cfg2.axes.size(), 2), std::out_of_range);
   CHECK_THROWS_AS(FormatTag(cfg2, 10000), std::out_of_range);
+  CHECK_THROWS_WITH_AS(FormatTag(cfg2, 7), doctest::Contains("bin 7 of axis 'M' is above its overflow bin 6"),
+                       std::out_of_range);
+  CHECK_THROWS_AS(Bins(70401, cfg2.axes.size()), std::out_of_range);
+  CHECK_THROWS_AS(BinOf(70401, cfg2.axes.size(), 0), std::out_of_range);
   CHECK_THROWS_AS(DecodeBin(cfg2.axes[1], 7), std::runtime_error);
 
-  const std::array<int, kMaxAxes> nine{1, 2, 3, 4, 5, 6, 7, 8, 9};
+  const std::array<int, kMaxAxes> nine{9, 6, 5, 9, 5, 5, 6, 9, 4};
   const ULong64_t t9 = TagOf(nine, 9);
-  CHECK(t9 == 10203040506070809ULL);
-  CHECK(FormatTag(cfg9, t9) == "010203040506070809");
+  CHECK(t9 == 90605090505060904ULL);
+  CHECK(FormatTag(cfg9, t9) == "090605090505060904");
   CHECK(Bins(t9, cfg9.axes.size()) == nine);
 
   CHECK_THROWS_WITH(ParseTag(cfg2, "07x1"), doctest::Contains("only digits allowed"));

@@ -85,7 +85,9 @@ TEST_CASE("valid: edges win over range + width") {
 TEST_CASE("valid: negative range, width that divides it up to rounding") {
   CheckEdges(Read("r1", "tags:\n  - {branch: B, field: x, range: [-1.0, 1.0], width: 0.25}\n").axes[0].edges,
              {-1, -0.75, -0.5, -0.25, 0, 0.25, 0.5, 0.75, 1});
-  CheckEdges(Read("r2", "tags:\n  - {branch: B, field: x, range: [0, 0.3], width: 0.1}\n").axes[0].edges, {0, 0.1, 0.2, 0.3});
+  const std::vector<double> r2 = Read("r2", "tags:\n  - {branch: B, field: x, range: [0, 0.3], width: 0.1}\n").axes[0].edges;
+  CheckEdges(r2, {0, 0.1, 0.2, 0.3});
+  CHECK(r2.back() == 0.3);
 }
 
 TEST_CASE("valid: 98 bins, the most a 2-digit tag holds, and kMaxAxes tags") {
