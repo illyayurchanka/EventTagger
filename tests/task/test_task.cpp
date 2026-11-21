@@ -320,3 +320,31 @@ TEST_CASE("empty input files get a tag file with 0 entries") {
   CHECK(ReadTags(TagFilePath(dir + "/out_empty", empty), "rTree").empty());
   CHECK(ReadTags(TagFilePath(dir + "/out_empty", empty2), "rTree").empty());
 }
+
+TEST_CASE("macro:setup" * doctest::skip()) {
+  const std::string dir = FreshDir("macro");
+  const std::string a = dir + "/a.analysistree.root";
+  const std::string b = dir + "/b.analysistree.root";
+  WriteTree(a, X({0.5, 1.5, 2.5}));
+  WriteTree(b, X({2.5, 0.5}));
+  WriteFileList(dir + "/a.txt", {a});
+  WriteFileList(dir + "/b.txt", {b});
+  WriteFileList(dir + "/missing_first.txt", {dir + "/nope.analysistree.root", a});
+  WriteText(dir + "/x.yaml", "input: {tree: rTree}\n" + kX);
+  std::string ten = "input: {tree: rTree}\ntags:\n";
+  for (int i = 0; i < 10; ++i) ten += "  - {name: x" + std::to_string(i) + ", branch: H, field: x, edges: [0, 1]}\n";
+  WriteText(dir + "/ten.yaml", ten);
+}
+
+TEST_CASE("macro:check_ok" * doctest::skip()) {
+  const std::string dir = std::string(ET_WORK_DIR) + "/macro";
+  CHECK(ReadTags(TagFilePath(dir + "/out_ok", dir + "/a.analysistree.root"), "rTree") == std::vector<ULong64_t>{1, 2, 3});
+}
+
+TEST_CASE("macro:check_twice" * doctest::skip()) {
+  const std::string dir = std::string(ET_WORK_DIR) + "/macro";
+  CHECK(std::distance(fs::directory_iterator(dir + "/out_twice_a"), fs::directory_iterator()) == 1);
+  CHECK(std::distance(fs::directory_iterator(dir + "/out_twice_b"), fs::directory_iterator()) == 1);
+  CHECK(ReadTags(TagFilePath(dir + "/out_twice_a", dir + "/a.analysistree.root"), "rTree") == std::vector<ULong64_t>{1, 2, 3});
+  CHECK(ReadTags(TagFilePath(dir + "/out_twice_b", dir + "/b.analysistree.root"), "rTree") == std::vector<ULong64_t>{3, 1});
+}
