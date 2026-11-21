@@ -19,7 +19,7 @@ EventTagger/
   src/lib/    libEventTag (EventTagger::EventTag)
               config/EventTagConfig.hpp   Tag, Config, ReadConfig (yaml-cpp)
               format/EventTagFormat.hpp   FormatTag, ParseTag ("070401"), TagDistance
-              encode/EventTagEncode.hpp   AppendBin, Encode, EncodeBins (header-only, values -> one ULong64_t tag)
+              encode/EventTagEncode.hpp   AppendBin, Encode (header-only, values -> one ULong64_t tag)
               decode/EventTagDecode.hpp   BinOf, Bins, DecodedTag, DecodeBin, Describe
               input/EventTagInput.hpp     ReadFileList, FindTree, TreeBranchName, ReadField, ResolveFields, TreeHeaders
               file/EventTagFile.hpp       TagFilePath, TagFileWriter, EncodeFile (the tag file, shared by encoder and task)
@@ -105,7 +105,7 @@ The tests are grouped by ctest label:
 | Label    | Tests          | What they check |
 |----------|----------------|-----------------|
 | `config` | `config`       | `ReadConfig`: valid configs (names, branch/field, `edges` and `range`+`width`, input/output keys) and rejected ones (missing/empty `tags`, more than 98 bins, bad edges, bad range, missing or unknown keys, 10 or more tags) |
-| `codec`  | `codec.lib.*`  | round trip through the library for 1, 2, 7, 8 and 9 tags: known values (underflow, every edge and bin centre, overflow, NaN, ±inf) → `Encode` → `FormatTag` → `ParseTag` → `BinOf`/`Bins` → `DecodeBin` gives the same bins and intervals; `EncodeBins` and `Bins` are inverse; `TagDistance` on known pairs; `ParseTag` rejects bad text; 10 tags are rejected |
+| `codec`  | `codec.lib.*`  | round trip through the library for 1, 2, 7, 8 and 9 tags: known values (underflow, every edge and bin centre, overflow, NaN, ±inf) → `Encode` → `FormatTag` → `ParseTag` → `BinOf`/`Bins` → `DecodeBin` gives the same bins and intervals; tags built with `AppendBin` and `Bins` are inverse; `TagDistance` on known pairs; `ParseTag` rejects bad text; 10 tags are rejected |
 | `codec` and `task` | `codec.task.*` | the same through `EventTagTask` and the `TaskManager` (`macro/run_evtag.C`) on every `*/*.analysistree.root` under `../example_data`: each tag file must hold exactly one tree with one `evtag` branch and one entry per input event; every `evtag` must equal `Encode` of the input values, decode back to intervals that contain them, and match the `EventTagEncoder` tag file entry by entry. With 10 tags the macro must exit with code 1 and write nothing. Only with `EVENTTAGGER_BUILD_TASK=ON`. |
 
 ```bash
@@ -374,7 +374,7 @@ A minimal program:
 ```cpp
 #include "config/EventTagConfig.hpp"   // Tag, Config, ReadConfig
 #include "decode/EventTagDecode.hpp"   // BinOf, Bins, DecodeBin, Describe
-#include "encode/EventTagEncode.hpp"   // AppendBin, Encode, EncodeBins
+#include "encode/EventTagEncode.hpp"   // AppendBin, Encode
 #include "format/EventTagFormat.hpp"   // FormatTag, ParseTag, TagDistance
 
 const Config cfg = ReadConfig("config.yaml");
@@ -389,7 +389,7 @@ The library API:
 - `ReadConfig`: reads and checks the config
 - `kTagDigits` (2), `kMaxTagBin` (99), `kMaxTags` (9)
 - `Tag::Bin(x)`: value → index for one tag
-- `Encode(cfg, value_of)`: a whole event → one `ULong64_t` tag; `value_of(const Tag&, std::size_t k)` returns the value of tag `k`. `AppendBin(tag, bin)` is the step (`tag * 100 + bin`), `EncodeBins(cfg, bins)` builds a tag from a `std::array<int, kMaxTags>` of indices
+- `Encode(cfg, value_of)`: a whole event → one `ULong64_t` tag; `value_of(const Tag&, std::size_t k)` returns the value of tag `k`. `AppendBin(tag, bin)` is the step (`tag * 100 + bin`)
 - `BinOf(cfg, tag, k)`: index of tag `k`; `Bins(cfg, tag)`: all indices as a `std::array<int, kMaxTags>` (unused slots 0)
 - `FormatTag(cfg, tag)` and `ParseTag(cfg, text)`: convert between a tag and its `"070401"` text form (exactly 2 digits per config tag; `ParseTag` throws `std::runtime_error` on anything else)
 - `DecodeBin`, `Describe`: index → interval, and its text

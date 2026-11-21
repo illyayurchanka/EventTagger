@@ -25,6 +25,12 @@ int ExpectedBin(const std::vector<double>& edges, double x) {
   return b;
 }
 
+ULong64_t TagOf(const std::array<int, kMaxTags>& bins, int n) {
+  ULong64_t tag = 0;
+  for (int k = 0; k < n; ++k) tag = AppendBin(tag, bins[k]);
+  return tag;
+}
+
 std::vector<double> Probes(const std::vector<double>& e) {
   const double span = e.back() - e.front();
   std::vector<double> v{e.front() - span, -kInf, std::nextafter(e.front(), -kInf)};
@@ -71,7 +77,7 @@ void RoundTrip(int n) {
       CHECK(&t == &cfg.tags[k]);
       return values[k];
     });
-    CHECK(tag == EncodeBins(cfg, expected));
+    CHECK(tag == TagOf(expected, n));
     REQUIRE(Bins(cfg, tag) == expected);
     for (int k = 0; k < n; ++k) CHECK(BinOf(cfg, tag, k) == expected[k]);
 
@@ -103,7 +109,7 @@ void RoundTrip(int n) {
 
   std::array<int, kMaxTags> top{};
   for (int k = 0; k < n; ++k) top[k] = int(cfg.tags[k].edges.size());
-  const ULong64_t max_tag = EncodeBins(cfg, top);
+  const ULong64_t max_tag = TagOf(top, n);
   CHECK(Bins(cfg, max_tag) == top);
   CHECK(ParseTag(cfg, FormatTag(cfg, max_tag)) == max_tag);
   CHECK(FormatTag(cfg, 0) == std::string(2 * n, '0'));
@@ -126,7 +132,7 @@ TEST_CASE("codec errors") {
   const Config cfg9 = ReadConfig(ConfigPath(9));
 
   CHECK(AppendBin(704, 1) == 70401);
-  CHECK(EncodeBins(cfg2, {7, 4}) == 704);
+  CHECK(TagOf({7, 4}, 2) == 704);
   CHECK(FormatTag(cfg2, 704) == "0704");
   CHECK(ParseTag(cfg2, "0704") == 704);
   CHECK(Bins(cfg2, 704) == std::array<int, kMaxTags>{7, 4});
@@ -137,7 +143,7 @@ TEST_CASE("codec errors") {
   CHECK_THROWS_AS(DecodeBin(cfg2.tags[1], 7), std::runtime_error);
 
   const std::array<int, kMaxTags> nine{1, 2, 3, 4, 5, 6, 7, 8, 9};
-  const ULong64_t t9 = EncodeBins(cfg9, nine);
+  const ULong64_t t9 = TagOf(nine, 9);
   CHECK(t9 == 10203040506070809ULL);
   CHECK(FormatTag(cfg9, t9) == "010203040506070809");
   CHECK(Bins(cfg9, t9) == nine);
