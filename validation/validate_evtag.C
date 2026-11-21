@@ -1,5 +1,5 @@
-#include "file/EventTagFile.hpp"
 #include "format/EventTagFormat.hpp"
+#include "output/EventTagOutput.hpp"
 #include "tag/EventTagLayout.hpp"
 
 #include <AnalysisTree/Configuration.hpp>

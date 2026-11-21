@@ -1,6 +1,6 @@
 set(ET_LIB_FEATURES
   config/EventTagConfig tag/EventTagLayout format/EventTagFormat encode/EventTagEncode
-  decode/EventTagDecode distance/EventTagDistance input/EventTagInput file/EventTagFile)
+  decode/EventTagDecode distance/EventTagDistance input/EventTagInput output/EventTagOutput)
 set(ET_HEADER_ONLY_FEATURES encode/EventTagEncode)
 
 set(ET_LIB_SOURCES)

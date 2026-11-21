@@ -4,8 +4,8 @@
 #include <string>
 
 #include "config/EventTagConfig.hpp"
-#include "file/EventTagFile.hpp"
 #include "input/EventTagInput.hpp"
+#include "output/EventTagOutput.hpp"
 
 namespace fs = std::filesystem;
 

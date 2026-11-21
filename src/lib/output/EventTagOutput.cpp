@@ -1,4 +1,4 @@
-#include "file/EventTagFile.hpp"
+#include "output/EventTagOutput.hpp"
 
 #include <filesystem>
 #include <stdexcept>

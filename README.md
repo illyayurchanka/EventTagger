@@ -24,7 +24,7 @@ EventTagger/
               decode/EventTagDecode.hpp   DecodedBin, DecodeBin, Describe (bin index -> interval)
               distance/EventTagDistance.hpp   TagDistance
               input/EventTagInput.hpp     ReadFileList, FindTree, TreeBranchName, ReadField, ResolveFields, TreeHeaders
-              file/EventTagFile.hpp       TagFilePath, TagFileWriter, EncodeFile (the tag file, shared by encoder and task)
+              output/EventTagOutput.hpp   TagFilePath, TagFileWriter, EncodeFile (the tag file, shared by encoder and task)
   src/task/   libEventTagTask (EventTagger::Task): EventTagTask.hpp/.cpp, EventTagLinkDef.h -> ROOT dictionary
   src/apps/   EventTagEncoder.cpp, EventTagDecoder.cpp, EventTagViz.cpp (argv parsing + printing),
               EventTagDraw.hpp/.cpp (EventTagViz's plots)

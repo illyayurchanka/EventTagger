@@ -14,9 +14,9 @@
 #include "config/EventTagConfig.hpp"
 #include "decode/EventTagDecode.hpp"
 #include "encode/EventTagEncode.hpp"
-#include "file/EventTagFile.hpp"
 #include "format/EventTagFormat.hpp"
 #include "input/EventTagInput.hpp"
+#include "output/EventTagOutput.hpp"
 #include "tag/EventTagLayout.hpp"
 
 static int g_fail = 0;
