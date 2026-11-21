@@ -16,12 +16,11 @@ int run_evtag(const std::string& yaml_cfg = "config.yaml",
               std::string file_list = "",
               std::string output_dir = "",
               long long n_events = -1) {
-  auto* task = new EventTagTask();
+  EventTagTask* task = nullptr;
   try {
-    task->SetYamlCfg(yaml_cfg);
+    task = new EventTagTask(yaml_cfg);
   } catch (const std::exception& e) {
     std::cerr << "run_evtag: " << e.what() << "\n";
-    delete task;
     return 1;
   }
   const Config& cfg = task->GetConfig();

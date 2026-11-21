@@ -3,7 +3,6 @@
 #include <filesystem>
 #include <iostream>
 #include <stdexcept>
-#include <utility>
 
 #include <TFile.h>
 
@@ -13,19 +12,13 @@
 
 using namespace AnalysisTree;
 
-void EventTagTask::SetYamlCfg(const std::string& path) {
-  Config cfg = ReadConfig(path);
-  fYamlCfgFileName = path;
-  fCfg = std::move(cfg);
+EventTagTask::EventTagTask(const std::string& yaml_cfg) : fCfg(ReadConfig(yaml_cfg)), fOutputDir(fCfg.output_dir) {
   for (const auto& axis : fCfg.axes) AddInputBranch(axis.branch);
 }
 
 void EventTagTask::Init() {
   std::cout << "EventTagTask::Init()" << std::endl;
-  if (fYamlCfgFileName.empty()) throw std::runtime_error("EventTagTask: no config, call SetYamlCfg() before TaskManager::Init()");
-  if (fOutputDir.empty()) fOutputDir = fCfg.output_dir;
   if (fOutputDir.empty()) throw std::runtime_error("EventTagTask: no output dir, call SetOutputDir() or set output.dir in the config");
-  std::cout << "YAML Config file is " << fYamlCfgFileName << std::endl;
   std::filesystem::create_directories(fOutputDir);
 
   fChain = TaskManager::GetInstance()->GetChain();

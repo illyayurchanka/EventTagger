@@ -14,14 +14,13 @@
 
 class EventTagTask : public AnalysisTree::Task {
  public:
-  EventTagTask() = default;
+  explicit EventTagTask(const std::string& yaml_cfg);
   ~EventTagTask() override = default;
 
   void Init() override;
   void Exec() override;
   void Finish() override;
 
-  void SetYamlCfg(const std::string& path);
   void SetOutputDir(const std::string& path) { fOutputDir = path; }
 
   const Config& GetConfig() const { return fCfg; }
@@ -32,7 +31,6 @@ class EventTagTask : public AnalysisTree::Task {
   void OpenTagFile();
 
   Config fCfg;  //!
-  std::string fYamlCfgFileName;  //!
   std::string fOutputDir;  //!
 
   AnalysisTree::Chain* fChain{nullptr};  //!
@@ -43,7 +41,7 @@ class EventTagTask : public AnalysisTree::Task {
   Long64_t fEntries{0};  //!
   Int_t fFiles{0};  //!
 
-  ClassDefOverride(EventTagTask, 2);
+  ClassDefOverride(EventTagTask, 0);
 };
 
 #endif

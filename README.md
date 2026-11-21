@@ -319,9 +319,8 @@ The macro gives the `TaskManager` a cleaned copy of the file list in a temporary
 How the macro uses it (the same steps as `run_dilepton.C`):
 
 ```cpp
-auto* task = new EventTagTask();
-task->SetYamlCfg("config.yaml");             // loads the config NOW: the tag branches become the task's input branches
-                                             // (a bad config throws std::runtime_error here)
+auto* task = new EventTagTask("config.yaml"); // loads the config NOW: the tag branches become the task's input branches
+                                             // (a bad config throws std::runtime_error here); nothing else is needed before Init
 task->SetOutputDir("evtag_out");             // optional, default output.dir from the config
 
 auto* man = AnalysisTree::TaskManager::GetInstance();
