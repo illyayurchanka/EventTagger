@@ -1,0 +1,9 @@
+# Validation config 1: one tag, number of STS tracks, 20 bins of width 25 over [0, 500].
+# RecEventHeader.M = "total multiplicity in STS(+MVD)"; in the example data it equals the
+# number of VtxTracks (reconstructed STS tracks) in every event.
+input:
+  tree: rTree          # file list comes from -f (written by run_validation.sh)
+output:
+  dir: out/first       # -o overrides
+tags:
+  - {name: nSTS, branch: RecEventHeader, field: M, range: [0, 500], width: 25}
