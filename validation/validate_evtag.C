@@ -1,4 +1,3 @@
-#include "decode/EventTagDecode.hpp"
 #include "file/EventTagFile.hpp"
 #include "format/EventTagFormat.hpp"
 #include "tag/EventTagLayout.hpp"
