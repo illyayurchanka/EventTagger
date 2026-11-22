@@ -28,7 +28,12 @@ class EventTagTask : public AnalysisTree::Task {
   ULong64_t GetTag() const { return fTag; }
 
  private:
-  void OpenTagFile();
+  void StartFile();
+  void CloseFile();
+  void DiscardFile();
+  void WriteEmptyFiles();
+  std::string FileName(Int_t tree) const;
+  Long64_t FileEntries(Int_t tree) const;
 
   Config fCfg;  //!
   std::string fOutputDir;  //!
@@ -40,6 +45,7 @@ class EventTagTask : public AnalysisTree::Task {
   Int_t fTreeNumber{-1};  //!
   Long64_t fEntries{0};  //!
   Int_t fFiles{0};  //!
+  Long64_t fFileEntries{0};  //!
 
   ClassDefOverride(EventTagTask, 0);
 };

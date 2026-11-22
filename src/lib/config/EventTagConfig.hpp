@@ -17,7 +17,10 @@ struct TagAxis {
   int field_id{0};
 
   int Bin(double x) const {
-    return static_cast<int>(std::upper_bound(edges.begin(), edges.end(), x) - edges.begin());
+    const auto in_float = [](double a, double b) { return static_cast<float>(a) < static_cast<float>(b); };
+    const auto it = type == AnalysisTree::Types::kFloat ? std::upper_bound(edges.begin(), edges.end(), x, in_float)
+                                                        : std::upper_bound(edges.begin(), edges.end(), x);
+    return static_cast<int>(it - edges.begin());
   }
 };
 

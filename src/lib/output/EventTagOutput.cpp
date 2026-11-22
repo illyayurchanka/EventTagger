@@ -1,7 +1,9 @@
 #include "output/EventTagOutput.hpp"
 
 #include <filesystem>
+#include <map>
 #include <stdexcept>
+#include <string>
 
 #include <TDirectory.h>
 
@@ -14,6 +16,15 @@ namespace fs = std::filesystem;
 
 std::string TagFilePath(const std::string& out_dir, const std::string& in_path) {
   return (fs::path(out_dir) / ("evtag." + fs::path(in_path).filename().string())).string();
+}
+
+void CheckTagFilePaths(const std::string& out_dir, const std::vector<std::string>& in_paths) {
+  std::map<std::string, std::string> owner;
+  for (const auto& in : in_paths) {
+    const std::string out = TagFilePath(out_dir, in);
+    const auto [it, added] = owner.emplace(out, in);
+    if (!added) throw std::runtime_error("inputs " + it->second + " and " + in + " would both write " + out);
+  }
 }
 
 TagFileWriter::~TagFileWriter() { Close(); }
@@ -64,7 +75,7 @@ EncodeResult EncodeFile(const std::string& in_path, const Config& cfg, const std
   out.Open(TagFilePath(out_dir, in_path), resolved.tree);
   const Long64_t n = tree->GetEntries();
   for (Long64_t i = 0; i < n; ++i) {
-    tree->GetEntry(i);
+    if (tree->GetEntry(i) <= 0) throw std::runtime_error("cannot read entry " + std::to_string(i) + " of " + in_path);
     out.Fill(Encode(resolved, ReadValues(h, resolved)));
   }
   const std::string path = out.Path();

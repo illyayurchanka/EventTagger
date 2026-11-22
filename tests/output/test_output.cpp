@@ -1,6 +1,7 @@
 #include "doctest.h"
 
 #include <filesystem>
+#include <fstream>
 #include <memory>
 #include <stdexcept>
 #include <string>
@@ -62,8 +63,30 @@ TEST_CASE("TagFileWriter::Open into a missing or unwritable directory throws can
 TEST_CASE("EncodeFile throws on an unreadable input") {
   const std::string dir = FreshDir("output_encode_bad_input");
   const Config cfg = SampleConfig("output_encode_bad_input");
-  CHECK_THROWS_AS(EncodeFile(dir + "/missing.root", cfg, dir), std::runtime_error);
-  CHECK_THROWS_AS(EncodeFile(RegularFile(dir), cfg, dir), std::runtime_error);
+  const std::string missing = "cannot open " + dir + "/missing.root";
+  CHECK_THROWS_WITH_AS(EncodeFile(dir + "/missing.root", cfg, dir), doctest::Contains(missing.c_str()), std::runtime_error);
+  const std::string regular = RegularFile(dir);
+  const std::string not_root = "cannot open " + regular;
+  CHECK_THROWS_WITH_AS(EncodeFile(regular, cfg, dir), doctest::Contains(not_root.c_str()), std::runtime_error);
+}
+
+TEST_CASE("EncodeFile throws on a damaged basket") {
+  const std::string dir = FreshDir("output_encode_damaged");
+  std::vector<double> x;
+  for (int i = 0; i < 200000; ++i) x.push_back(i % 3 + 0.5);
+  TreeSpec spec;
+  spec.branches = {{"H", AnalysisTree::DetType::kEventHeader, {{"x", AnalysisTree::Types::kFloat, x}}}};
+  const std::string in = dir + "/damaged.analysistree.root";
+  WriteTree(in, spec);
+  {
+    std::fstream f(in, std::ios::in | std::ios::out | std::ios::binary);
+    f.seekp(static_cast<std::streamoff>(fs::file_size(in) * 2 / 5));
+    const std::string junk(4000, '\x5a');
+    f.write(junk.data(), static_cast<std::streamsize>(junk.size()));
+  }
+  const Config cfg = ReadConfig(
+      WriteYaml("output_encode_damaged", "input: {tree: rTree}\ntags:\n  - {name: x, branch: H, field: x, edges: [0, 1, 2, 3]}\n"));
+  CHECK_THROWS_WITH_AS(EncodeFile(in, cfg, dir), doctest::Contains("cannot read entry"), std::runtime_error);
 }
 
 TEST_CASE("EncodeFile throws on an input without Configuration") {
@@ -110,6 +133,14 @@ TEST_CASE("TagFilePath puts evtag.<input filename> inside out_dir") {
   CHECK(TagFilePath("out", "/data/run/a.analysistree.root") == (fs::path("out") / "evtag.a.analysistree.root").string());
   CHECK(TagFilePath("/tmp/o", "a.root") == (fs::path("/tmp/o") / "evtag.a.root").string());
   CHECK(TagFilePath("/tmp/o", "../x/y/b.root") == (fs::path("/tmp/o") / "evtag.b.root").string());
+}
+
+TEST_CASE("CheckTagFilePaths throws on two inputs with the same file name and names both") {
+  CHECK_NOTHROW(CheckTagFilePaths("out", {"/d1/a.root", "/d1/b.root", "/d2/c.root"}));
+  CHECK_THROWS_AS(CheckTagFilePaths("out", {"/d1/a.root", "/d2/b.root", "/d2/a.root"}), std::runtime_error);
+  CHECK_THROWS_WITH(CheckTagFilePaths("out", {"/d1/a.root", "/d2/a.root"}),
+                    doctest::Contains("/d1/a.root and /d2/a.root"));
+  CHECK_THROWS_WITH(CheckTagFilePaths("out", {"/d1/a.root", "/d1/a.root"}), doctest::Contains("evtag.a.root"));
 }
 
 TEST_CASE("TagFileWriter reports IsOpen, Path and Entries") {

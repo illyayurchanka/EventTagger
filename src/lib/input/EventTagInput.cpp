@@ -64,7 +64,6 @@ void ResolveFields(Config& cfg, const AnalysisTree::Configuration& conf) {
 }
 
 TreeHeaders::TreeHeaders(TTree& tree, const Config& cfg) : tree_(tree) {
-  if (cfg.axes.size() > static_cast<std::size_t>(kMaxAxes)) throw std::runtime_error("no more than " + std::to_string(kMaxAxes) + " tags are supported");
   std::array<const std::string*, kMaxAxes> branches{};
   tree.SetBranchStatus("*", false);
   for (std::size_t k = 0; k < cfg.axes.size(); ++k) {

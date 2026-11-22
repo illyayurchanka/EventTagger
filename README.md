@@ -79,7 +79,6 @@ Other options:
 | `-DEVENTTAGGER_BUILD_TASK=OFF`    | `ON`      | skip `EventTagTask`: no AnalysisTreeInfra/TaskManager, no rootcling dictionary, no `libEventTagTask`, no `evtag_env.sh`; the task tests are skipped |
 | `-DEVENTTAGGER_BUILD_APPS=OFF`    | `ON`      | skip the three executables (library only)                               |
 | `-DEVENTTAGGER_TESTS=OFF`         | `ON` if top-level | skip building the tests. They are never built when EventTagger is added with `add_subdirectory` |
-| `-DET_EXAMPLE_DIR=/path`          | `../example_data` | AnalysisTree files for the task tests (`*/*.analysistree.root`) |
 
 Without the task, AnalysisTree is still needed, but only `AnalysisTreeBase`:
 
@@ -102,23 +101,27 @@ This installs `bin/EventTag{Encoder,Decoder,Viz}`, `lib/libEventTag*` (with the 
 cmake --build build && (cd build && ctest --output-on-failure)
 ```
 
-The tests are grouped by ctest label:
+The tests need no external data: `tests/common/` writes small AnalysisTree files with known values (`WriteTree`, `SampleSpec`) and YAML configs from strings (`WriteYaml`). Each folder in `tests/` is one ctest label:
 
-| Label    | Tests          | What they check |
-|----------|----------------|-----------------|
-| `config` | `config`       | `ReadConfig`: valid configs (names, branch/field, `edges` and `range`+`width`, input/output keys) and rejected ones (missing/empty `tags`, more than 98 bins, bad edges, bad range, missing or unknown keys, 10 or more tags) |
-| `codec`  | `codec.lib.*`  | round trip through the library for 1, 2, 7, 8 and 9 tags: known values (underflow, every edge and bin centre, overflow, NaN, ±inf) → `Encode` → `FormatTag` → `ParseTag` → `BinOf`/`Bins` → `DecodeBin` gives the same bins and intervals; tags built with `AppendBin` and `Bins` are inverse; `TagDistance` on known pairs; `ParseTag` rejects bad text; 10 tags are rejected |
-| `codec` and `task` | `codec.task.*` | the same through `EventTagTask` and the `TaskManager` (`macro/run_evtag.C`) on every `*/*.analysistree.root` under `../example_data`: each tag file must hold exactly one tree with one `evtag` branch and one entry per input event; every `evtag` must equal `Encode` of the input values, decode back to intervals that contain them, and match the `EventTagEncoder` tag file entry by entry. With 10 tags the macro must exit with code 1 and write nothing. Only with `EVENTTAGGER_BUILD_TASK=ON`. |
-| `task`   | `task.cross.*` | `EventTagTask` (`tags_7.yaml`) and a test task that reads `GetTag()` and its own `SimParticles` branch in one `TaskManager` job: added after `EventTagTask`, it sees each event's tag, equal to the tag files entry by entry; added before, it sees the previous event's tag (0 for the first). Only with `EVENTTAGGER_BUILD_TASK=ON`. |
+| Label    | What it checks |
+|----------|----------------|
+| `common` | the test fixtures themselves |
+| `config` | `ReadConfig`: comments, required and unknown keys, empty values, duplicate keys, `range`+`width` and `edges` binning, edge rules, 9-axis and 98-bin limits, error messages |
+| `input`  | branch and field lookup, field types, reading values, missing branches/fields/trees, file lists |
+| `tag`    | digit layout, `AppendBin`, `Bins`, `BinOf` |
+| `format` | `FormatTag` / `ParseTag` and their errors |
+| `codec`  | exact tags from `Encode` and `EncodeFile`, a random round trip `Encode` → `FormatTag` → `ParseTag` → `DecodeBin`, decode errors |
+| `output` | `TagFileWriter`, `TagFilePath`, the tag file layout, alignment as a friend tree, read and write errors |
+| `task`   | `EventTagTask` in the `TaskManager`: alone, before and after another task, several files, files with different Configurations, empty files, skipped events, and `macro/run_evtag.C`. Only with `EVENTTAGGER_BUILD_TASK=ON` |
+| `build`  | `build.task_off`: configures, builds and tests a copy with `EVENTTAGGER_BUILD_TASK=OFF` |
+| `todo`   | `<label>.todo`: test cases named `todo: ...` for features that don't exist yet; they are expected to fail |
 
 ```bash
 cd build
-ctest -L config             # config parsing only
-ctest -L codec -LE task     # library round trips only
-ctest -L task               # task round trips only
+ctest -LE todo              # everything that should pass
+ctest -L config             # one label
+ctest -L todo               # what is still to be implemented
 ```
-
-The N-tag configs are `tests/configs/tags_N.yaml`. If no example data or no `root` executable is found, the task round trips are skipped with a warning.
 
 ---
 
@@ -156,10 +159,12 @@ tags:
 - Each entry of `tags` becomes one axis (`TagAxis`) of the tag, in the order the entries appear in the file.
 - `branch` must be an event-header branch, and `field` must be one of its fields. Fields can be float, double, int or bool. To list the available branches and fields, print the file's `Configuration`.
 - `name` is optional and defaults to the field name.
-- Give the binning either as `range: [lo, hi]` plus `width: w`, or as strictly increasing, finite `edges: [e0, ..., eN]`. If both are given, `edges` wins. `width` must divide `hi - lo` evenly (up to a relative 1e-9); `range: [0, 1], width: 0.3` is an error.
+- Give the binning either as `range: [lo, hi]` plus `width: w`, or as strictly increasing, finite `edges: [e0, ..., eN]`. If both are given, `edges` wins. `width` must divide `hi - lo` evenly (up to a relative 1e-9); `range: [0, 1], width: 0.3` is an error. The edges built from `range`+`width` are rounded to the decimals of `lo`, `hi` and `width`, so `range: [-0.3, 0.3], width: 0.1` gives exactly the same edges as `edges: [-0.3, -0.2, -0.1, 0, 0.1, 0.2, 0.3]`.
 - Axis names (`name`, or `field` when `name` is missing) must be unique.
 - At most 9 axes (`kMaxAxes`). Other keys in an entry (a typo like `edge:`) are an error.
-- A value of the wrong type (for example a non-number in `edges`) is an error, reported with its line and column.
+- A value of the wrong type (for example a non-number in `edges`) is an error naming the tag and the key, with its line and column.
+- `input.tree` is required. Allowed keys are `input`, `output`, `tags` at the top, `tree` and `filelist` in `input`, `dir` in `output`; anything else is an error. So are duplicate keys and keys with an empty value (`dir:`, `branch: ~`, `name: ""`).
+- A leading `~` in `input.filelist` and `output.dir` means the home folder.
 
 ### Tag numbering
 
@@ -171,7 +176,7 @@ Each tag element is a bin index, following the ROOT convention:
 | `1..N`  | bin i: e(i-1) ≤ value < e(i)                    |
 | `N+1`   | overflow: value ≥ eN, and also NaN              |
 
-No event is ever dropped. An event's tag is one `ULong64_t`, two decimal digits per tag with the first tag in the most significant digits: tag = bin_1·100^(n-1) + … + bin_n. Bins 7, 4, 1 give `70401`. Written as text it is zero-padded to two digits per tag, in config order (`XXYYZZ...`): `070401` means b in bin 7, psi in bin 4 and M in bin 1. So each tag can have at most 98 bins (the overflow index N+1 must fit in two digits), and 9 tags (18 digits) fit in a `ULong64_t`; the config is rejected otherwise.
+No event is ever dropped. An event's tag is one `ULong64_t`, two decimal digits per tag with the first tag in the most significant digits: tag = bin_1·100^(n-1) + … + bin_n. Bins 7, 4, 1 give `70401`. Written as text it is zero-padded to two digits per tag, in config order (`XXYYZZ...`): `070401` means b in bin 7, psi in bin 4 and M in bin 1. A float field is compared with the edges rounded to float, so a float `0.7` lands in the bin that starts at the edge `0.7`. Each tag can have at most 98 bins (the overflow index N+1 must fit in two digits), and 9 tags (18 digits) fit in a `ULong64_t`; the config is rejected otherwise.
 
 ### File list
 
@@ -203,7 +208,7 @@ You need a file list and an output folder, either from these flags or from the c
 
 ### Output
 
-For each input `X.root`, the encoder writes the tag file `<output_dir>/evtag.X.root`. It holds nothing but the tags:
+For each input `X.root`, the encoder writes the tag file `<output_dir>/evtag.X.root`. Only the file name is used, so two inputs with the same file name in one job (e.g. `run1/X.root` and `run2/X.root`) would write the same tag file: the encoder and the task stop with an error naming both inputs before anything is written. Run such inputs as separate jobs with different output dirs. The tag file holds nothing but the tags:
 
 - one `TTree`, named like the input tree (`input.tree`, e.g. `rTree`)
 - one branch in it, `evtag` (leaf `evtag/l`, a `ULong64_t`): the event's tag, e.g. `70401` for bins 7, 4, 1
@@ -301,14 +306,14 @@ The plot's x axis extends 10% beyond the outermost edges, so the underflow and o
 
 ## EventTagTask (TaskManager)
 
-`EventTagTask` (`src/task/EventTagTask.hpp/.cpp`) is an `AnalysisTree::Task` that does the encoder's job inside the AnalysisTree `TaskManager`. It reads the same config and writes the same tag files: one `<output_dir>/evtag.<input file name>` per input file, with the one-branch `evtag` tree described in [Output](#output). For the same input, the task's and the encoder's tag files hold the same tree, branch and values (the `codec.task.tags_*.check` tests compare them). Use the task when the tagging should run in the same event loop as other tasks.
+`EventTagTask` (`src/task/EventTagTask.hpp/.cpp`) is an `AnalysisTree::Task` that does the encoder's job inside the AnalysisTree `TaskManager`. It reads the same config and writes the same tag files: one `<output_dir>/evtag.<input file name>` per input file, with the one-branch `evtag` tree described in [Output](#output). For the same input, the task's and the encoder's tag files hold the same tree, branch and values (the `task` tests compare them). Use the task when the tagging should run in the same event loop as other tasks.
 
 It is built when `EVENTTAGGER_BUILD_TASK` is `ON` (the default). Run it with the macro `macro/run_evtag.C`:
 
 ```bash
 source build/evtag_env.sh     # library and header paths for ROOT (like dileptonanalysis' config.sh)
 root -l -b -q 'macro/run_evtag.C("config.yaml")'                               # file list / dir from the config
-root -l -b -q 'macro/run_evtag.C("config.yaml", "files.txt", "evtag_out", 1000)' # explicit, first 1000 events
+root -l -b -q 'macro/run_evtag.C("config.yaml", "files.txt", "evtag_out")'       # explicit file list and output folder
 ```
 
 `root -q` exits with the macro's return value: 0 on success, 1 for a bad config (e.g. 10 tags), a missing file list / output folder, or an error while running. For a bad config nothing is written.
@@ -331,6 +336,10 @@ man->Run(-1);                                // -> EventTagTask::Exec() per even
                                              //    of the chain's current input file (a new file when the chain moves on)
 man->Finish();                               // -> EventTagTask::Finish(): closes the last tag file
 ```
+
+For every new input file the task looks the fields up again in that file's `Configuration`, so files whose branches list the fields in a different order are tagged correctly; a file without a field is an error naming the file and the tag. An input file with no events gets a tag file with 0 entries.
+
+`EventTagTask` must see every event, so that each tag file lines up entry by entry with its input. Event cuts on `EventTagTask` (put them on the other tasks) and partial runs (`Run(n)` that stops inside a file, `Run(from, n)`) are errors: the incomplete tag file is deleted. `run_evtag.C`'s last argument `n_events` must therefore stay `-1` (all events) or end exactly at the end of a file.
 
 If another task sets an output file with `SetOutputName`, the `TaskManager` writes that file as usual; the tag files are separate from it.
 

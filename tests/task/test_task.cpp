@@ -7,7 +7,9 @@
 #include <string>
 #include <vector>
 
+#include <AnalysisTree/Cuts.hpp>
 #include <AnalysisTree/Detector.hpp>
+#include <AnalysisTree/SimpleCut.hpp>
 #include <AnalysisTree/TaskManager.hpp>
 
 #include "EventTagTask.hpp"
@@ -78,14 +80,15 @@ class TagConsumer : public AnalysisTree::Task {
   AnalysisTree::Particles* fParticles{nullptr};
 };
 
-void RunJob(const std::vector<AnalysisTree::Task*>& tasks, const std::string& filelist) {
+void RunJob(const std::vector<AnalysisTree::Task*>& tasks, const std::string& filelist, long long from = 0, long long n = -1) {
   auto* man = AnalysisTree::TaskManager::GetInstance();
   man->SetOwnsTasks(false);
   man->ClearTasks();
   for (auto* t : tasks) man->AddTask(t);
   try {
     man->Init({filelist}, {"rTree"});
-    man->Run(-1);
+    if (from == 0) man->Run(n);
+    else man->Run(from, n);
     man->Finish();
   } catch (...) {
     man->Finish();
@@ -94,6 +97,16 @@ void RunJob(const std::vector<AnalysisTree::Task*>& tasks, const std::string& fi
   }
   man->ClearTasks();
 }
+
+TreeSpec Header(const std::vector<FieldSpec>& fields) {
+  TreeSpec spec;
+  spec.branches = {{"H", AnalysisTree::DetType::kEventHeader, fields}};
+  return spec;
+}
+
+TreeSpec X(const std::vector<double>& x) { return Header({{"x", AnalysisTree::Types::kFloat, x}}); }
+
+const std::string kX = "tags:\n  - {name: x, branch: H, field: x, edges: [0, 1, 2, 3]}\n";
 
 struct Sample {
   std::string dir, input, filelist;
@@ -174,6 +187,20 @@ TEST_CASE("three files: one tag file each, right counts, no shift, same as Encod
   CHECK(seen.channels == std::vector<std::size_t>(all.size(), 1));
 }
 
+TEST_CASE("two inputs with the same file name throw in Init and write nothing") {
+  const std::string dir = FreshDir("task_same_name");
+  const std::vector<std::string> inputs{dir + "/r1/a.analysistree.root", dir + "/r2/a.analysistree.root"};
+  for (const auto& in : inputs) {
+    fs::create_directories(fs::path(in).parent_path());
+    WriteTree(in, SampleSpec());
+  }
+  const std::string out = dir + "/out";
+  EventTagTask task(Yaml("same_name", out));
+  const std::string both = inputs[0] + " and " + inputs[1];
+  CHECK_THROWS_WITH(RunJob({&task}, WriteFileList(dir + "/files.txt", inputs)), doctest::Contains(both.c_str()));
+  CHECK_FALSE(fs::exists(TagFilePath(out, inputs[0])));
+}
+
 TEST_CASE("Init throws without an output dir") {
   const Sample s = OneFile("no_dir");
   EventTagTask task(Yaml("no_dir", ""));
@@ -194,15 +221,144 @@ TEST_CASE("SetOutputDir overrides output.dir") {
 TEST_CASE("a config with 10 tags throws in the constructor") {
   std::string axes = "tags:\n";
   for (int i = 0; i < 10; ++i) axes += "  - {name: b" + std::to_string(i) + ", branch: SimEventHeader, field: b, edges: [0, 1]}\n";
-  CHECK_THROWS(EventTagTask(Yaml("ten", FreshDir("task_ten"), axes)));
+  CHECK_THROWS_WITH(EventTagTask(Yaml("ten", FreshDir("task_ten"), axes)), doctest::Contains("no more than 9 tags"));
 }
 
 TEST_CASE("a missing branch or field throws in Init") {
   const Sample s = OneFile("missing");
   EventTagTask no_branch(Yaml("no_branch", s.dir + "/out",
                               "tags:\n  - {name: x, branch: NoSuchHeader, field: b, edges: [0, 1]}\n"));
-  CHECK_THROWS(RunJob({&no_branch}, s.filelist));
+  CHECK_THROWS_WITH(RunJob({&no_branch}, s.filelist), doctest::Contains("NoSuchHeader"));
   EventTagTask no_field(Yaml("no_field", s.dir + "/out",
                              "tags:\n  - {name: x, branch: SimEventHeader, field: nope, edges: [0, 1]}\n"));
-  CHECK_THROWS(RunJob({&no_field}, s.filelist));
+  CHECK_THROWS_WITH(RunJob({&no_field}, s.filelist), doctest::Contains("tag 'x': no field nope in SimEventHeader"));
+}
+
+TEST_CASE("fields are looked up per file: {x,y} then {y,x} give the same tags as EncodeFile") {
+  const std::string dir = FreshDir("task_order");
+  const std::string xy = dir + "/xy.analysistree.root";
+  const std::string yx = dir + "/yx.analysistree.root";
+  WriteTree(xy, Header({{"x", AnalysisTree::Types::kFloat, {0.5, 1.5}}, {"y", AnalysisTree::Types::kFloat, {2.5, 2.5}}}));
+  WriteTree(yx, Header({{"y", AnalysisTree::Types::kFloat, {2.5, 2.5}}, {"x", AnalysisTree::Types::kFloat, {0.5, 1.5}}}));
+  const std::string cfg_path = Yaml("order", dir + "/out", kX);
+  EventTagTask task(cfg_path);
+  RunJob({&task}, WriteFileList(dir + "/files.txt", {xy, yx}));
+  for (const auto& in : {xy, yx}) {
+    CAPTURE(in);
+    const EncodeResult r = EncodeFile(in, ReadConfig(cfg_path), FreshDir("task_order_encode"));
+    CHECK(ReadTags(TagFilePath(dir + "/out", in), "rTree") == ReadTags(r.output, "rTree"));
+    CHECK(ReadTags(r.output, "rTree") == std::vector<ULong64_t>{1, 2});
+  }
+}
+
+TEST_CASE("a later file without the field: the error names the file and the tag") {
+  const std::string dir = FreshDir("task_later_missing");
+  const std::string good = dir + "/good.analysistree.root";
+  const std::string bad = dir + "/bad.analysistree.root";
+  WriteTree(good, X({0.5}));
+  WriteTree(bad, Header({{"z", AnalysisTree::Types::kFloat, {0.5}}}));
+  EventTagTask task(Yaml("later_missing", dir + "/out", kX));
+  const std::string expected = bad + ": tag 'x': no field x in H";
+  CHECK_THROWS_WITH(RunJob({&task}, WriteFileList(dir + "/files.txt", {good, bad})), doctest::Contains(expected.c_str()));
+}
+
+TEST_CASE("event cuts on EventTagTask throw and leave no tag file") {
+  const std::string dir = FreshDir("task_cuts");
+  const std::string in = dir + "/a.analysistree.root";
+  WriteTree(in, X({0.5, 1.5, 2.5, 0.5}));
+  EventTagTask task(Yaml("cuts", dir + "/out", kX));
+  task.SetEventCuts(new AnalysisTree::Cuts("ev", {AnalysisTree::RangeCut("H.x", 1, 3)}));
+  const std::string expected = "must see every event: entry 0 of " + in + " was skipped";
+  CHECK_THROWS_WITH(RunJob({&task}, WriteFileList(dir + "/files.txt", {in})), doctest::Contains(expected.c_str()));
+  CHECK_FALSE(fs::exists(TagFilePath(dir + "/out", in)));
+}
+
+TEST_CASE("cuts that drop the last events of a file throw and leave no tag file") {
+  const std::string dir = FreshDir("task_cuts_tail");
+  const std::string in = dir + "/a.analysistree.root";
+  WriteTree(in, X({1.5, 1.5, 0.5}));
+  EventTagTask task(Yaml("cuts_tail", dir + "/out", kX));
+  task.SetEventCuts(new AnalysisTree::Cuts("ev", {AnalysisTree::RangeCut("H.x", 1, 3)}));
+  const std::string expected = "entry 2 of " + in;
+  CHECK_THROWS_WITH(RunJob({&task}, WriteFileList(dir + "/files.txt", {in})), doctest::Contains(expected.c_str()));
+  CHECK_FALSE(fs::exists(TagFilePath(dir + "/out", in)));
+}
+
+TEST_CASE("Run(n) shorter than the input keeps complete tag files and drops the partial one") {
+  const std::string dir = FreshDir("task_run_n");
+  const std::string a = dir + "/a.analysistree.root";
+  const std::string b = dir + "/b.analysistree.root";
+  WriteTree(a, X({0.5, 1.5}));
+  WriteTree(b, X({2.5, 2.5}));
+  EventTagTask task(Yaml("run_n", dir + "/out", kX));
+  const std::string expected = "entry 1 of " + b;
+  CHECK_THROWS_WITH(RunJob({&task}, WriteFileList(dir + "/files.txt", {a, b}), 0, 3), doctest::Contains(expected.c_str()));
+  CHECK(ReadTags(TagFilePath(dir + "/out", a), "rTree") == std::vector<ULong64_t>{1, 2});
+  CHECK_FALSE(fs::exists(TagFilePath(dir + "/out", b)));
+}
+
+TEST_CASE("Run(from, n) throws and leaves no tag file") {
+  const std::string dir = FreshDir("task_run_from");
+  const std::string a = dir + "/a.analysistree.root";
+  const std::string b = dir + "/b.analysistree.root";
+  WriteTree(a, X({0.5, 1.5}));
+  WriteTree(b, X({2.5, 2.5}));
+  EventTagTask inside(Yaml("run_from", dir + "/out", kX));
+  const std::string expected = "entry 0 of " + a;
+  CHECK_THROWS_WITH(RunJob({&inside}, WriteFileList(dir + "/files.txt", {a, b}), 1, 3), doctest::Contains(expected.c_str()));
+  CHECK_FALSE(fs::exists(TagFilePath(dir + "/out", a)));
+  EventTagTask later(Yaml("run_from_later", dir + "/out2", kX));
+  CHECK_THROWS_WITH(RunJob({&later}, WriteFileList(dir + "/files.txt", {a, b}), 2, 2), doctest::Contains(expected.c_str()));
+  CHECK(std::distance(fs::directory_iterator(dir + "/out2"), fs::directory_iterator()) == 0);
+}
+
+TEST_CASE("empty input files get a tag file with 0 entries") {
+  const std::string dir = FreshDir("task_empty");
+  const std::string a = dir + "/a.analysistree.root";
+  const std::string empty = dir + "/empty.analysistree.root";
+  const std::string c = dir + "/c.analysistree.root";
+  WriteTree(a, X({0.5, 0.5, 0.5}));
+  WriteTree(empty, X({}));
+  WriteTree(c, X({2.5, 2.5}));
+  EventTagTask task(Yaml("empty", dir + "/out", kX));
+  RunJob({&task}, WriteFileList(dir + "/files.txt", {a, empty, c}));
+  CHECK(ReadTags(TagFilePath(dir + "/out", a), "rTree") == std::vector<ULong64_t>(3, 1));
+  CHECK(ReadTags(TagFilePath(dir + "/out", empty), "rTree").empty());
+  CHECK(ReadTags(TagFilePath(dir + "/out", c), "rTree") == std::vector<ULong64_t>(2, 3));
+  CHECK(std::distance(fs::directory_iterator(dir + "/out"), fs::directory_iterator()) == 3);
+
+  const std::string empty2 = dir + "/empty2.analysistree.root";
+  WriteTree(empty2, X({}));
+  EventTagTask only_empty(Yaml("only_empty", dir + "/out_empty", kX));
+  RunJob({&only_empty}, WriteFileList(dir + "/files_empty.txt", {empty, empty2}));
+  CHECK(ReadTags(TagFilePath(dir + "/out_empty", empty), "rTree").empty());
+  CHECK(ReadTags(TagFilePath(dir + "/out_empty", empty2), "rTree").empty());
+}
+
+TEST_CASE("macro:setup" * doctest::skip()) {
+  const std::string dir = FreshDir("macro");
+  const std::string a = dir + "/a.analysistree.root";
+  const std::string b = dir + "/b.analysistree.root";
+  WriteTree(a, X({0.5, 1.5, 2.5}));
+  WriteTree(b, X({2.5, 0.5}));
+  WriteFileList(dir + "/a.txt", {a});
+  WriteFileList(dir + "/b.txt", {b});
+  WriteFileList(dir + "/missing_first.txt", {dir + "/nope.analysistree.root", a});
+  WriteText(dir + "/x.yaml", "input: {tree: rTree}\n" + kX);
+  std::string ten = "input: {tree: rTree}\ntags:\n";
+  for (int i = 0; i < 10; ++i) ten += "  - {name: x" + std::to_string(i) + ", branch: H, field: x, edges: [0, 1]}\n";
+  WriteText(dir + "/ten.yaml", ten);
+}
+
+TEST_CASE("macro:check_ok" * doctest::skip()) {
+  const std::string dir = std::string(ET_WORK_DIR) + "/macro";
+  CHECK(ReadTags(TagFilePath(dir + "/out_ok", dir + "/a.analysistree.root"), "rTree") == std::vector<ULong64_t>{1, 2, 3});
+}
+
+TEST_CASE("macro:check_twice" * doctest::skip()) {
+  const std::string dir = std::string(ET_WORK_DIR) + "/macro";
+  CHECK(std::distance(fs::directory_iterator(dir + "/out_twice_a"), fs::directory_iterator()) == 1);
+  CHECK(std::distance(fs::directory_iterator(dir + "/out_twice_b"), fs::directory_iterator()) == 1);
+  CHECK(ReadTags(TagFilePath(dir + "/out_twice_a", dir + "/a.analysistree.root"), "rTree") == std::vector<ULong64_t>{1, 2, 3});
+  CHECK(ReadTags(TagFilePath(dir + "/out_twice_b", dir + "/b.analysistree.root"), "rTree") == std::vector<ULong64_t>{3, 1});
 }
