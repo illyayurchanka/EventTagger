@@ -208,7 +208,7 @@ You need a file list and an output folder, either from these flags or from the c
 
 ### Output
 
-For each input `X.root`, the encoder writes the tag file `<output_dir>/evtag.X.root`. It holds nothing but the tags:
+For each input `X.root`, the encoder writes the tag file `<output_dir>/evtag.X.root`. Only the file name is used, so two inputs with the same file name in one job (e.g. `run1/X.root` and `run2/X.root`) would write the same tag file: the encoder and the task stop with an error naming both inputs before anything is written. Run such inputs as separate jobs with different output dirs. The tag file holds nothing but the tags:
 
 - one `TTree`, named like the input tree (`input.tree`, e.g. `rTree`)
 - one branch in it, `evtag` (leaf `evtag/l`, a `ULong64_t`): the event's tag, e.g. `70401` for bins 7, 4, 1

@@ -135,6 +135,14 @@ TEST_CASE("TagFilePath puts evtag.<input filename> inside out_dir") {
   CHECK(TagFilePath("/tmp/o", "../x/y/b.root") == (fs::path("/tmp/o") / "evtag.b.root").string());
 }
 
+TEST_CASE("CheckTagFilePaths throws on two inputs with the same file name and names both") {
+  CHECK_NOTHROW(CheckTagFilePaths("out", {"/d1/a.root", "/d1/b.root", "/d2/c.root"}));
+  CHECK_THROWS_AS(CheckTagFilePaths("out", {"/d1/a.root", "/d2/b.root", "/d2/a.root"}), std::runtime_error);
+  CHECK_THROWS_WITH(CheckTagFilePaths("out", {"/d1/a.root", "/d2/a.root"}),
+                    doctest::Contains("/d1/a.root and /d2/a.root"));
+  CHECK_THROWS_WITH(CheckTagFilePaths("out", {"/d1/a.root", "/d1/a.root"}), doctest::Contains("evtag.a.root"));
+}
+
 TEST_CASE("TagFileWriter reports IsOpen, Path and Entries") {
   const std::string dir = FreshDir("output_writer_state");
   const std::string path = dir + "/tags.root";

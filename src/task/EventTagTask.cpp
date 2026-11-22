@@ -3,6 +3,8 @@
 #include <filesystem>
 #include <iostream>
 #include <stdexcept>
+#include <string>
+#include <vector>
 
 #include <TChainElement.h>
 #include <TFile.h>
@@ -32,6 +34,13 @@ void EventTagTask::Init() {
 
   fChain = TaskManager::GetInstance()->GetChain();
   fChain->GetEntries();
+  std::vector<std::string> files;
+  for (Int_t tree = 0; tree < fChain->GetNtrees(); ++tree) files.push_back(FileName(tree));
+  try {
+    CheckTagFilePaths(fOutputDir, files);
+  } catch (const std::exception& e) {
+    throw std::runtime_error(std::string("EventTagTask: ") + e.what());
+  }
   ResolveFields(fCfg, *fChain->GetConfiguration());
   for (std::size_t k = 0; k < fCfg.axes.size(); ++k)
     fHeaders[k] = ANALYSISTREE_UTILS_GET<EventHeader*>(fChain->GetPointerToBranch(fCfg.axes[k].branch));

@@ -1,6 +1,7 @@
 #include "output/EventTagOutput.hpp"
 
 #include <filesystem>
+#include <map>
 #include <stdexcept>
 #include <string>
 
@@ -15,6 +16,15 @@ namespace fs = std::filesystem;
 
 std::string TagFilePath(const std::string& out_dir, const std::string& in_path) {
   return (fs::path(out_dir) / ("evtag." + fs::path(in_path).filename().string())).string();
+}
+
+void CheckTagFilePaths(const std::string& out_dir, const std::vector<std::string>& in_paths) {
+  std::map<std::string, std::string> owner;
+  for (const auto& in : in_paths) {
+    const std::string out = TagFilePath(out_dir, in);
+    const auto [it, added] = owner.emplace(out, in);
+    if (!added) throw std::runtime_error("inputs " + it->second + " and " + in + " would both write " + out);
+  }
 }
 
 TagFileWriter::~TagFileWriter() { Close(); }

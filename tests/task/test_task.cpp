@@ -187,6 +187,20 @@ TEST_CASE("three files: one tag file each, right counts, no shift, same as Encod
   CHECK(seen.channels == std::vector<std::size_t>(all.size(), 1));
 }
 
+TEST_CASE("two inputs with the same file name throw in Init and write nothing") {
+  const std::string dir = FreshDir("task_same_name");
+  const std::vector<std::string> inputs{dir + "/r1/a.analysistree.root", dir + "/r2/a.analysistree.root"};
+  for (const auto& in : inputs) {
+    fs::create_directories(fs::path(in).parent_path());
+    WriteTree(in, SampleSpec());
+  }
+  const std::string out = dir + "/out";
+  EventTagTask task(Yaml("same_name", out));
+  const std::string both = inputs[0] + " and " + inputs[1];
+  CHECK_THROWS_WITH(RunJob({&task}, WriteFileList(dir + "/files.txt", inputs)), doctest::Contains(both.c_str()));
+  CHECK_FALSE(fs::exists(TagFilePath(out, inputs[0])));
+}
+
 TEST_CASE("Init throws without an output dir") {
   const Sample s = OneFile("no_dir");
   EventTagTask task(Yaml("no_dir", ""));

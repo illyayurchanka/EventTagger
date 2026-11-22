@@ -50,6 +50,7 @@ int main(int argc, char** argv) {
     }
 
     const auto files = ReadFileList(list_path);
+    CheckTagFilePaths(out_dir, files);
     fs::create_directories(out_dir);
 
     for (const auto& f : files) {

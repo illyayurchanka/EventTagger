@@ -3,6 +3,7 @@
 
 #include <memory>
 #include <string>
+#include <vector>
 
 #include <RtypesCore.h>
 #include <TFile.h>
@@ -13,6 +14,7 @@
 constexpr const char* kTagBranch = "evtag";
 
 std::string TagFilePath(const std::string& out_dir, const std::string& in_path);
+void CheckTagFilePaths(const std::string& out_dir, const std::vector<std::string>& in_paths);
 
 class TagFileWriter {
  public:
