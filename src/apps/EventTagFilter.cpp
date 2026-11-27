@@ -26,11 +26,11 @@ double ParseDistance(const std::string& text) {
 }
 
 int main(int argc, char** argv) {
-  const std::string usage = std::string("Usage: ") + argv[0] + " -i config.yaml -t TAG -d DISTANCE [-f files.txt] [-o output_dir]\n"
+  const std::string usage = std::string("Usage: ") + argv[0] + " -i config.yaml -t TAG -d DISTANCE\n"
                             "  prints the events whose tag is at most DISTANCE from TAG\n"
                             "  TAG: two digits per bin index, in config order, e.g. 070401 (= 7, 4, 1)\n"
-                            "  -f / -o override input.filelist / output.dir in the config (the tag files are read from output.dir)\n";
-  std::string cfg_path, tag_text, dist_text, list_path, out_dir;
+                            "  the tag files are read from output.dir, one per file in input.filelist\n";
+  std::string cfg_path, tag_text, dist_text;
   try {
     for (int i = 1; i < argc; ++i) {
       const std::string a = argv[i];
@@ -41,8 +41,6 @@ int main(int argc, char** argv) {
       if (a == "-i") cfg_path = next();
       else if (a == "-t") tag_text = next();
       else if (a == "-d") dist_text = next();
-      else if (a == "-f") list_path = next();
-      else if (a == "-o") out_dir = next();
       else if (a == "-h" || a == "--help") {
         std::cout << usage;
         return 0;
@@ -61,14 +59,12 @@ int main(int argc, char** argv) {
     const Config cfg = ReadConfig(cfg_path);
     const ULong64_t center = ParseTag(cfg, tag_text);
     const double max_distance = ParseDistance(dist_text);
-    if (list_path.empty()) list_path = cfg.filelist;
-    if (out_dir.empty()) out_dir = cfg.output_dir;
-    if (list_path.empty()) throw std::runtime_error("no file list (-f or input.filelist in config)");
-    if (out_dir.empty()) throw std::runtime_error("no output dir (-o or output.dir in config)");
+    if (cfg.filelist.empty()) throw std::runtime_error("no input.filelist in config");
+    if (cfg.output_dir.empty()) throw std::runtime_error("no output.dir in config");
 
     long long passing = 0;
-    for (const auto& in : ReadFileList(list_path)) {
-      const std::string tag_file = TagFilePath(out_dir, in);
+    for (const auto& in : ReadFileList(cfg.filelist)) {
+      const std::string tag_file = TagFilePath(cfg.output_dir, in);
       for (const NearEvent& e : NearEvents(cfg, tag_file, center, max_distance)) {
         std::cout << tag_file << "  " << e.entry << "  " << FormatTag(cfg, e.tag) << "  " << std::setprecision(4)
                   << e.distance << "\n";

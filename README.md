@@ -309,10 +309,10 @@ The plot's x axis extends 10% beyond the outermost edges, so the underflow and o
 ## EventTagFilter
 
 ```text
-EventTagFilter -i config.yaml -t TAG -d DISTANCE [-f files.txt] [-o output_dir]
+EventTagFilter -i config.yaml -t TAG -d DISTANCE
 ```
 
-Reads the tag file of each input in the file list (`<output.dir>/evtag.<input file name>`, as the encoder writes them) and prints every event whose tag is at most `DISTANCE` from `TAG`. The distance is Euclidean in bin indices: `070401` and `070302` are `sqrt(2)` apart. `TAG` is checked against the config (two digits per axis, no bin above its axis's overflow bin), and `DISTANCE` must be a number >= 0. A tag in a file that doesn't fit the config is an error.
+Reads the tag file of each input in `input.filelist` (`<output.dir>/evtag.<input file name>`, as the encoder writes them) and prints every event whose tag is at most `DISTANCE` from `TAG`. The distance is Euclidean in bin indices: `070401` and `070302` are `sqrt(2)` apart. `TAG` is checked against the config (two digits per axis, no bin above its axis's overflow bin), and `DISTANCE` must be a number >= 0. A tag in a file that doesn't fit the config is an error.
 
 One line per passing event on stdout (tag file, entry, tag, distance); the count goes to stderr:
 
