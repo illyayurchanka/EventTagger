@@ -67,6 +67,12 @@ void EventTagTask::CloseFile() {
     DiscardFile();
     throw Skipped(entry, FileName(fTreeNumber));
   }
+  try {
+    fCoverage.Check(fCfg);
+  } catch (const std::exception& e) {
+    DiscardFile();
+    throw std::runtime_error("EventTagTask: " + FileName(fTreeNumber) + ": " + e.what());
+  }
   fWriter.Close();
 }
 
@@ -92,6 +98,7 @@ void EventTagTask::StartFile() {
     throw std::runtime_error("EventTagTask: " + file + ": " + e.what());
   }
   fFileEntries = fChain->GetTree()->GetEntries();
+  fCoverage.Reset();
   fWriter.Open(TagFilePath(fOutputDir, file), fCfg.tree);
   ++fFiles;
 }
@@ -104,7 +111,9 @@ void EventTagTask::Exec() {
     DiscardFile();
     throw Skipped(missing, FileName(fTreeNumber));
   }
-  fTag = Encode(fCfg, ReadValues(fHeaders, fCfg));
+  const auto values = ReadValues(fHeaders, fCfg);
+  fCoverage.Add(fCfg, values);
+  fTag = Encode(fCfg, values);
   fWriter.Fill(fTag);
   ++fEntries;
 }

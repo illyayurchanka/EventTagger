@@ -201,6 +201,25 @@ TEST_CASE("two inputs with the same file name throw in Init and write nothing") 
   CHECK_FALSE(fs::exists(TagFilePath(out, inputs[0])));
 }
 
+TEST_CASE("a file with every value of a tag out of range throws and leaves no tag file") {
+  const std::string dir = FreshDir("task_allout");
+  const std::vector<std::string> inputs{dir + "/in0.analysistree.root", dir + "/in1.analysistree.root"};
+  WriteTree(inputs[0], X({0.5, 1.5}));
+  WriteTree(inputs[1], X({7., -2.}));
+  const std::string out = dir + "/out";
+  EventTagTask task(Yaml("allout", out, kX));
+  CHECK_THROWS_WITH(RunJob({&task}, WriteFileList(dir + "/files.txt", inputs)),
+                    doctest::Contains((inputs[1] + ": tag 'x': every value of H.x is outside the edges [0, 3]").c_str()));
+  CHECK(ReadTags(TagFilePath(out, inputs[0]), "rTree") == std::vector<ULong64_t>{1, 2});
+  CHECK_FALSE(fs::exists(TagFilePath(out, inputs[1])));
+}
+
+TEST_CASE("fractional edges on an integer field throw in Init") {
+  const Sample s = OneFile("frac_int");
+  EventTagTask task(Yaml("frac_int", s.dir + "/out", "tags:\n  - {name: mult, branch: RecEventHeader, field: M, edges: [0, 49.5]}\n"));
+  CHECK_THROWS_WITH(RunJob({&task}, s.filelist), doctest::Contains("tag 'mult'"));
+}
+
 TEST_CASE("Init throws without an output dir") {
   const Sample s = OneFile("no_dir");
   EventTagTask task(Yaml("no_dir", ""));

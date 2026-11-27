@@ -73,12 +73,21 @@ EncodeResult EncodeFile(const std::string& in_path, const Config& cfg, const std
 
   TagFileWriter out;
   out.Open(TagFilePath(out_dir, in_path), resolved.tree);
+  AxisCoverage coverage;
   const Long64_t n = tree->GetEntries();
   for (Long64_t i = 0; i < n; ++i) {
     if (tree->GetEntry(i) <= 0) throw std::runtime_error("cannot read entry " + std::to_string(i) + " of " + in_path);
-    out.Fill(Encode(resolved, ReadValues(h, resolved)));
+    const auto values = ReadValues(h, resolved);
+    coverage.Add(resolved, values);
+    out.Fill(Encode(resolved, values));
   }
   const std::string path = out.Path();
   out.Close();
+  try {
+    coverage.Check(resolved);
+  } catch (const std::exception& e) {
+    fs::remove(path);
+    throw std::runtime_error(in_path + ": " + e.what());
+  }
   return {n, path};
 }

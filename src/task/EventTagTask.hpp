@@ -9,6 +9,7 @@
 #include <AnalysisTree/Task.hpp>
 
 #include "config/EventTagConfig.hpp"
+#include "encode/EventTagEncode.hpp"
 #include "input/EventTagInput.hpp"
 #include "output/EventTagOutput.hpp"
 
@@ -41,6 +42,7 @@ class EventTagTask : public AnalysisTree::Task {
   AnalysisTree::Chain* fChain{nullptr};  //!
   AxisHeaders fHeaders{};  //!
   TagFileWriter fWriter;  //!
+  AxisCoverage fCoverage;  //!
   ULong64_t fTag{0};  //!
   Int_t fTreeNumber{-1};  //!
   Long64_t fEntries{0};  //!
