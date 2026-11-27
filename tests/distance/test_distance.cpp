@@ -1,6 +1,5 @@
 #include "doctest.h"
 
-#include <cmath>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -20,13 +19,14 @@ std::string WriteTags(const std::string& name, const std::vector<ULong64_t>& tag
 }
 }
 
-TEST_CASE("TagDistance is the Euclidean distance between the bin indices") {
-  CHECK(TagDistance(10203, 10203) == 0.);
-  CHECK(TagDistance(10203, 10303) == 1.);
-  CHECK(TagDistance(10203, 20304) == doctest::Approx(std::sqrt(3.)));
-  CHECK(TagDistance(10203, 30205) == doctest::Approx(std::sqrt(8.)));
-  CHECK(TagDistance(0, 10000) == 1.);
-  CHECK(TagDistance(10203, 20304) == TagDistance(20304, 10203));
+TEST_CASE("TagDistance2 is the squared Euclidean distance between the bin indices") {
+  CHECK(TagDistance2(10203, 10203) == 0);
+  CHECK(TagDistance2(10203, 10303) == 1);
+  CHECK(TagDistance2(10203, 20304) == 3);
+  CHECK(TagDistance2(10203, 30205) == 8);
+  CHECK(TagDistance2(0, 10000) == 1);
+  CHECK(TagDistance2(10203, 20304) == TagDistance2(20304, 10203));
+  CHECK(TagDistance2(999999, 0) == 3 * 99 * 99);
 }
 
 TEST_CASE("NearEvents keeps the entries within the distance, in file order") {
@@ -34,15 +34,18 @@ TEST_CASE("NearEvents keeps the entries within the distance, in file order") {
   const std::vector<NearEvent> near = NearEvents(path, "rTree", 10203, 1.);
   REQUIRE(near.size() == 4);
   CHECK(near[0].entry == 0);
-  CHECK(near[0].distance == 0.);
+  CHECK(near[0].distance2 == 0);
   CHECK(near[1].entry == 1);
   CHECK(near[1].tag == 10303);
-  CHECK(near[1].distance == 1.);
+  CHECK(near[1].distance2 == 1);
   CHECK(near[2].entry == 4);
   CHECK(near[3].entry == 5);
 
   CHECK(NearEvents(path, "rTree", 10203, 0.).size() == 2);
   CHECK(NearEvents(path, "rTree", 10203, 3.).size() == 6);
+  CHECK(NearEvents(path, "rTree", 10203, 2.).size() == 5);
+  CHECK(NearEvents(path, "rTree", 10203, 2.8).size() == 5);
+  CHECK(NearEvents(path, "rTree", 10203, 2.9).size() == 6);
 }
 
 TEST_CASE("NearEvents reports a missing file, tree or branch") {
