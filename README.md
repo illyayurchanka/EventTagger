@@ -1,14 +1,15 @@
 # EventTagger
 
-Three command-line tools for tagging events in [AnalysisTree](https://github.com/HeavyIonAnalysis/AnalysisTree) files:
+Four command-line tools for tagging events in [AnalysisTree](https://github.com/HeavyIonAnalysis/AnalysisTree) files:
 
 | Executable        | What it does                                                                      |
 |-------------------|-----------------------------------------------------------------------------------|
 | `EventTagEncoder` | Bins chosen event-header fields into a tag per event; writes one `evtag.*` tag file per input |
 | `EventTagDecoder` | Turns tags given on the command line back into value intervals                    |
 | `EventTagViz`     | Plots each tagged field with the bin edges and tag numbers drawn on top           |
+| `EventTagFilter`  | Lists the events whose tag is within a distance of a given tag                    |
 
-All three are thin front ends of the **EventTag library** (`libEventTag`, CMake target `EventTagger::EventTag`). It holds the config parser, the tag format and the encode/decode logic, and other projects can use it too. See [Using the library from another project](#using-the-library-from-another-project).
+All four are thin front ends of the **EventTag library** (`libEventTag`, CMake target `EventTagger::EventTag`). It holds the config parser, the tag format and the encode/decode logic, and other projects can use it too. See [Using the library from another project](#using-the-library-from-another-project).
 
 The encoder is also available as an AnalysisTree task, `EventTagTask` (library `libEventTagTask`, target `EventTagger::Task`). The AnalysisTree `TaskManager` runs it, the same way dileptonanalysis runs `DileptonTask`. Building it is optional. See [EventTagTask](#eventtagtask-taskmanager).
 
@@ -22,11 +23,11 @@ EventTagger/
               format/EventTagFormat.hpp   FormatTag, ParseTag ("070401")
               encode/EventTagEncode.hpp   Encode (values -> one ULong64_t tag)
               decode/EventTagDecode.hpp   DecodedBin, DecodeBin, Describe (bin index -> interval)
-              distance/EventTagDistance.hpp   TagDistance
+              distance/EventTagDistance.hpp   TagDistance, NearEvents (events of a tag file near a tag)
               input/EventTagInput.hpp     ReadFileList, FindTree, TreeBranchName, ReadField, ReadValues, ResolveFields, TreeHeaders
               output/EventTagOutput.hpp   TagFilePath, TagFileWriter, EncodeFile (the tag file, shared by encoder and task)
   src/task/   libEventTagTask (EventTagger::Task): EventTagTask.hpp/.cpp, EventTagLinkDef.h -> ROOT dictionary
-  src/apps/   EventTagEncoder.cpp, EventTagDecoder.cpp, EventTagViz.cpp (argv parsing + printing),
+  src/apps/   EventTagEncoder.cpp, EventTagDecoder.cpp, EventTagViz.cpp, EventTagFilter.cpp (argv parsing + printing),
               EventTagDraw.hpp/.cpp (EventTagViz's plots)
   macro/      run_evtag.C: EventTagTask through the TaskManager
   cmake/      EventTaggerConfig.cmake.in (find_package), evtag_env.sh.in
@@ -63,7 +64,7 @@ cmake -S . -B build                       # Release by default
 cmake --build build -j
 ```
 
-The executables and libraries end up directly in `build/`: `build/EventTagEncoder`, `build/EventTagDecoder`, `build/EventTagViz`, `build/libEventTag.dylib` and, with the task, `build/libEventTagTask.dylib` plus its dictionary files and `build/evtag_env.sh`.
+The executables and libraries end up directly in `build/`: `build/EventTagEncoder`, `build/EventTagDecoder`, `build/EventTagViz`, `build/EventTagFilter`, `build/libEventTag.dylib` and, with the task, `build/libEventTagTask.dylib` plus its dictionary files and `build/evtag_env.sh`.
 
 If AnalysisTree is installed somewhere else, point CMake at its config directory:
 
@@ -93,7 +94,7 @@ cmake --build build-notask -j
 cmake --install build --prefix /my/prefix
 ```
 
-This installs `bin/EventTag{Encoder,Decoder,Viz}`, `lib/libEventTag*` (with the task's `_rdict.pcm` and `.rootmap`), the headers in `include/EventTagger/` (library headers in `include/EventTagger/<feature>/`), the CMake package in `lib/cmake/EventTagger/`, and, with the task, `share/EventTagger/macro/run_evtag.C` and `share/EventTagger/evtag_env.sh`.
+This installs `bin/EventTag{Encoder,Decoder,Viz,Filter}`, `lib/libEventTag*` (with the task's `_rdict.pcm` and `.rootmap`), the headers in `include/EventTagger/` (library headers in `include/EventTagger/<feature>/`), the CMake package in `lib/cmake/EventTagger/`, and, with the task, `share/EventTagger/macro/run_evtag.C` and `share/EventTagger/evtag_env.sh`.
 
 ### 4. Run the tests (optional)
 
@@ -111,6 +112,7 @@ The tests need no external data: `tests/common/` writes small AnalysisTree files
 | `tag`    | digit layout, `AppendBin`, `Bins`, `BinOf` |
 | `format` | `FormatTag` / `ParseTag` and their errors |
 | `codec`  | exact tags from `Encode` and `EncodeFile`, a random round trip `Encode` → `FormatTag` → `ParseTag` → `DecodeBin`, decode errors |
+| `distance` | `TagDistance`, `NearEvents` on written tag files, tags that don't fit the config, missing file/tree/branch |
 | `output` | `TagFileWriter`, `TagFilePath`, the tag file layout, alignment as a friend tree, read and write errors |
 | `task`   | `EventTagTask` in the `TaskManager`: alone, before and after another task, several files, files with different Configurations, empty files, skipped events, and `macro/run_evtag.C`. Only with `EVENTTAGGER_BUILD_TASK=ON` |
 | `build`  | `build.task_off`: configures, builds and tests a copy with `EVENTTAGGER_BUILD_TASK=OFF` |
@@ -308,6 +310,24 @@ The plot's x axis extends 10% beyond the outermost edges, so the underflow and o
 ```
 
 ---
+
+## EventTagFilter
+
+```text
+EventTagFilter -i config.yaml -t TAG -d DISTANCE
+```
+
+Reads the tag file of each input in `input.filelist` (`<output.dir>/evtag.<input file name>`, as the encoder writes them) and prints every event whose tag is at most `DISTANCE` from `TAG`. The distance is Euclidean in bin indices: `070401` and `070302` are `sqrt(2)` apart. `TAG` is checked against the config (two digits per axis, no bin above its axis's overflow bin), and `DISTANCE` must be a number >= 0. A tag in a file that doesn't fit the config is an error.
+
+One line per passing event on stdout (tag file, entry, tag, distance); the count goes to stderr:
+
+```bash
+./build/EventTagFilter -i config.yaml -t 070401 -d 1
+# evtag_out/evtag.00001.analysistree.root  0  070401  0
+# evtag_out/evtag.00001.analysistree.root  6  070301  1
+# ...
+# 438 events within distance 1 of 070401
+```
 
 ## EventTagTask (TaskManager)
 
