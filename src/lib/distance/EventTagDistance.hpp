@@ -6,8 +6,6 @@
 
 #include <RtypesCore.h>
 
-#include "config/EventTagConfig.hpp"
-
 double TagDistance(ULong64_t a, ULong64_t b);
 
 struct NearEvent {
@@ -16,6 +14,7 @@ struct NearEvent {
   double distance{0};
 };
 
-std::vector<NearEvent> NearEvents(const Config& cfg, const std::string& tag_file, ULong64_t center, double max_distance);
+std::vector<NearEvent> NearEvents(const std::string& tag_file, const std::string& tree_name, ULong64_t center,
+                                  double max_distance);
 
 #endif
