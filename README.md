@@ -339,11 +339,11 @@ root -l -b -q 'macro/run_evtag.C("config.yaml")'                               #
 root -l -b -q 'macro/run_evtag.C("config.yaml", "files.txt", "evtag_out")'       # explicit file list and output folder
 ```
 
-`root -q` exits with the macro's return value: 0 on success, 1 for a bad config (e.g. 10 tags), a missing file list / output folder, or an error while running. For a bad config nothing is written.
+`root -q` exits with the macro's return value: 0 on success, 1 for a bad config (e.g. 10 tags) or an error thrown by the `TaskManager` or the task (e.g. no output folder). For a bad config nothing is written.
 
 After `cmake --install`, use `source <prefix>/share/EventTagger/evtag_env.sh` and `<prefix>/share/EventTagger/macro/run_evtag.C` instead.
 
-The macro gives the `TaskManager` a cleaned copy of the file list in a temporary file (without `#` comments and blank lines, which AnalysisTree's `Chain` can't skip) and removes it afterwards. The `TaskManager` itself writes no output file: the macro doesn't call `SetOutputName`. The task writes the tag files itself.
+The macro hands the file list to `TaskManager::Init` as it is, so AnalysisTree's rules apply to it: one file path per line, no `#` comments or blank lines (those are only skipped by `EventTagCodec`). A missing or unreadable file is reported by AnalysisTree, not by the macro. The `TaskManager` itself writes no output file: the macro doesn't call `SetOutputName`. The task writes the tag files itself.
 
 How the macro uses it (the same steps as `run_dilepton.C`):
 
