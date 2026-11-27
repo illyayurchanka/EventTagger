@@ -58,7 +58,7 @@ void CheckWholeEdges(const TagAxis& axis) {
   for (const double e : axis.edges) {
     if (e == std::ceil(e)) continue;
     std::ostringstream msg;
-    msg << "tag '" << axis.name << "': " << axis.branch << "." << axis.field << " is a " << (integer ? "integer" : "bool")
+    msg << "tag '" << axis.name << "': " << axis.branch << "." << axis.field << (integer ? " is an integer" : " is a bool")
         << " field, so its edges must be whole numbers; edge " << e << " bins the same as " << std::ceil(e);
     throw std::runtime_error(msg.str());
   }
