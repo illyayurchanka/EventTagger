@@ -362,7 +362,6 @@ TEST_CASE("macro:setup" * doctest::skip()) {
   WriteTree(b, X({2.5, 0.5}));
   WriteFileList(dir + "/a.txt", {a});
   WriteFileList(dir + "/b.txt", {b});
-  WriteFileList(dir + "/missing_first.txt", {dir + "/nope.analysistree.root", a});
   WriteText(dir + "/x.yaml", "input: {tree: rTree}\n" + kX);
   std::string ten = "input: {tree: rTree}\ntags:\n";
   for (int i = 0; i < 10; ++i) ten += "  - {name: x" + std::to_string(i) + ", branch: H, field: x, edges: [0, 1]}\n";

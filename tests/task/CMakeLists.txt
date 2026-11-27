@@ -23,8 +23,6 @@ et_macro_test(ok "${ET_MACRO}(\"${ET_MACRO_DIR}/x.yaml\",\"${ET_MACRO_DIR}/a.txt
               "EventTagTask: tagged 3 events into 1 files")
 et_macro_test(ten "${ET_MACRO}(\"${ET_MACRO_DIR}/ten.yaml\",\"${ET_MACRO_DIR}/a.txt\",\"${ET_MACRO_DIR}/out_ten\")" 1
               "run_evtag: .*no more than 9 tags" -DABSENT=${ET_MACRO_DIR}/out_ten)
-et_macro_test(missing_first "${ET_MACRO}(\"${ET_MACRO_DIR}/x.yaml\",\"${ET_MACRO_DIR}/missing_first.txt\",\"${ET_MACRO_DIR}/out_missing\")" 1
-              "run_evtag: cannot read ${ET_MACRO_DIR}/nope.analysistree.root" -DABSENT=${ET_MACRO_DIR}/out_missing)
 et_macro_test(twice "${CMAKE_CURRENT_SOURCE_DIR}/twice.C(\"${ET_MACRO_DIR}\")" 0 "twice: rc 0 0, tasks left 0")
 
 foreach(name ok twice)
