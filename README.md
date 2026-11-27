@@ -7,13 +7,7 @@ Tags every event of [AnalysisTree](https://github.com/HeavyIonAnalysis/AnalysisT
 Needs a C++17 compiler, CMake ≥ 3.16, ROOT 6, yaml-cpp and AnalysisTree installed to `../AT/install`.
 
 ```bash
-# AnalysisTree (once)
-cd AT
-cmake -S . -B build -DCMAKE_INSTALL_PREFIX=$PWD/install
-cmake --build build -j && cmake --install build
-
-# EventTagger
-cd ../EventTagger
+mkdir build
 cmake -S . -B build          # -DAnalysisTree_DIR=/my/at/install/lib/cmake/AnalysisTree if AT is elsewhere
 cmake --build build -j
 (cd build && ctest --output-on-failure)
