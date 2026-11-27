@@ -1,6 +1,7 @@
 #include "doctest.h"
 
 #include <cmath>
+#include <filesystem>
 #include <limits>
 #include <memory>
 #include <stdexcept>
@@ -23,6 +24,7 @@
 
 using AnalysisTree::DetType;
 using AnalysisTree::Types;
+namespace fs = std::filesystem;
 
 namespace {
 std::string SampleFile(const std::string& dir) {
@@ -302,22 +304,55 @@ TEST_CASE("EncodeFile names a config branch written with a trailing dot") {
   CHECK(doctest::String(msg.c_str()) == doctest::Contains("SimEventHeader."));
 }
 
-TEST_CASE("todo: EncodeFile rejects fractional edges on an integer field") {
+TEST_CASE("EncodeFile rejects fractional edges on an integer field") {
   const std::string msg = EncodeError("input_frac_int", "  - {name: mult, branch: RecEventHeader, field: M, edges: [0, 49.5, 100]}\n");
   CHECK(doctest::String(msg.c_str()) == doctest::Contains("mult"));
   CHECK(doctest::String(msg.c_str()) == doctest::Contains("integer"));
+  CHECK(doctest::String(msg.c_str()) == doctest::Contains("49.5 bins the same as 50"));
 }
 
-TEST_CASE("todo: EncodeFile rejects fractional edges on a bool field") {
+TEST_CASE("whole-number edges written as decimals on an integer field are accepted") {
+  CHECK(EncodeError("input_whole_int", "  - {name: mult, branch: RecEventHeader, field: M, edges: [0, 50.0, 100]}\n").empty());
+}
+
+TEST_CASE("range+width that makes fractional edges on an integer field throws") {
+  const std::string msg = EncodeError("input_frac_range", "  - {name: mult, branch: RecEventHeader, field: M, range: [0, 10], width: 2.5}\n");
+  CHECK(doctest::String(msg.c_str()) == doctest::Contains("tag 'mult'"));
+  CHECK(doctest::String(msg.c_str()) == doctest::Contains("2.5"));
+}
+
+TEST_CASE("EncodeFile rejects fractional edges on a bool field") {
   const std::string msg = EncodeError("input_frac_bool", "  - {name: trigger, branch: RecEventHeader, field: trig, edges: [0, 0.5, 1]}\n");
   CHECK(doctest::String(msg.c_str()) == doctest::Contains("trigger"));
   CHECK(doctest::String(msg.c_str()) == doctest::Contains("bool"));
 }
 
-TEST_CASE("todo: EncodeFile rejects a field with every value out of range") {
+TEST_CASE("EncodeFile rejects a field with every value out of range") {
   const std::string msg = EncodeError("input_allout", "  - {name: energy, branch: RecEventHeader, field: E, edges: [100, 200]}\n");
   CHECK(doctest::String(msg.c_str()) == doctest::Contains("energy"));
   CHECK(doctest::String(msg.c_str()) == doctest::Contains("-5"));
   CHECK(doctest::String(msg.c_str()) == doctest::Contains("60"));
   CHECK(doctest::String(msg.c_str()) == doctest::Contains("range"));
+}
+
+TEST_CASE("the all-out-of-range error names the input and removes its tag file") {
+  const std::string dir = FreshDir("input_allout_file");
+  const std::string in = SampleFile(dir);
+  const Config cfg = SampleConfig("input_allout_file", "  - {name: energy, branch: RecEventHeader, field: E, edges: [100, 200]}\n");
+  CHECK_THROWS_WITH(EncodeFile(in, cfg, dir), doctest::Contains(in.c_str()));
+  CHECK_FALSE(fs::exists(TagFilePath(dir, in)));
+}
+
+TEST_CASE("a field with only NaN values is out of range") {
+  const std::string dir = FreshDir("input_all_nan");
+  const std::string in = dir + "/nan.analysistree.root";
+  TreeSpec spec;
+  spec.branches = {{"H", DetType::kEventHeader, {{"x", Types::kFloat, {std::nan(""), std::nan("")}}}}};
+  WriteTree(in, spec);
+  const Config cfg = ReadConfig(WriteYaml("input_all_nan", "input: {tree: rTree}\ntags:\n  - {name: x, branch: H, field: x, edges: [0, 1]}\n"));
+  CHECK_THROWS_WITH(EncodeFile(in, cfg, dir), doctest::Contains("no value is a finite number"));
+}
+
+TEST_CASE("one value inside the edges is enough") {
+  CHECK(EncodeError("input_one_inside", "  - {name: energy, branch: RecEventHeader, field: E, edges: [55, 100]}\n").empty());
 }

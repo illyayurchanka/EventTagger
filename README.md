@@ -166,6 +166,11 @@ tags:
 - `input.tree` is required. Allowed keys are `input`, `output`, `tags` at the top, `tree` and `filelist` in `input`, `dir` in `output`; anything else is an error. So are duplicate keys and keys with an empty value (`dir:`, `branch: ~`, `name: ""`).
 - A leading `~` in `input.filelist` and `output.dir` means the home folder.
 
+The edges are also checked against each input file, by both the encoder and the task:
+
+- On an int or bool field, every edge must be a whole number (`50` or `50.0`). A fractional edge like `49.5` is an error that names the tag and the whole number that bins the same (`50`). This also applies to edges built from `range`+`width`.
+- If no value of a tag in a file falls inside its edges (every value is underflow, overflow or NaN), the file is an error: the message names the file and the tag and gives the smallest and largest value seen, and no tag file is kept for it. One value inside the edges is enough; files with no events are not checked.
+
 ### Tag numbering
 
 Each tag element is a bin index, following the ROOT convention:

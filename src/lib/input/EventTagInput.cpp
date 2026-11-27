@@ -1,7 +1,9 @@
 #include "input/EventTagInput.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <fstream>
+#include <sstream>
 #include <stdexcept>
 
 #include <TBranch.h>
@@ -49,6 +51,20 @@ std::array<double, kMaxAxes> ReadValues(const AxisHeaders& headers, const Config
   return values;
 }
 
+namespace {
+void CheckWholeEdges(const TagAxis& axis) {
+  const bool integer = axis.type == AnalysisTree::Types::kInteger;
+  if (!integer && axis.type != AnalysisTree::Types::kBool) return;
+  for (const double e : axis.edges) {
+    if (e == std::ceil(e)) continue;
+    std::ostringstream msg;
+    msg << "tag '" << axis.name << "': " << axis.branch << "." << axis.field << (integer ? " is an integer" : " is a bool")
+        << " field, so its edges must be whole numbers; edge " << e << " bins the same as " << std::ceil(e);
+    throw std::runtime_error(msg.str());
+  }
+}
+}
+
 void ResolveFields(Config& cfg, const AnalysisTree::Configuration& conf) {
   const auto& branches = conf.GetBranchConfigs();
   for (auto& axis : cfg.axes) {
@@ -60,6 +76,7 @@ void ResolveFields(Config& cfg, const AnalysisTree::Configuration& conf) {
     if (!bc.HasField(axis.field)) throw std::runtime_error("tag '" + axis.name + "': no field " + axis.field + " in " + axis.branch);
     axis.type = bc.GetFieldType(axis.field);
     axis.field_id = bc.GetFieldId(axis.field);
+    CheckWholeEdges(axis);
   }
 }
 
