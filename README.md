@@ -10,7 +10,6 @@ Needs a C++17 compiler, CMake ≥ 3.16, ROOT 6, yaml-cpp and AnalysisTree instal
 mkdir build
 cmake -S . -B build          # -DAnalysisTree_DIR=/my/at/install/lib/cmake/AnalysisTree if AT is elsewhere
 cmake --build build -j
-(cd build && ctest --output-on-failure)
 ```
 
 Options: `-DEVENTTAGGER_BUILD_TASK=OFF` (no `EventTagTask`), `-DEVENTTAGGER_BUILD_APPS=OFF` (library only), `-DEVENTTAGGER_TESTS=OFF`.
