@@ -110,7 +110,7 @@ The tests need no external data: `tests/common/` writes small AnalysisTree files
 | `tag`    | digit layout, `AppendBin`, `Bins`, `BinOf` |
 | `format` | `FormatTag` / `ParseTag` and their errors |
 | `codec`  | exact tags from `Encode` and `EncodeFile`, a random round trip `Encode` → `FormatTag` → `ParseTag` → `DecodeBin`, decode errors |
-| `distance` | `TagDistance`, `NearEvents` on written tag files, tags that don't fit the config, missing file/tree/branch |
+| `distance` | `TagDistance`, `NearEvents` on written tag files, missing file/tree/branch |
 | `output` | `TagFileWriter`, `TagFilePath`, the tag file layout, alignment as a friend tree, read and write errors |
 | `task`   | `EventTagTask` in the `TaskManager`: alone, before and after another task, several files, files with different Configurations, empty files, skipped events, and `macro/run_evtag.C`. Only with `EVENTTAGGER_BUILD_TASK=ON` |
 | `build`  | `build.task_off`: configures, builds and tests a copy with `EVENTTAGGER_BUILD_TASK=OFF` |
@@ -315,9 +315,9 @@ The plot's x axis extends 10% beyond the outermost edges, so the underflow and o
 EventTagFilter -i config.yaml -t TAG -d DISTANCE
 ```
 
-Reads the tag file of each input in `input.filelist` (`<output.dir>/evtag.<input file name>`, as the encoder writes them) and prints every event whose tag is at most `DISTANCE` from `TAG`. The distance is Euclidean in bin indices: `070401` and `070302` are `sqrt(2)` apart. `TAG` is checked against the config (two digits per axis, no bin above its axis's overflow bin), and `DISTANCE` must be a number >= 0. A tag in a file that doesn't fit the config is an error.
+Reads the tag file of each input in `input.filelist` (`<output.dir>/evtag.<input file name>`, as the encoder writes them) and prints every event whose tag is at most `DISTANCE` from `TAG`. The distance is Euclidean in bin indices: `070401` and `070302` are `sqrt(2)` apart. It is compared and printed squared (no square root is taken), so that pair prints `2`. `TAG` is checked against the config (two digits per axis, no bin above its axis's overflow bin), and `DISTANCE` must be a number >= 0. The tags in the files are not checked: giving tag files made with this config is up to you.
 
-One line per passing event on stdout (tag file, entry, tag, distance); the count goes to stderr:
+One line per passing event on stdout (tag file, entry, tag, squared distance); the count goes to stderr:
 
 ```bash
 ./build/EventTagFilter -i config.yaml -t 070401 -d 1

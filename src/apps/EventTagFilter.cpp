@@ -1,5 +1,4 @@
 #include <cmath>
-#include <iomanip>
 #include <iostream>
 #include <stdexcept>
 #include <string>
@@ -27,7 +26,7 @@ double ParseDistance(const std::string& text) {
 
 int main(int argc, char** argv) {
   const std::string usage = std::string("Usage: ") + argv[0] + " -i config.yaml -t TAG -d DISTANCE\n"
-                            "  prints the events whose tag is at most DISTANCE from TAG\n"
+                            "  prints the events whose tag is at most DISTANCE from TAG, with the squared distance\n"
                             "  TAG: two digits per bin index, in config order, e.g. 070401 (= 7, 4, 1)\n"
                             "  the tag files are read from output.dir, one per file in input.filelist\n";
   std::string cfg_path, tag_text, dist_text;
@@ -65,9 +64,8 @@ int main(int argc, char** argv) {
     long long passing = 0;
     for (const auto& in : ReadFileList(cfg.filelist)) {
       const std::string tag_file = TagFilePath(cfg.output_dir, in);
-      for (const NearEvent& e : NearEvents(cfg, tag_file, center, max_distance)) {
-        std::cout << tag_file << "  " << e.entry << "  " << FormatTag(cfg, e.tag) << "  " << std::setprecision(4)
-                  << e.distance << "\n";
+      for (const NearEvent& e : NearEvents(tag_file, cfg.tree, center, max_distance)) {
+        std::cout << tag_file << "  " << e.entry << "  " << FormatTag(cfg, e.tag) << "  " << e.distance2 << "\n";
         ++passing;
       }
     }
