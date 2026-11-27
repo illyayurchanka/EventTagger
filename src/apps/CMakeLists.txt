@@ -10,6 +10,5 @@ function(et_app name)
   install(TARGETS ${name} EXPORT EventTaggerTargets RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 endfunction()
 
-et_app(EventTagEncoder)
-et_app(EventTagDecoder)
+et_app(EventTagCodec)
 et_app(EventTagViz EventTagDraw.cpp LIBS ROOT::Hist ROOT::Gpad ROOT::Graf)

@@ -1,9 +1,15 @@
-#ifndef EVENTTAGGER_EVENTTAGDECODE_HPP
-#define EVENTTAGGER_EVENTTAGDECODE_HPP
+#ifndef EVENTTAGGER_EVENTTAGCODEC_HPP
+#define EVENTTAGGER_EVENTTAGCODEC_HPP
 
+#include <array>
 #include <string>
 
+#include <RtypesCore.h>
+
 #include "config/EventTagConfig.hpp"
+#include "tag/EventTagLayout.hpp"
+
+ULong64_t Encode(const Config& cfg, const std::array<double, kMaxAxes>& values);
 
 struct DecodedBin {
   const TagAxis* axis{nullptr};

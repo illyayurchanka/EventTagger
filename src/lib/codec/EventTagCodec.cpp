@@ -1,8 +1,16 @@
-#include "decode/EventTagDecode.hpp"
+#include "codec/EventTagCodec.hpp"
 
+#include <cstddef>
 #include <limits>
 #include <sstream>
 #include <stdexcept>
+
+
+ULong64_t Encode(const Config& cfg, const std::array<double, kMaxAxes>& values) {
+  ULong64_t tag = 0;
+  for (std::size_t k = 0; k < cfg.axes.size(); ++k) tag = AppendBin(tag, cfg.axes[k].Bin(values[k]));
+  return tag;
+}
 
 DecodedBin DecodeBin(const TagAxis& axis, int bin) {
   const int n = static_cast<int>(axis.edges.size()) - 1;

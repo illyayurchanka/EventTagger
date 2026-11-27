@@ -9,7 +9,7 @@
 
 #include <AnalysisTree/Configuration.hpp>
 
-#include "encode/EventTagEncode.hpp"
+#include "codec/EventTagCodec.hpp"
 #include "input/EventTagInput.hpp"
 
 namespace fs = std::filesystem;

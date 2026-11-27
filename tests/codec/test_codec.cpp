@@ -11,9 +11,8 @@
 
 #include "TestFiles.hpp"
 #include "TestTree.hpp"
+#include "codec/EventTagCodec.hpp"
 #include "config/EventTagConfig.hpp"
-#include "decode/EventTagDecode.hpp"
-#include "encode/EventTagEncode.hpp"
 #include "format/EventTagFormat.hpp"
 #include "output/EventTagOutput.hpp"
 #include "tag/EventTagLayout.hpp"
