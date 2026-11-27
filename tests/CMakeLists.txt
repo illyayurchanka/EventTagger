@@ -22,7 +22,7 @@ endfunction()
 
 et_add_tests(common SOURCES common/test_common.cpp)
 
-foreach(category config input tag format codec output)
+foreach(category config input tag format codec distance output)
   if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/${category}/CMakeLists.txt)
     add_subdirectory(${category})
   endif()
