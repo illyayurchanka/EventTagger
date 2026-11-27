@@ -1,7 +1,8 @@
-#ifndef EVENTTAGGER_EVENTTAGENCODE_HPP
-#define EVENTTAGGER_EVENTTAGENCODE_HPP
+#ifndef EVENTTAGGER_EVENTTAGCODEC_HPP
+#define EVENTTAGGER_EVENTTAGCODEC_HPP
 
 #include <array>
+#include <string>
 
 #include <RtypesCore.h>
 
@@ -23,5 +24,16 @@ class AxisCoverage {
   std::array<double, kMaxAxes> max_{};
   std::array<bool, kMaxAxes> finite_{};
 };
+
+struct DecodedBin {
+  const TagAxis* axis{nullptr};
+  int bin{0};
+  double lo{0}, hi{0};
+  bool underflow{false}, overflow{false};
+};
+
+DecodedBin DecodeBin(const TagAxis& axis, int bin);
+
+std::string Describe(const DecodedBin& d);
 
 #endif

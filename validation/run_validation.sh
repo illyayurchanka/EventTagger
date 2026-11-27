@@ -12,7 +12,7 @@ OUT="$(cd "$OUT" && pwd)"
 [[ -f "$AT_FILE" ]] || { echo "input not found: $AT_FILE" >&2; exit 1; }
 
 echo "== 1. build"
-cmake --build "$BUILD" --target EventTagEncoder EventTag >/dev/null
+cmake --build "$BUILD" --target EventTagCodec EventTag >/dev/null
 
 source "$BUILD/evtag_env.sh"
 
@@ -21,7 +21,7 @@ printf '%s\n' "$AT_FILE" > "$OUT/files.txt"
 encode() {
   local name=$1 dir="$OUT/$1"
   rm -rf "$dir"
-  "$BUILD/EventTagEncoder" -i "$VAL_DIR/$name.yaml" -f "$OUT/files.txt" -o "$dir" 2> "$OUT/$name.encoder.log"
+  "$BUILD/EventTagCodec" encode -i "$VAL_DIR/$name.yaml" -f "$OUT/files.txt" -o "$dir" 2> "$OUT/$name.encoder.log"
   mv "$dir/evtag.$(basename "$AT_FILE")" "$OUT/$name.eventtag.root"
   rm -rf "$dir"
   echo "   -> $OUT/$name.eventtag.root"

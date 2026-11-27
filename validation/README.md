@@ -1,6 +1,6 @@
 # EventTagger consistency validation
 
-Checks that `EventTagEncoder` output is consistent with its AnalysisTree (AT) input. It also checks that adding a second tag leaves the first one unchanged.
+Checks that `EventTagCodec encode` output is consistent with its AnalysisTree (AT) input. It also checks that adding a second tag leaves the first one unchanged.
 
 ```bash
 EventTagger/validation/run_validation.sh                 # default input: example_data/00001 (1000 events)

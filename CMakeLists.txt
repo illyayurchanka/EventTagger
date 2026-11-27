@@ -8,7 +8,7 @@ else()
 endif()
 
 option(EVENTTAGGER_BUILD_TASK "Build EventTagTask (needs AnalysisTreeInfra/TaskManager and rootcling)" ON)
-option(EVENTTAGGER_BUILD_APPS "Build EventTagEncoder, EventTagDecoder and EventTagViz" ON)
+option(EVENTTAGGER_BUILD_APPS "Build EventTagCodec and EventTagViz" ON)
 option(EVENTTAGGER_TESTS "Build the EventTagger tests (top-level builds only)" ${EVENTTAGGER_TOP_LEVEL})
 
 if(EVENTTAGGER_TOP_LEVEL)

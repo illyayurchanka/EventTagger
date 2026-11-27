@@ -12,7 +12,7 @@
 #include <AnalysisTree/Configuration.hpp>
 #include <AnalysisTree/TaskManager.hpp>
 
-#include "encode/EventTagEncode.hpp"
+#include "codec/EventTagCodec.hpp"
 
 using namespace AnalysisTree;
 

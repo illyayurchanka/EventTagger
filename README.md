@@ -1,15 +1,14 @@
 # EventTagger
 
-Four command-line tools for tagging events in [AnalysisTree](https://github.com/HeavyIonAnalysis/AnalysisTree) files:
+Three command-line tools for tagging events in [AnalysisTree](https://github.com/HeavyIonAnalysis/AnalysisTree) files:
 
-| Executable        | What it does                                                                      |
-|-------------------|-----------------------------------------------------------------------------------|
-| `EventTagEncoder` | Bins chosen event-header fields into a tag per event; writes one `evtag.*` tag file per input |
-| `EventTagDecoder` | Turns tags given on the command line back into value intervals                    |
-| `EventTagViz`     | Plots each tagged field with the bin edges and tag numbers drawn on top           |
-| `EventTagFilter`  | Lists the events whose tag is within a distance of a given tag                    |
+| Executable       | What it does                                                                      |
+|------------------|-----------------------------------------------------------------------------------|
+| `EventTagCodec`  | `encode`: bins chosen event-header fields into a tag per event and writes one `evtag.*` tag file per input; `decode`: turns tags given on the command line back into value intervals |
+| `EventTagViz`    | Plots each tagged field with the bin edges and tag numbers drawn on top           |
+| `EventTagFilter` | Lists the events whose tag is within a distance of a given tag                    |
 
-All four are thin front ends of the **EventTag library** (`libEventTag`, CMake target `EventTagger::EventTag`). It holds the config parser, the tag format and the encode/decode logic, and other projects can use it too. See [Using the library from another project](#using-the-library-from-another-project).
+All three are thin front ends of the **EventTag library** (`libEventTag`, CMake target `EventTagger::EventTag`). It holds the config parser, the tag format and the encode/decode logic, and other projects can use it too. See [Using the library from another project](#using-the-library-from-another-project).
 
 The encoder is also available as an AnalysisTree task, `EventTagTask` (library `libEventTagTask`, target `EventTagger::Task`). The AnalysisTree `TaskManager` runs it, the same way dileptonanalysis runs `DileptonTask`. Building it is optional. See [EventTagTask](#eventtagtask-taskmanager).
 
@@ -21,13 +20,12 @@ EventTagger/
               tag/EventTagLayout.hpp      kDigitsPerAxis, kAxisBase, kMaxAxes, AppendBin, BinOf, Bins (the ULong64_t digit layout)
               config/EventTagConfig.hpp   TagAxis, Config, ReadConfig (yaml-cpp)
               format/EventTagFormat.hpp   FormatTag, ParseTag ("070401")
-              encode/EventTagEncode.hpp   Encode (values -> one ULong64_t tag)
-              decode/EventTagDecode.hpp   DecodedBin, DecodeBin, Describe (bin index -> interval)
+              codec/EventTagCodec.hpp     Encode (values -> one ULong64_t tag), AxisCoverage; DecodedBin, DecodeBin, Describe (bin index -> interval)
               distance/EventTagDistance.hpp   TagDistance, NearEvents (events of a tag file near a tag)
               input/EventTagInput.hpp     ReadFileList, FindTree, TreeBranchName, ReadField, ReadValues, ResolveFields, TreeHeaders
               output/EventTagOutput.hpp   TagFilePath, TagFileWriter, EncodeFile (the tag file, shared by encoder and task)
   src/task/   libEventTagTask (EventTagger::Task): EventTagTask.hpp/.cpp, EventTagLinkDef.h -> ROOT dictionary
-  src/apps/   EventTagEncoder.cpp, EventTagDecoder.cpp, EventTagViz.cpp, EventTagFilter.cpp (argv parsing + printing),
+  src/apps/   EventTagCodec.cpp, EventTagViz.cpp, EventTagFilter.cpp (argv parsing + printing),
               EventTagDraw.hpp/.cpp (EventTagViz's plots)
   macro/      run_evtag.C: EventTagTask through the TaskManager
   cmake/      EventTaggerConfig.cmake.in (find_package), evtag_env.sh.in
@@ -64,7 +62,7 @@ cmake -S . -B build                       # Release by default
 cmake --build build -j
 ```
 
-The executables and libraries end up directly in `build/`: `build/EventTagEncoder`, `build/EventTagDecoder`, `build/EventTagViz`, `build/EventTagFilter`, `build/libEventTag.dylib` and, with the task, `build/libEventTagTask.dylib` plus its dictionary files and `build/evtag_env.sh`.
+The executables and libraries end up directly in `build/`: `build/EventTagCodec`, `build/EventTagViz`, `build/EventTagFilter`, `build/libEventTag.dylib` and, with the task, `build/libEventTagTask.dylib` plus its dictionary files and `build/evtag_env.sh`.
 
 If AnalysisTree is installed somewhere else, point CMake at its config directory:
 
@@ -94,7 +92,7 @@ cmake --build build-notask -j
 cmake --install build --prefix /my/prefix
 ```
 
-This installs `bin/EventTag{Encoder,Decoder,Viz,Filter}`, `lib/libEventTag*` (with the task's `_rdict.pcm` and `.rootmap`), the headers in `include/EventTagger/` (library headers in `include/EventTagger/<feature>/`), the CMake package in `lib/cmake/EventTagger/`, and, with the task, `share/EventTagger/macro/run_evtag.C` and `share/EventTagger/evtag_env.sh`.
+This installs `bin/EventTag{Codec,Viz,Filter}`, `lib/libEventTag*` (with the task's `_rdict.pcm` and `.rootmap`), the headers in `include/EventTagger/` (library headers in `include/EventTagger/<feature>/`), the CMake package in `lib/cmake/EventTagger/`, and, with the task, `share/EventTagger/macro/run_evtag.C` and `share/EventTagger/evtag_env.sh`.
 
 ### 4. Run the tests (optional)
 
@@ -197,12 +195,12 @@ The file list has one AnalysisTree file path per line. Blank lines are skipped, 
 
 ---
 
-## EventTagEncoder
+## EventTagCodec encode
 
-This tool tags every event in every input file.
+This mode tags every event in every input file.
 
 ```text
-EventTagEncoder -i config.yaml [-f files.txt] [-o output_dir]
+EventTagCodec encode -i config.yaml [-f files.txt] [-o output_dir]
 ```
 
 | Flag | Meaning                                                          |
@@ -236,12 +234,12 @@ t->Draw("evtag / 100 % 100");    // bin of the tag before it
 ### Example
 
 ```bash
-./build/EventTagEncoder -i config.yaml -f files.txt -o evtag_out
+./build/EventTagCodec encode -i config.yaml -f files.txt -o evtag_out
 # Tagging ../example_data/00001/00001.analysistree.root
 #   1000 events -> evtag_out/evtag.00001.analysistree.root
 ```
 
-If `input.filelist` and `output.dir` are both set in the config, `./build/EventTagEncoder -i config.yaml` is enough.
+If `input.filelist` and `output.dir` are both set in the config, `./build/EventTagCodec encode -i config.yaml` is enough.
 
 > ROOT may print `TStreamerInfo` checksum warnings for the example data. They come from
 > the AnalysisTree version that wrote the file. The tagged event-header fields are read correctly,
@@ -249,12 +247,12 @@ If `input.filelist` and `output.dir` are both set in the config, `./build/EventT
 
 ---
 
-## EventTagDecoder
+## EventTagCodec decode
 
-This tool maps tags back to the value ranges they stand for. Use the same config that the encoder used.
+This mode maps tags back to the value ranges they stand for. Use the same config that `encode` used.
 
 ```text
-EventTagDecoder -i config.yaml TAG [TAG ...]
+EventTagCodec decode -i config.yaml TAG [TAG ...]
 ```
 
 | Flag | Meaning                                                          |
@@ -267,7 +265,7 @@ A TAG has exactly two digits per entry of `tags`, in config order, with a leadin
 ### Decoding tags on the command line
 
 ```bash
-./build/EventTagDecoder -i config.yaml 070401 000106
+./build/EventTagCodec decode -i config.yaml 070401 000106
 ```
 ```text
 tag 070401
@@ -280,7 +278,7 @@ tag 000106
   RecEventHeader.M       M >= 1000  (overflow or NaN)
 ```
 
-The decoder stops with an error if a tag has non-digits, is not exactly two digits per config tag long, or has an index above that tag's overflow index N+1.
+`decode` stops with an error if a tag has non-digits, is not exactly two digits per config tag long, or has an index above that tag's overflow index N+1.
 
 ---
 
@@ -292,7 +290,7 @@ This tool shows how a config's binning splits the actual data. Use it to check o
 EventTagViz -i config.yaml [-f files.txt] [-o output_dir]
 ```
 
-The flags are the same as for `EventTagEncoder`.
+The flags are the same as for `EventTagCodec encode`.
 
 For each entry of `tags`, it draws one pad containing:
 - a 200-bin histogram of the raw field values from all input files
@@ -398,9 +396,9 @@ Setup allocates once (config, header pointers, the open tag file); the per-event
 ## Typical workflow
 
 ```bash
-./build/EventTagViz     -i config.yaml -f files.txt -o evtag_out   # 1. check the binning, adjust config.yaml
-./build/EventTagEncoder -i config.yaml -f files.txt -o evtag_out   # 2. tag the events
-./build/EventTagDecoder -i config.yaml 070401                       # 3. decode a tag
+./build/EventTagViz          -i config.yaml -f files.txt -o evtag_out   # 1. check the binning, adjust config.yaml
+./build/EventTagCodec encode -i config.yaml -f files.txt -o evtag_out   # 2. tag the events
+./build/EventTagCodec decode -i config.yaml 070401                       # 3. decode a tag
 ```
 
 ## Using the library from another project
@@ -431,9 +429,8 @@ EventTagger's tests aren't built in this mode.
 A minimal program:
 
 ```cpp
+#include "codec/EventTagCodec.hpp"     // Encode, DecodeBin, Describe
 #include "config/EventTagConfig.hpp"   // TagAxis, Config, ReadConfig
-#include "decode/EventTagDecode.hpp"   // DecodeBin, Describe
-#include "encode/EventTagEncode.hpp"   // Encode
 #include "format/EventTagFormat.hpp"   // FormatTag, ParseTag
 #include "tag/EventTagLayout.hpp"      // AppendBin, BinOf, Bins
 

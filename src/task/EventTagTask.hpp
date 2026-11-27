@@ -9,7 +9,7 @@
 #include <AnalysisTree/Task.hpp>
 
 #include "config/EventTagConfig.hpp"
-#include "encode/EventTagEncode.hpp"
+#include "codec/EventTagCodec.hpp"
 #include "input/EventTagInput.hpp"
 #include "output/EventTagOutput.hpp"
 
