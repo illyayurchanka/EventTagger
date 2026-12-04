@@ -137,11 +137,11 @@ def test_read_values_returns_every_field_type_per_event(tmp_path):
 
 @pytest.mark.parametrize("tags, messages", [
     ("  - {name: x, branch: Nope, field: b, edges: [0, 1]}\n",
-     ["tag 'x'", "no branch Nope"]),
+     ["tag 'x'.branch: no branch Nope in the file"]),
     ("  - {name: x, branch: SimEventHeader, field: zz, edges: [0, 1]}\n",
-     ["tag 'x'", "no field zz in SimEventHeader"]),
+     ["tag 'x'.field: no field zz in SimEventHeader"]),
     ("  - {name: w, branch: SimParticles, field: w, edges: [0, 10]}\n",
-     ["tag 'w'", "SimParticles is not an event header"]),
+     ["tag 'w'.branch: SimParticles is not an event header"]),
 ], ids=["missing branch", "missing field", "branch that is not an event header"])
 def test_resolve_fields_rejects_a_bad_axis(tmp_path, tags, messages):
     config = sample_config(tmp_path, tags)
@@ -239,13 +239,14 @@ def test_encode_file_finds_fields_by_name_when_files_order_them_differently(tmp_
     ("  - {name: b, branch: SimEventHeader., field: b, edges: [0, 16]}\n",
      ["tag 'b'", "SimEventHeader."]),
     ("  - {name: mult, branch: RecEventHeader, field: M, edges: [0, 49.5, 100]}\n",
-     ["mult", "integer", "49.5 bins the same as 50"]),
+     ["tag 'mult'.edges: RecEventHeader.M is an integer field", "49.5 bins the same as 50"]),
     ("  - {name: mult, branch: RecEventHeader, field: M, range: [0, 10], width: 2.5}\n",
      ["tag 'mult'", "2.5"]),
     ("  - {name: trigger, branch: RecEventHeader, field: trig, edges: [0, 0.5, 1]}\n",
      ["trigger", "bool"]),
     ("  - {name: energy, branch: RecEventHeader, field: E, edges: [100, 200]}\n",
-     ["energy", "-5", "60", "range"]),
+     ["tag 'energy'.edges: every value of RecEventHeader.E is outside the edges [100, 200]",
+      "the values go from -5 to 60"]),
 ], ids=[
     "config branch written with a trailing dot",
     "fractional edges on an integer field",

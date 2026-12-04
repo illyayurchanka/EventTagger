@@ -4,6 +4,7 @@
 #include <filesystem>
 #include <stdexcept>
 
+#include "config/EventTagConfig.hpp"
 #include "output/EventTagOutput.hpp"
 #include "tag/EventTagLayout.hpp"
 
@@ -24,7 +25,7 @@ bool WithinDistance(ULong64_t tag, ULong64_t center, double max_distance) {
 
 void CheckDistance(double max_distance) {
   if (!std::isfinite(max_distance) || max_distance < 0)
-    throw std::runtime_error("distance " + std::to_string(max_distance) + ": must be a number >= 0");
+    throw std::runtime_error("distance " + Show(max_distance) + ": must be a number >= 0");
 }
 
 std::vector<NearEvent> NearEvents(const std::string& tag_file, ULong64_t center, double max_distance) {

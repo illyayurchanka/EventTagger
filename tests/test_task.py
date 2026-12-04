@@ -205,7 +205,7 @@ def test_a_file_with_every_value_of_a_tag_out_of_range_throws_and_leaves_no_tag_
               write_x(tmp_path / "in1.analysistree.root", [7., -2.])]
     out = str(tmp_path / "out")
     task = cpp.EventTagTask(tagger_config(tmp_path, "allout", out, X_AXIS))
-    with raises(f"{inputs[1]}: tag 'x': every value of H.x is outside the edges [0, 3]"):
+    with raises(f"{inputs[1]}: tag 'x'.edges: every value of H.x is outside the edges [0, 3]"):
         run_job([task], write_file_list(tmp_path / "files.txt", inputs))
     assert read_tags(cpp.TagFilePath(out, inputs[0])) == [1, 2]
     assert not os.path.exists(cpp.TagFilePath(out, inputs[1]))
@@ -246,7 +246,7 @@ def test_a_config_with_10_tags_throws_in_the_constructor(tmp_path):
 
 @pytest.mark.parametrize("branch, field, message", [
     ("NoSuchHeader", "b", "NoSuchHeader"),
-    ("SimEventHeader", "nope", "tag 'x': no field nope in SimEventHeader"),
+    ("SimEventHeader", "nope", "tag 'x'.field: no field nope in SimEventHeader"),
 ])
 def test_a_missing_branch_or_field_throws_in_init(tmp_path, branch, field, message):
     sample, files = one_sample_file(tmp_path)
@@ -275,7 +275,7 @@ def test_a_later_file_without_the_field_gives_an_error_that_names_the_file_and_t
     good = write_x(tmp_path / "good.analysistree.root", [0.5])
     bad = write_tree(tmp_path / "bad.analysistree.root", headers={"H": {"z": [0.5]}})
     task = cpp.EventTagTask(tagger_config(tmp_path, "later_missing", tmp_path / "out", X_AXIS))
-    with raises(f"{bad}: tag 'x': no field x in H"):
+    with raises(f"{bad}: tag 'x'.field: no field x in H"):
         run_job([task], write_file_list(tmp_path / "files.txt", [good, bad]))
 
 
