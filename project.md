@@ -32,7 +32,7 @@ Reading back: `ParseTag` / `Bins` / `DecodeBin` turn a tag into value intervals;
 |---|---|
 | `src/lib/` | `libEventTag`: everything below except the task and the apps; needs ROOT, AnalysisTreeBase, yaml-cpp |
 | `src/task/` | `libEventTagTask`: `EventTagTask` and `EventDistanceTask`, `AnalysisTree::Task`s (optional, `EVENTTAGGER_BUILD_TASK`) |
-| `src/apps/` | the executables `EventTagCodec`, `EventTagFilter`, `EventTagViz` |
+| `src/apps/` | the executables `EventTagCodec`, `EventTagFilter`, `EventTagViz`, and their shared `EventTagArgs` command-line helper |
 | `macro/` | `run_evtag.C` runs `EventTagTask`, `run_evdistance.C` runs `EventTagTask` + `EventDistanceTask` through the `TaskManager` |
 | `tests/` | doctest suites, one folder per feature, plus `tests/common/` helpers that write small AnalysisTree files |
 | `validation/` | end-to-end check of encoder output against the AnalysisTree input on the example data |
@@ -158,11 +158,16 @@ Reading back: `ParseTag` / `Bins` / `DecodeBin` turn a tag into value intervals;
 
 ## Apps (`src/apps/`)
 
+- `Args(argc, argv, first, flags)` (`EventTagArgs`, shared by the apps) reads `-x value` options from `flags`, positional arguments and `-h`/`--help`; an unknown, repeated or value-less option is a `UsageError`.
+- `Args::Get(flag)`, `Need(flag)` return an option's value; `Need` throws "missing -x" when it is absent.
+- `Args::Positional()`, `NoPositional()` return the positional arguments, or reject any.
+- `Either(option, config, what)` returns the command-line value, else the config's, else throws "no <what>".
+- `ParseNumber(text, what)` reads a whole string as a number.
+- `RunApp(name, usage, body)` runs an app's body and turns errors into `name: message` (plus the usage for a `UsageError`) and exit code 1.
 - `EventTagCodec encode` (`RunEncode`) reads the config and file list (`-f`/`-o` override them), checks for clashing tag file names, and runs `EncodeFile` on each input.
 - `EventTagCodec decode` (`RunDecode`) parses each tag given on the command line and prints every axis's interval.
 - `Usage` (`EventTagCodec`) returns the help text; `main` dispatches on the `encode`/`decode` mode.
 - `EventTagFilter` (`main`) parses the tag and distance, then prints every event within the distance from the tag files of the inputs in `input.filelist`.
-- `ParseDistance` (`EventTagFilter`) reads the distance and rejects anything that isn't a number ≥ 0.
 - `EventTagViz` (`main`) fills one histogram per axis from all inputs and draws them with the bin edges and indices.
 - `MakeVizHists(cfg)` creates one fine-binned histogram per axis, a bit wider than its edges.
 - `FillVizHists(input, cfg, hists)` fills the histograms with the field values of one input file.

@@ -28,6 +28,10 @@ foreach(category config input tag format codec distance output)
   endif()
 endforeach()
 
+if(EVENTTAGGER_BUILD_APPS)
+  add_subdirectory(apps)
+endif()
+
 if(NOT EVENTTAGGER_BUILD_TASK)
   message(STATUS "EventTagger tests: EVENTTAGGER_BUILD_TASK=OFF, task tests skipped")
   return()
