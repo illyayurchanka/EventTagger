@@ -87,6 +87,7 @@ TEST_CASE("EncodeFile throws on a damaged basket") {
   const Config cfg = ReadConfig(
       WriteYaml("output_encode_damaged", "input: {tree: rTree}\ntags:\n  - {name: x, branch: H, field: x, edges: [0, 1, 2, 3]}\n"));
   CHECK_THROWS_WITH_AS(EncodeFile(in, cfg, dir), doctest::Contains("cannot read entry"), std::runtime_error);
+  CHECK_FALSE(fs::exists(TagFilePath(dir, in)));
 }
 
 TEST_CASE("EncodeFile throws on an input without Configuration") {
@@ -177,7 +178,7 @@ TEST_CASE("Open on an open writer closes the first file") {
   CHECK(ReadTags(dir + "/second.root") == std::vector<ULong64_t>{21});
 }
 
-TEST_CASE("Close twice and destroying without Close still write the file") {
+TEST_CASE("Close twice still writes the file, destroying without Close removes it") {
   const std::string dir = FreshDir("output_close");
   {
     TagFileWriter w;
@@ -193,8 +194,9 @@ TEST_CASE("Close twice and destroying without Close still write the file") {
     w.Fill(4);
     w.Fill(5);
   }
-  CHECK(ReadTags(dir + "/dtor.root") == std::vector<ULong64_t>{4, 5});
+  CHECK_FALSE(fs::exists(dir + "/dtor.root"));
 }
+
 
 TEST_CASE("the tag file holds one tree evTree with one ULong64_t branch evtag") {
   const std::string dir = FreshDir("output_layout");
