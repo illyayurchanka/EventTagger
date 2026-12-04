@@ -1,11 +1,9 @@
 #include "config/EventTagConfig.hpp"
 
-#include <charconv>
+#include <algorithm>
 #include <cmath>
 #include <cstdlib>
-#include <functional>
 #include <iomanip>
-#include <iterator>
 #include <set>
 #include <sstream>
 #include <stdexcept>
@@ -15,190 +13,175 @@
 namespace {
 using Keys = std::vector<std::string>;
 
-const Keys kTopKeys{"input", "output", "tags"};
-const Keys kInputKeys{"tree", "filelist"};
-const Keys kOutputKeys{"dir"};
-const Keys kAxisKeys{"name", "branch", "field", "edges", "range", "width"};
-
-std::string Join(const Keys& keys) {
-  std::string s;
-  for (const auto& k : keys) s += (s.empty() ? "" : ", ") + k;
-  return s;
+std::string Show(double v, bool fixed = false) {
+  std::ostringstream s;
+  s << (fixed ? std::fixed : std::defaultfloat) << std::setprecision(fixed ? 0 : 15) << v;
+  return s.str();
 }
 
-std::string At(const YAML::Node& n) {
-  const YAML::Mark m = n.Mark();
-  return " (line " + std::to_string(m.line + 1) + ", column " + std::to_string(m.column + 1) + ")";
-}
+struct Field {
+  YAML::Node node;
+  std::string path;
 
-void CheckDuplicateKeys(const YAML::Node& n) {
-  if (n.IsSequence())
-    for (const auto& e : n) CheckDuplicateKeys(e);
-  if (!n.IsMap()) return;
-  std::set<std::string> seen;
-  for (const auto& kv : n) {
-    if (!seen.insert(kv.first.Scalar()).second)
-      throw std::runtime_error("duplicate key '" + kv.first.Scalar() + "'" + At(kv.first));
-    CheckDuplicateKeys(kv.second);
+  [[noreturn]] void Fail(const std::string& why) const {
+    const YAML::Mark m = node.IsDefined() ? node.Mark() : YAML::Mark::null_mark();
+    const std::string at = m.is_null() ? "" : " (line " + std::to_string(m.line + 1) + ", column " + std::to_string(m.column + 1) + ")";
+    throw std::runtime_error((path.empty() ? "" : path + ": ") + why + at);
   }
-}
 
-void CheckKeys(const YAML::Node& map, const std::string& where, const Keys& allowed) {
-  for (const auto& kv : map) {
-    const std::string key = kv.first.Scalar();
-    if (std::find(allowed.begin(), allowed.end(), key) == allowed.end())
-      throw std::runtime_error(where + "unknown key '" + key + "' (allowed: " + Join(allowed) + ")");
+  Field Get(const std::string& key) const { return {node[key], path.empty() ? key : path + "." + key}; }
+
+  Field Need(const std::string& key) const {
+    Field f = Get(key);
+    if (!f.node) Fail("needs '" + key + "'");
+    return f;
   }
-}
 
-YAML::Node Section(const YAML::Node& top, const std::string& key, const Keys& allowed) {
-  const YAML::Node n = top[key];
-  if (!n) return YAML::Node(YAML::NodeType::Map);
-  if (n.IsNull()) throw std::runtime_error(key + " has no value");
-  if (!n.IsMap()) throw std::runtime_error(key + " must be a map {" + Join(allowed) + "}" + At(n));
-  CheckKeys(n, key + ": ", allowed);
-  return n;
-}
-
-std::string String(const YAML::Node& n, const std::string& what, bool allow_empty) {
-  if (n.IsNull()) throw std::runtime_error(what + " has no value");
-  if (!n.IsScalar()) throw std::runtime_error(what + ": expected a string" + At(n));
-  if (!allow_empty && n.Scalar().empty()) throw std::runtime_error(what + " has no value");
-  return n.Scalar();
-}
-
-double Number(const YAML::Node& n, const std::string& what) {
-  if (n.IsNull()) throw std::runtime_error(what + " has no value");
-  if (!n.IsScalar()) throw std::runtime_error(what + ": expected a number" + At(n));
-  try {
-    return n.as<double>();
-  } catch (const YAML::Exception&) {
-    throw std::runtime_error(what + ": '" + n.Scalar() + "' is not a number" + At(n));
+  const YAML::Node& Value(bool (YAML::Node::*is)() const, const std::string& expected) const {
+    if (node.IsNull() || (node.IsScalar() && node.Scalar().empty())) Fail("no value");
+    if (!(node.*is)()) Fail("expected " + expected);
+    return node;
   }
-}
 
-std::vector<double> Numbers(const YAML::Node& n, const std::string& what) {
-  if (n.IsNull()) throw std::runtime_error(what + " has no value");
-  if (!n.IsSequence()) throw std::runtime_error(what + ": expected a list of numbers" + At(n));
-  std::vector<double> v;
-  for (const auto& e : n) {
-    if (!e.IsScalar() && !e.IsNull()) throw std::runtime_error(what + ": expected a list of numbers" + At(e));
-    v.push_back(Number(e, what));
+  const Field& Map(const Keys& allowed) const {
+    std::string list;
+    for (const auto& k : allowed) list += (list.empty() ? "" : ", ") + k;
+    std::set<std::string> seen;
+    for (const auto& kv : Value(&YAML::Node::IsMap, "a map {" + list + "}")) {
+      const std::string key = kv.first.Scalar();
+      if (std::find(allowed.begin(), allowed.end(), key) == allowed.end())
+        Field{kv.first, path}.Fail("unknown key '" + key + "' (allowed: " + list + ")");
+      if (!seen.insert(key).second) Field{kv.first, path}.Fail("duplicate key '" + key + "'");
+    }
+    return *this;
   }
-  return v;
+
+  std::vector<Field> List(const std::string& expected = "a list") const {
+    std::vector<Field> items;
+    for (const auto& item : Value(&YAML::Node::IsSequence, expected))
+      items.push_back({item, path + "[" + std::to_string(items.size()) + "]"});
+    return items;
+  }
+
+  std::string Text() const { return Value(&YAML::Node::IsScalar, "text").Scalar(); }
+
+  double Number() const {
+    try {
+      return Value(&YAML::Node::IsScalar, "a number").as<double>();
+    } catch (const YAML::Exception&) {
+      Fail("'" + node.Scalar() + "' is not a number");
+    }
+  }
+
+  std::vector<double> Numbers() const {
+    std::vector<double> v;
+    for (const Field& item : List("a list of numbers")) v.push_back(item.Number());
+    return v;
+  }
+};
+
+Field Section(const Field& root, const std::string& key, const Keys& allowed) {
+  const Field f = root.Get(key);
+  return f.node ? f.Map(allowed) : Field{YAML::Node(YAML::NodeType::Map), key};
 }
 
-std::string ExpandHome(const std::string& path) {
-  if (path.empty() || path[0] != '~' || (path.size() > 1 && path[1] != '/')) return path;
+std::string Home(const std::string& path) {
   const char* home = std::getenv("HOME");
-  return home ? home + path.substr(1) : path;
+  if (!home || path.empty() || path[0] != '~' || (path.size() > 1 && path[1] != '/')) return path;
+  return home + path.substr(1);
 }
 
-std::string TagLabel(const YAML::Node& node) {
-  for (const char* key : {"name", "field"})
-    if (const YAML::Node v = node[key]; v && v.IsScalar() && !v.Scalar().empty()) return v.Scalar();
-  return "?";
+[[noreturn]] void TooManyBins(const Field& at, double n_bins) {
+  at.Fail(Show(n_bins, true) + " bins, at most " + std::to_string(kMaxBin - 1) + " fit in a 2-digit tag");
 }
 
-std::runtime_error TooManyBins(const std::string& name, double n_bins) {
-  std::ostringstream n;
-  n << std::fixed << std::setprecision(0) << n_bins;
-  return std::runtime_error("tag '" + name + "' has " + n.str() + " bins; at most " + std::to_string(kMaxBin - 1) +
-                            " fit in a 2-digit tag");
+double DropRoundingNoise(double x, double scale) {
+  const int digits = 14 - static_cast<int>(std::floor(std::log10(scale)));
+  if (digits < 0 || digits > 22) return x;
+  const double k = std::pow(10., digits);
+  return std::round(x * k) / k;
 }
 
-int Decimals(double v) {
-  char buf[64];
-  const std::string s(buf, std::to_chars(buf, buf + sizeof buf, v).ptr);
-  const auto e = s.find('e');
-  const int exponent = e == std::string::npos ? 0 : std::stoi(s.substr(e + 1));
-  const std::string mantissa = s.substr(0, e);
-  const auto dot = mantissa.find('.');
-  const int fraction = dot == std::string::npos ? 0 : static_cast<int>(mantissa.size() - dot - 1);
-  return std::max(0, fraction - exponent);
-}
-
-double RoundToDecimals(double x, int decimals) {
-  if (decimals > 22) return x;
-  const double scale = std::pow(10., decimals);
-  const double scaled = std::round(x * scale);
-  return std::abs(scaled) < 9007199254740992. ? scaled / scale : x;
-}
-
-std::vector<double> RangeEdges(const std::vector<double>& r, double w, const std::string& name) {
-  if (r.size() != 2 || !std::isfinite(r[0]) || !std::isfinite(r[1]) || !std::isfinite(w) || !(w > 0) || !(r[1] > r[0]))
-    throw std::runtime_error("tag '" + name + "' needs range: [lo, hi] with hi > lo and width > 0");
+std::vector<double> RangeEdges(const Field& tag) {
+  const Field range = tag.Need("range"), width = tag.Need("width");
+  const std::vector<double> r = range.Numbers();
+  const double w = width.Number();
+  if (r.size() != 2 || !std::isfinite(r[0]) || !std::isfinite(r[1]) || !(r[0] < r[1]))
+    range.Fail("expected [lo, hi] with finite lo < hi");
+  if (!std::isfinite(w) || !(w > 0)) width.Fail("expected a finite number > 0");
   const double q = (r[1] - r[0]) / w;
-  if (!(q <= kMaxBin - 1 + 0.5)) throw TooManyBins(name, std::round(q));
-  if (std::abs(q - std::round(q)) > 1e-9 * q)
-    throw std::runtime_error("tag '" + name + "': width " + std::to_string(w) + " does not divide the range evenly");
-  const int n = static_cast<int>(std::lround(q));
-  const int decimals = std::max({Decimals(r[0]), Decimals(r[1]), Decimals(w)});
+  if (!(q <= kMaxBin - 0.5)) TooManyBins(range, std::round(q));
+  const long n = std::lround(q);
+  if (std::abs(q - static_cast<double>(n)) > 1e-9 * q)
+    width.Fail(Show(w) + " does not divide [" + Show(r[0]) + ", " + Show(r[1]) + "] evenly");
   std::vector<double> edges;
-  for (int i = 0; i < n; ++i) edges.push_back(RoundToDecimals(r[0] + i * w, decimals));
+  for (long i = 0; i < n; ++i)
+    edges.push_back(DropRoundingNoise(r[0] + static_cast<double>(i) * w, std::max(std::abs(r[0]), std::abs(r[1]))));
   edges.push_back(r[1]);
   return edges;
 }
 
-TagAxis ReadAxis(const YAML::Node& node) {
-  if (!node.IsMap()) throw std::runtime_error("every entry in 'tags' must be a map {name, branch, field, ...}");
-  const std::string label = TagLabel(node);
-  CheckKeys(node, "tag '" + label + "': ", kAxisKeys);
-  const auto key = [&](const char* k) { return "tag '" + label + "': key '" + k + "'"; };
+void CheckEdges(const Field& at, const std::vector<double>& e) {
+  if (e.size() < 2) at.Fail("needs at least 2 edges");
+  for (std::size_t i = 0; i < e.size(); ++i) {
+    const std::string edge = "edge " + std::to_string(i) + " (" + Show(e[i]) + ")";
+    if (!std::isfinite(e[i])) at.Fail(edge + " is not finite");
+    if (i > 0 && !(e[i] > e[i - 1]))
+      at.Fail(edge + " is not above edge " + std::to_string(i - 1) + " (" + Show(e[i - 1]) + ")");
+  }
+  if (static_cast<int>(e.size()) - 1 > kMaxBin - 1) TooManyBins(at, static_cast<double>(e.size() - 1));
+}
+
+TagAxis ReadAxis(const Field& entry) {
+  std::string label;
+  for (const char* key : {"field", "name"})
+    if (entry.node.IsMap() && entry.node[key] && entry.node[key].IsScalar() && !entry.node[key].Scalar().empty())
+      label = "tag '" + entry.node[key].Scalar() + "'";
+  const Field tag{entry.node, label.empty() ? entry.path : label};
+  tag.Map({"name", "branch", "field", "edges", "range", "width"});
 
   TagAxis axis;
-  if (!node["branch"] || !node["field"]) throw std::runtime_error("every entry in 'tags' needs branch and field");
-  axis.branch = String(node["branch"], key("branch"), false);
-  axis.field = String(node["field"], key("field"), false);
-  axis.name = node["name"] ? String(node["name"], key("name"), false) : axis.field;
-
-  if (const YAML::Node e = node["edges"]) {
-    axis.edges = Numbers(e, key("edges"));
-  } else if (const YAML::Node r = node["range"]) {
-    const std::vector<double> range = Numbers(r, key("range"));
-    const double w = node["width"] ? Number(node["width"], key("width")) : 0.;
-    axis.edges = RangeEdges(range, w, axis.name);
+  axis.branch = tag.Need("branch").Text();
+  axis.field = tag.Need("field").Text();
+  axis.name = tag.Get("name").node ? tag.Get("name").Text() : axis.field;
+  if (const Field edges = tag.Get("edges"); edges.node) {
+    axis.edges = edges.Numbers();
+    CheckEdges(edges, axis.edges);
+  } else if (tag.Get("range").node) {
+    axis.edges = RangeEdges(tag);
+    CheckEdges(tag.Get("range"), axis.edges);
+  } else {
+    tag.Fail("needs 'edges', or 'range' and 'width'");
   }
-  if (axis.edges.size() < 2 ||
-      std::any_of(axis.edges.begin(), axis.edges.end(), [](double e) { return !std::isfinite(e); }) ||
-      std::adjacent_find(axis.edges.begin(), axis.edges.end(), std::greater_equal<double>()) != axis.edges.end())
-    throw std::runtime_error("tag '" + axis.name + "' needs sorted edges or range + width");
-  if (static_cast<int>(axis.edges.size()) - 1 > kMaxBin - 1)
-    throw TooManyBins(axis.name, static_cast<double>(axis.edges.size() - 1));
   return axis;
 }
 }
 
 Config ReadConfig(const std::string& path) {
   try {
-    const YAML::Node t = YAML::LoadFile(path);
-    CheckDuplicateKeys(t);
-    if (!t.IsMap() || !t["tags"] || !t["tags"].IsSequence() || t["tags"].size() == 0)
-      throw std::runtime_error("no 'tags' list");
-    CheckKeys(t, "", kTopKeys);
+    const Field root{YAML::LoadFile(path), ""};
+    root.Map({"input", "output", "tags"});
+    const Field in = Section(root, "input", {"tree", "filelist"});
+    const Field out = Section(root, "output", {"dir"});
 
     Config c;
-    const YAML::Node in = Section(t, "input", kInputKeys);
-    const YAML::Node out = Section(t, "output", kOutputKeys);
-    if (!in["tree"]) throw std::runtime_error("input.tree is required");
-    c.tree = String(in["tree"], "input.tree", false);
-    if (in["filelist"]) c.filelist = ExpandHome(String(in["filelist"], "input.filelist", true));
-    if (out["dir"]) c.output_dir = ExpandHome(String(out["dir"], "output.dir", true));
+    c.tree = in.Need("tree").Text();
+    if (in.Get("filelist").node) c.filelist = Home(in.Get("filelist").Text());
+    if (out.Get("dir").node) c.output_dir = Home(out.Get("dir").Text());
 
-    const YAML::Node entries = t["tags"];
+    const Field tags = root.Need("tags");
+    const std::vector<Field> entries = tags.List();
+    if (entries.empty()) tags.Fail("needs at least one tag");
     if (entries.size() > static_cast<std::size_t>(kMaxAxes))
-      throw std::runtime_error("no more than " + std::to_string(kMaxAxes) + " tags are supported");
+      tags.Fail("no more than " + std::to_string(kMaxAxes) + " tags are supported, got " + std::to_string(entries.size()));
 
     std::set<std::string> names;
-    for (const auto& node : entries) {
-      TagAxis axis = ReadAxis(node);
-      if (!names.insert(axis.name).second) throw std::runtime_error("duplicate tag name '" + axis.name + "'");
-      c.axes.push_back(std::move(axis));
+    for (const Field& entry : entries) {
+      c.axes.push_back(ReadAxis(entry));
+      if (!names.insert(c.axes.back().name).second) entry.Fail("duplicate tag name '" + c.axes.back().name + "'");
     }
     return c;
-  } catch (const YAML::Exception& e) {
-    throw std::runtime_error("config " + path + ": " + e.what());
-  } catch (const std::runtime_error& e) {
+  } catch (const std::exception& e) {
     throw std::runtime_error("config " + path + ": " + e.what());
   }
 }

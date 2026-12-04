@@ -49,22 +49,20 @@ Reading back: `ParseTag` / `Bins` / `DecodeBin` turn a tag into value intervals;
 - `TagAxis` holds one axis: name, branch, field, edges, and the field's type and id once resolved.
 - `TagAxis::Bin(x)` returns the bin index of `x` (0 underflow, N+1 overflow or NaN), comparing float fields in float precision.
 - `Config` holds the tree name, file list, output dir and the axes.
-- `ReadConfig(path)` parses and validates the YAML file and throws a message naming the file, tag and key on any error.
-- `Join` (internal) joins key names for error messages.
-- `At` (internal) gives the line and column of a YAML node for error messages.
-- `CheckDuplicateKeys` (internal) rejects a key that appears twice in any map.
-- `CheckKeys` (internal) rejects keys that aren't in the allowed list.
-- `Section` (internal) returns the `input:` or `output:` map after checking its keys.
-- `String` (internal) reads a string value and rejects empty or non-scalar values.
-- `Number` (internal) reads one number and rejects non-numbers.
-- `Numbers` (internal) reads a list of numbers.
-- `ExpandHome` (internal) replaces a leading `~` with `$HOME`.
-- `TagLabel` (internal) returns the name (or field) of a tag entry for error messages.
-- `TooManyBins` (internal) builds the "more than 98 bins" error.
-- `Decimals` (internal) counts the decimal places of a number as written.
-- `RoundToDecimals` (internal) rounds a value to a number of decimal places.
-- `RangeEdges` (internal) builds the edges of `range: [lo, hi]` + `width`, rounded so they equal the same values written as `edges:`.
-- `ReadAxis` (internal) reads and checks one `tags:` entry into a `TagAxis`.
+- `ReadConfig(path)` parses and validates the YAML file; an error names the file, the path down to the bad value, and its line.
+- `Field` (internal) is a YAML node plus its path in the file (`tag 'mult'.edges[2]`); every error goes through `Field::Fail`, so it reads `<path>: <problem> (line L, column C)`.
+- `Field::Get(key)`, `Need(key)` return a child field; `Need` throws "needs 'key'" when it is missing.
+- `Field::Value` (internal) rejects an empty value or the wrong YAML kind.
+- `Field::Map(allowed)` checks a map's keys: unknown and duplicate keys are errors.
+- `Field::List`, `Text`, `Number`, `Numbers` read a list, a string, one number or a list of numbers.
+- `Show` (internal) prints a number for an error message.
+- `Section` (internal) returns the `input:` or `output:` map, or an empty one when absent.
+- `Home` (internal) replaces a leading `~` with `$HOME`.
+- `TooManyBins` (internal) throws the "more than 98 bins" error.
+- `DropRoundingNoise` (internal) rounds an edge to 15 significant digits of the range, so `range` edges equal the same values written as `edges:`.
+- `RangeEdges` (internal) builds the edges of `range: [lo, hi]` + `width`.
+- `CheckEdges` (internal) names the first edge that is not finite or not above the previous one, and checks the bin count.
+- `ReadAxis` (internal) reads one `tags:` entry, named by its `name`, its `field` or its position, into a `TagAxis`.
 
 ### `input/EventTagInput` — reading AnalysisTree files
 
