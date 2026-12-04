@@ -1,6 +1,6 @@
 function(et_app name)
   cmake_parse_arguments(ARG "" "" "LIBS" ${ARGN})
-  add_executable(${name} ${name}.cpp ${ARG_UNPARSED_ARGUMENTS})
+  add_executable(${name} ${name}.cpp EventTagArgs.cpp ${ARG_UNPARSED_ARGUMENTS})
   target_link_directories(${name} PRIVATE ${ROOT_LIBRARY_DIR})
   target_link_libraries(${name} PRIVATE EventTagger::EventTag ${ARG_LIBS})
   set_target_properties(${name} PROPERTIES
