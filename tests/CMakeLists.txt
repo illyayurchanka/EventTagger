@@ -1,48 +1,51 @@
-set(ET_WORK_DIR ${CMAKE_CURRENT_BINARY_DIR}/work)
-file(MAKE_DIRECTORY ${ET_WORK_DIR})
+set(ET_DEFAULT_PYTHON "${PROJECT_SOURCE_DIR}/.venv/bin/python")
+if(NOT EXISTS "${ET_DEFAULT_PYTHON}")
+  find_program(ET_DEFAULT_PYTHON NAMES python3 python)
+endif()
+set(EVENTTAGGER_PYTHON "${ET_DEFAULT_PYTHON}" CACHE FILEPATH "Python with pytest and PyROOT for the tests")
+execute_process(COMMAND "${EVENTTAGGER_PYTHON}" -c "import ROOT, pytest"
+                RESULT_VARIABLE ET_PYTHON_RC OUTPUT_QUIET ERROR_VARIABLE ET_PYTHON_ERR)
+if(NOT ET_PYTHON_RC EQUAL 0)
+  message(FATAL_ERROR "EventTagger tests need a Python that can import ROOT and pytest; "
+                      "${EVENTTAGGER_PYTHON} cannot:\n${ET_PYTHON_ERR}\n"
+                      "Install pytest for ROOT's Python, e.g. in the source folder:\n"
+                      "  uv venv --system-site-packages --python $(which python3) .venv && uv pip install pytest\n"
+                      "or pass -DEVENTTAGGER_PYTHON=/path/to/python, or -DEVENTTAGGER_TESTS=OFF to build without tests.")
+endif()
 
-add_library(et_test_common STATIC common/TestMain.cpp common/TestFiles.cpp common/TestTree.cpp)
-target_include_directories(et_test_common PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/common)
-target_compile_definitions(et_test_common PUBLIC ET_WORK_DIR="${ET_WORK_DIR}")
-target_link_directories(et_test_common PUBLIC ${ROOT_LIBRARY_DIR})
-target_link_libraries(et_test_common PUBLIC EventTagger::EventTag)
+find_program(ET_ROOT_EXE root HINTS ${ROOT_BINDIR})
+set(ET_TASK_LIB "")
+if(TARGET EventTagTask)
+  set(ET_TASK_LIB "$<TARGET_FILE:EventTagTask>")
+endif()
+set(ET_APPS_DIR "")
+if(EVENTTAGGER_BUILD_APPS)
+  set(ET_APPS_DIR "${EVENTTAGGER_OUTPUT_DIR}")
+endif()
 
-function(et_add_tests category)
-  cmake_parse_arguments(ET "" "" "SOURCES;LIBS" ${ARGN})
-  set(exe test_${category})
-  add_executable(${exe} ${ET_SOURCES})
-  target_link_libraries(${exe} PRIVATE et_test_common ${ET_LIBS})
-  set_target_properties(${exe} PROPERTIES BUILD_RPATH "${AnalysisTree_LIBRARY_DIR};${EVENTTAGGER_OUTPUT_DIR}")
-  add_test(NAME ${category} COMMAND ${exe} "--test-case-exclude=todo:*" --no-skipped-summary)
-  add_test(NAME ${category}.todo COMMAND ${exe} "--test-case=todo:*")
-  set_tests_properties(${category} PROPERTIES LABELS ${category} ENVIRONMENT "${ET_TASK_ENV}")
-  set_tests_properties(${category}.todo PROPERTIES LABELS "${category};todo" ENVIRONMENT "${ET_TASK_ENV}"
-                       SKIP_REGULAR_EXPRESSION "test cases:[ ]+0 \\|")
-endfunction()
+file(GENERATE OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/paths.json CONTENT "{
+  \"lib\": \"$<TARGET_FILE:EventTag>\",
+  \"task_lib\": \"${ET_TASK_LIB}\",
+  \"apps_dir\": \"${ET_APPS_DIR}\",
+  \"root\": \"${ET_ROOT_EXE}\",
+  \"source_dir\": \"${PROJECT_SOURCE_DIR}\",
+  \"lib_dirs\": [\"${EVENTTAGGER_OUTPUT_DIR}\", \"${AnalysisTree_LIBRARY_DIR}\"],
+  \"include_dirs\": [\"${PROJECT_SOURCE_DIR}/src/lib\", \"${PROJECT_SOURCE_DIR}/src/task\", \"${AnalysisTree_INSTALL_DIR}/include\", \"${YAML_CPP_INCLUDE_DIR}\"]
+}
+")
 
-et_add_tests(common SOURCES common/test_common.cpp)
-
-foreach(category config input tag format codec distance output)
-  if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/${category}/CMakeLists.txt)
-    add_subdirectory(${category})
-  endif()
+file(GLOB ET_TEST_FILES RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/test_*.py)
+foreach(file ${ET_TEST_FILES})
+  string(REGEX REPLACE "^test_(.*)\\.py$" "\\1" name ${file})
+  add_test(NAME ${name} COMMAND ${EVENTTAGGER_PYTHON} -m pytest -q -p no:cacheprovider ${file}
+           WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+  set_tests_properties(${name} PROPERTIES LABELS ${name} ENVIRONMENT "EVENTTAGGER_BUILD=${PROJECT_BINARY_DIR}")
 endforeach()
 
-if(EVENTTAGGER_BUILD_APPS)
-  add_subdirectory(apps)
+if(EVENTTAGGER_BUILD_TASK)
+  add_test(NAME build.task_off COMMAND ${CMAKE_COMMAND}
+           -DSOURCE_DIR=${PROJECT_SOURCE_DIR} -DBINARY_DIR=${CMAKE_CURRENT_BINARY_DIR}/build_task_off
+           -DCACHE_ARGS=-DAnalysisTree_DIR=${AnalysisTree_DIR}|-DROOT_DIR=${ROOT_DIR}|-Dyaml-cpp_DIR=${yaml-cpp_DIR}|-DEVENTTAGGER_PYTHON=${EVENTTAGGER_PYTHON}
+           -P ${CMAKE_CURRENT_SOURCE_DIR}/build_task_off.cmake)
+  set_tests_properties(build.task_off PROPERTIES LABELS build TIMEOUT 900)
 endif()
-
-if(NOT EVENTTAGGER_BUILD_TASK)
-  message(STATUS "EventTagger tests: EVENTTAGGER_BUILD_TASK=OFF, task tests skipped")
-  return()
-endif()
-
-if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/task/CMakeLists.txt)
-  add_subdirectory(task)
-endif()
-
-add_test(NAME build.task_off COMMAND ${CMAKE_COMMAND}
-         -DSOURCE_DIR=${PROJECT_SOURCE_DIR} -DBINARY_DIR=${ET_WORK_DIR}/build_task_off
-         -DCACHE_ARGS=-DAnalysisTree_DIR=${AnalysisTree_DIR}|-DROOT_DIR=${ROOT_DIR}|-Dyaml-cpp_DIR=${yaml-cpp_DIR}
-         -P ${CMAKE_CURRENT_SOURCE_DIR}/build_task_off.cmake)
-set_tests_properties(build.task_off PROPERTIES LABELS build TIMEOUT 900)
