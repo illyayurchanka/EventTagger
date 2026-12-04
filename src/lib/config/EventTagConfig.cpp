@@ -10,14 +10,14 @@
 
 #include <yaml-cpp/yaml.h>
 
-namespace {
-using Keys = std::vector<std::string>;
-
-std::string Show(double v, bool fixed = false) {
+std::string Show(double v, bool fixed) {
   std::ostringstream s;
   s << (fixed ? std::fixed : std::defaultfloat) << std::setprecision(fixed ? 0 : 15) << v;
   return s.str();
 }
+
+namespace {
+using Keys = std::vector<std::string>;
 
 struct Field {
   YAML::Node node;

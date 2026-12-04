@@ -4,3 +4,4 @@ Testing/
 evtag_out/
 *.root
 .venv/
+__pycache__/

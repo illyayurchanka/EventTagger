@@ -3,7 +3,6 @@
 #include <algorithm>
 #include <cmath>
 #include <fstream>
-#include <sstream>
 #include <stdexcept>
 
 #include <TBranch.h>
@@ -57,10 +56,9 @@ void CheckWholeEdges(const TagAxis& axis) {
   if (!integer && axis.type != AnalysisTree::Types::kBool) return;
   for (const double e : axis.edges) {
     if (e == std::ceil(e)) continue;
-    std::ostringstream msg;
-    msg << "tag '" << axis.name << "': " << axis.branch << "." << axis.field << (integer ? " is an integer" : " is a bool")
-        << " field, so its edges must be whole numbers; edge " << e << " bins the same as " << std::ceil(e);
-    throw std::runtime_error(msg.str());
+    throw std::runtime_error("tag '" + axis.name + "'.edges: " + axis.branch + "." + axis.field +
+                             (integer ? " is an integer" : " is a bool") + " field, so its edges must be whole numbers; edge " +
+                             Show(e) + " bins the same as " + Show(std::ceil(e)));
   }
 }
 }
@@ -69,11 +67,12 @@ void ResolveFields(Config& cfg, const AnalysisTree::Configuration& conf) {
   const auto& branches = conf.GetBranchConfigs();
   for (auto& axis : cfg.axes) {
     if (std::none_of(branches.begin(), branches.end(), [&](const auto& b) { return b.second.GetName() == axis.branch; }))
-      throw std::runtime_error("tag '" + axis.name + "': no branch " + axis.branch + " in the file");
+      throw std::runtime_error("tag '" + axis.name + "'.branch: no branch " + axis.branch + " in the file");
     const auto& bc = conf.GetBranchConfig(axis.branch);
     if (bc.GetType() != AnalysisTree::DetType::kEventHeader)
-      throw std::runtime_error("tag '" + axis.name + "': branch " + axis.branch + " is not an event header");
-    if (!bc.HasField(axis.field)) throw std::runtime_error("tag '" + axis.name + "': no field " + axis.field + " in " + axis.branch);
+      throw std::runtime_error("tag '" + axis.name + "'.branch: " + axis.branch + " is not an event header");
+    if (!bc.HasField(axis.field))
+      throw std::runtime_error("tag '" + axis.name + "'.field: no field " + axis.field + " in " + axis.branch);
     axis.type = bc.GetFieldType(axis.field);
     axis.field_id = bc.GetFieldId(axis.field);
     CheckWholeEdges(axis);

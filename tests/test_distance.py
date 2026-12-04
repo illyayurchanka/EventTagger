@@ -70,9 +70,13 @@ def test_check_distance_accepts_zero_and_positive_distances(distance):
     cpp.CheckDistance(distance)
 
 
-@pytest.mark.parametrize("distance", [-1., math.inf, NAN])
-def test_check_distance_rejects_negative_and_non_finite_distances(distance):
-    with raises("must be a number >= 0"):
+@pytest.mark.parametrize("distance, message", [
+    (-1., "distance -1: must be a number >= 0"),
+    (math.inf, "distance inf: must be a number >= 0"),
+    (NAN, "distance nan: must be a number >= 0"),
+])
+def test_check_distance_rejects_negative_and_non_finite_distances(distance, message):
+    with raises(message):
         cpp.CheckDistance(distance)
 
 

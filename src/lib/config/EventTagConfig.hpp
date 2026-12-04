@@ -33,4 +33,6 @@ struct Config {
 
 Config ReadConfig(const std::string& path);
 
+std::string Show(double v, bool fixed = false);
+
 #endif

@@ -33,14 +33,13 @@ void AxisCoverage::Check(const Config& cfg) const {
   for (std::size_t k = 0; k < cfg.axes.size(); ++k) {
     if (inside_[k]) continue;
     const TagAxis& axis = cfg.axes[k];
-    std::ostringstream msg;
-    msg << "tag '" << axis.name << "': every value of " << axis.branch << "." << axis.field << " is outside the edges ["
-        << axis.edges.front() << ", " << axis.edges.back() << "]; ";
+    std::string msg = "tag '" + axis.name + "'.edges: every value of " + axis.branch + "." + axis.field +
+                      " is outside the edges [" + Show(axis.edges.front()) + ", " + Show(axis.edges.back()) + "]; ";
     if (finite_[k])
-      msg << "the values go from " << min_[k] << " to " << max_[k] << ", choose edges or a range that covers them";
+      msg += "the values go from " + Show(min_[k]) + " to " + Show(max_[k]) + ", choose edges or a range that covers them";
     else
-      msg << "no value is a finite number, so no range covers them";
-    throw std::runtime_error(msg.str());
+      msg += "no value is a finite number, so no range covers them";
+    throw std::runtime_error(msg);
   }
 }
 
