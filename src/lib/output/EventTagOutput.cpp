@@ -25,6 +25,27 @@ void CheckTagFilePaths(const std::string& out_dir, const std::vector<std::string
   }
 }
 
+void TagFileEncoder::Open(const Config& cfg, const std::string& path) {
+  cfg_ = &cfg;
+  coverage_.Reset();
+  writer_.Open(path);
+}
+
+ULong64_t TagFileEncoder::Add(const AxisHeaders& headers) {
+  const auto values = ReadValues(headers, *cfg_);
+  coverage_.Add(*cfg_, values);
+  const ULong64_t tag = Encode(*cfg_, values);
+  writer_.Fill(tag);
+  return tag;
+}
+
+void TagFileEncoder::Finish() {
+  coverage_.Check(*cfg_);
+  writer_.Close();
+}
+
+void TagFileEncoder::Discard() { writer_.Discard(); }
+
 EncodeResult EncodeFile(const std::string& in_path, const Config& cfg, const std::string& out_dir) {
   TFile in(in_path.c_str(), "READ");
   if (in.IsZombie()) throw std::runtime_error("cannot open " + in_path);
@@ -35,24 +56,19 @@ EncodeResult EncodeFile(const std::string& in_path, const Config& cfg, const std
   Config resolved = cfg;
   ResolveFields(resolved, *in_conf);
   const TreeHeaders headers(*tree, resolved);
-  const AxisHeaders& h = headers.ByAxis();
 
-  TagFileWriter out;
-  out.Open(TagFilePath(out_dir, in_path));
-  AxisCoverage coverage;
+  TagFileEncoder out;
+  out.Open(resolved, TagFilePath(out_dir, in_path));
   const Long64_t n = tree->GetEntries();
   for (Long64_t i = 0; i < n; ++i) {
     if (tree->GetEntry(i) <= 0) throw std::runtime_error("cannot read entry " + std::to_string(i) + " of " + in_path);
-    const auto values = ReadValues(h, resolved);
-    coverage.Add(resolved, values);
-    out.Fill(Encode(resolved, values));
+    out.Add(headers.ByAxis());
   }
   const std::string path = out.Path();
-  out.Close();
   try {
-    coverage.Check(resolved);
+    out.Finish();
   } catch (const std::exception& e) {
-    fs::remove(path);
+    out.Discard();
     throw std::runtime_error(in_path + ": " + e.what());
   }
   return {n, path};
