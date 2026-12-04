@@ -33,7 +33,9 @@ class FileWriter {
   void Open(const std::string& path) {
     Close();
     TDirectory::TContext keep_dir;
-    file_.reset(TFile::Open(path.c_str(), "RECREATE"));
+    path_ = path;
+    temp_ = path + ".tmp";
+    file_.reset(TFile::Open(temp_.c_str(), "RECREATE"));
     if (!file_ || file_->IsZombie()) {
       file_.reset();
       throw std::runtime_error("cannot create " + path);
@@ -41,7 +43,6 @@ class FileWriter {
     file_->cd();
     tree_ = new TTree(Spec::kTree, Spec::kTitle);
     tree_->Branch(Spec::kBranch, &value_, Spec::kLeaf);
-    path_ = path;
   }
 
   void Fill(typename Spec::Value value) {
@@ -53,12 +54,15 @@ class FileWriter {
 
   void Close() {
     if (!file_) return;
-    TDirectory::TContext keep_dir;
-    file_->cd();
-    tree_->Write("", TObject::kOverwrite);
-    file_->Close();
+    const bool written = WriteFile();
     file_.reset();
     tree_ = nullptr;
+    std::error_code ec;
+    if (written) std::filesystem::rename(temp_, path_, ec);
+    if (!written || ec) {
+      std::filesystem::remove(temp_, ec);
+      throw std::runtime_error("cannot write " + path_);
+    }
   }
 
   void Discard() {
@@ -67,7 +71,7 @@ class FileWriter {
     file_.reset();
     tree_ = nullptr;
     std::error_code ec;
-    std::filesystem::remove(path_, ec);
+    std::filesystem::remove(temp_, ec);
   }
 
   bool IsOpen() const { return file_ != nullptr; }
@@ -75,10 +79,27 @@ class FileWriter {
   const std::string& Path() const { return path_; }
 
  private:
+  bool WriteFile() {
+    const Long64_t entries = tree_->GetEntries();
+    {
+      TDirectory::TContext keep_dir;
+      file_->cd();
+      if (tree_->Write("", TObject::kOverwrite) <= 0) {
+        file_->Close();
+        return false;
+      }
+      file_->Close();
+    }
+    std::unique_ptr<TFile> check(TFile::Open(temp_.c_str(), "READ"));
+    auto* tree = check && !check->IsZombie() ? check->Get<TTree>(Spec::kTree) : nullptr;
+    return tree && tree->GetEntries() == entries;
+  }
+
   std::unique_ptr<TFile> file_;
   TTree* tree_{nullptr};
   typename Spec::Value value_{};
   std::string path_;
+  std::string temp_;
 };
 
 struct TagFileSpec {

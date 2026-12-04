@@ -176,6 +176,35 @@ def test_destroying_without_close_removes_the_half_written_file(tmp_path):
     writer.Fill(5)
     del writer
     assert not os.path.exists(path)
+    assert not os.path.exists(path + ".tmp")
+
+
+def test_the_file_appears_under_its_final_name_only_when_it_is_closed(tmp_path):
+    path = str(tmp_path / "late.root")
+    writer = cpp.TagFileWriter()
+    writer.Open(path)
+    writer.Fill(8)
+    assert not os.path.exists(path)
+    assert os.path.exists(path + ".tmp")
+    writer.Close()
+    assert not os.path.exists(path + ".tmp")
+    assert read_tags(path) == [8]
+
+
+def test_a_close_that_cannot_publish_the_file_throws_cannot_write_and_leaves_no_file(tmp_path):
+    folder = tmp_path / "out"
+    folder.mkdir()
+    path = str(folder / "unpublishable.root")
+    writer = cpp.TagFileWriter()
+    writer.Open(path)
+    writer.Fill(9)
+    os.chmod(folder, stat.S_IRUSR | stat.S_IXUSR)
+    try:
+        with raises("cannot write " + path):
+            writer.Close()
+        assert not os.path.exists(path)
+    finally:
+        os.chmod(folder, stat.S_IRWXU)
 
 
 def test_the_tag_file_holds_one_tree_evtree_with_one_ulong64_branch_evtag(tmp_path):

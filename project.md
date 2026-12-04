@@ -101,10 +101,10 @@ Reading back: `ParseTag` / `Bins` / `DecodeBin` turn a tag into value intervals;
 - `TagFilePath(out_dir, input)` returns `<out_dir>/evtag.<input file name>`.
 - `CheckTagFilePaths(out_dir, inputs)` throws if two inputs would write the same tag file.
 - `FileWriter<Spec>` writes one ROOT file with one tree and one branch, named and typed by `Spec`; `TagFileSpec` and `MaskFileSpec` are the two uses.
-- `FileWriter::Open(path)` creates the file and its tree and branch, keeping the file it had open before.
+- `FileWriter::Open(path)` creates `<path>.tmp` and its tree and branch, keeping the file it had open before.
 - `FileWriter::Fill(value)` writes one entry.
-- `FileWriter::Close()` writes the tree and closes the file, so the file is kept.
-- `FileWriter::Discard()` closes the file and deletes it; the destructor does the same, so only a `Close()`d file stays on disk.
+- `FileWriter::Close()` writes the tree, closes the file, checks that the closed file reads back with the entries it wrote, and renames `<path>.tmp` to `<path>`; a write that does not check out throws `cannot write <path>` and leaves no file.
+- `FileWriter::Discard()` closes the file and deletes `<path>.tmp`; the destructor does the same, so only a `Close()`d file is ever visible under its final name.
 - `FileWriter::IsOpen`, `Entries`, `Path` report whether a file is open, how many entries it has and where it is.
 - `TagFileWriter` is `FileWriter<TagFileSpec>`: `evTree` with branch `evtag` (`ULong64_t`).
 - `TagFileEncoder::Open(cfg, path)` starts a tag file for `cfg` and forgets the coverage of the previous one.
@@ -195,7 +195,7 @@ Reading back: `ParseTag` / `Bins` / `DecodeBin` turn a tag into value intervals;
 - Config: `input.tree` is required; unknown keys, duplicate keys and empty values are errors; tag names must be unique; a tag gives either `edges`, sorted and finite, or `range` + `width` with `width` dividing the range evenly, and giving both is an error.
 - Edges are checked against each input: whole numbers on int/bool fields, and at least one value of each axis inside its edges per file.
 - `EventTagTask` must see every event: event cuts on it and partial runs are errors, and the incomplete tag file is deleted.
-- A tag or mask file is kept only when it was `Close()`d: a writer that is destroyed while open deletes its file, so an error in the middle of a file leaves no output behind.
+- A tag or mask file is kept only when it was `Close()`d: a writer that is destroyed while open deletes its temporary file, and the final name only appears at `Close()`, so an error in the middle of a file leaves no output behind.
 - A mask exists only next to a kept tag file: when the tagger rejects or cuts short a file, its mask is deleted too.
 - `run_evtag.C` hands the file list to the `TaskManager` as it is, so it follows AnalysisTree's rules (no comments or blank lines).
 - `NearEvents` doesn't check the file's tags against the config; only the tag given by the user is checked (`ParseTag`).
