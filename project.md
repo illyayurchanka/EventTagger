@@ -34,7 +34,7 @@ Reading back: `ParseTag` / `Bins` / `DecodeBin` turn a tag into value intervals;
 | `src/task/` | `libEventTagTask`: `EventTagTask` and `EventDistanceTask`, `AnalysisTree::Task`s (optional, `EVENTTAGGER_BUILD_TASK`) |
 | `src/apps/` | the executables `EventTagCodec`, `EventTagFilter`, `EventTagViz`, and their shared `EventTagArgs` command-line helper |
 | `macro/` | `run_evtag.C` runs `EventTagTask`, `run_evdistance.C` runs `EventTagTask` + `EventDistanceTask` through the `TaskManager` |
-| `tests/` | doctest suites, one folder per feature, plus `tests/common/` helpers that write small AnalysisTree files |
+| `tests/` | pytest suites, one `test_<feature>.py` per feature; `support.py` loads the library through PyROOT and writes small AnalysisTree files |
 | `validation/` | end-to-end check of encoder output against the AnalysisTree input on the example data |
 | `cmake/` | the installed CMake package and `evtag_env.sh` |
 
