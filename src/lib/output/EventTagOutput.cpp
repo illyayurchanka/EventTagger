@@ -27,7 +27,16 @@ void CheckTagFilePaths(const std::string& out_dir, const std::vector<std::string
   }
 }
 
-TagFileWriter::~TagFileWriter() { Close(); }
+TagFileWriter::~TagFileWriter() {
+  if (!file_) return;
+  const std::string path = path_;
+  TDirectory::TContext keep_dir;
+  file_->Close();
+  file_.reset();
+  tree_ = nullptr;
+  std::error_code ec;
+  fs::remove(path, ec);
+}
 
 void TagFileWriter::Open(const std::string& path) {
   Close();

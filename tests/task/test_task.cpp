@@ -82,6 +82,13 @@ class TagConsumer : public AnalysisTree::Task {
   AnalysisTree::Particles* fParticles{nullptr};
 };
 
+class Thrower : public AnalysisTree::Task {
+ public:
+  void Init() override {}
+  void Exec() override { throw std::runtime_error("no room left"); }
+  void Finish() override {}
+};
+
 void RunJob(const std::vector<AnalysisTree::Task*>& tasks, const std::string& filelist, long long from = 0, long long n = -1) {
   auto* man = AnalysisTree::TaskManager::GetInstance();
   man->SetOwnsTasks(false);
@@ -95,6 +102,22 @@ void RunJob(const std::vector<AnalysisTree::Task*>& tasks, const std::string& fi
   } catch (...) {
     man->Finish();
     man->ClearTasks();
+    throw;
+  }
+  man->ClearTasks();
+}
+
+void RunJobWithoutFinish(const std::vector<AnalysisTree::Task*>& tasks, const std::string& filelist) {
+  auto* man = AnalysisTree::TaskManager::GetInstance();
+  man->SetOwnsTasks(false);
+  man->ClearTasks();
+  for (auto* t : tasks) man->AddTask(t);
+  try {
+    man->Init({filelist}, {"rTree"});
+    man->Run();
+  } catch (...) {
+    man->ClearTasks();
+    man->Finish();
     throw;
   }
   man->ClearTasks();
@@ -154,6 +177,16 @@ TEST_CASE("a consumer before EventTagTask sees the previous tag") {
   CHECK(seen.tags == previous);
   CHECK(seen.null_particles == 0);
   CHECK(seen.channels == std::vector<std::size_t>(8, 1));
+}
+
+TEST_CASE("an exception from another task's Exec leaves no tag file") {
+  const Sample s = OneFile("thrower");
+  {
+    EventTagTask task(Yaml("thrower", s.dir + "/out"));
+    Thrower thrower;
+    CHECK_THROWS_WITH(RunJobWithoutFinish({&task, &thrower}, s.filelist), doctest::Contains("no room left"));
+  }
+  CHECK_FALSE(fs::exists(TagFilePath(s.dir + "/out", s.input)));
 }
 
 TEST_CASE("three files: one tag file each, right counts, no shift, same as EncodeFile") {
