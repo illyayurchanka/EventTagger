@@ -56,17 +56,17 @@ TEST_CASE("comments are ignored everywhere") {
 }
 
 TEST_CASE("tags list is required") {
-  CHECK_CONFIG_ERROR("tags_missing", "input: {tree: rTree}\n", "no 'tags' list");
-  CHECK_CONFIG_ERROR("tags_empty", "tags: []\n", "no 'tags' list");
-  CHECK_CONFIG_ERROR("tags_map", "tags: {branch: SimEventHeader, field: b}\n", "no 'tags' list");
-  CHECK_CONFIG_ERROR("tags_scalar", "tags: b\n", "no 'tags' list");
+  CHECK_CONFIG_ERROR("tags_missing", "input: {tree: rTree}\n", "needs 'tags'");
+  CHECK_CONFIG_ERROR("tags_empty", "input: {tree: rTree}\ntags: []\n", "tags: needs at least one tag");
+  CHECK_CONFIG_ERROR("tags_map", "input: {tree: rTree}\ntags: {branch: SimEventHeader, field: b}\n", "tags: expected a list");
+  CHECK_CONFIG_ERROR("tags_scalar", "input: {tree: rTree}\ntags: b\n", "tags: expected a list");
 }
 
-TEST_CASE("every tag entry is a map with branch and field") {
-  CHECK_CONFIG_ERROR("entry_scalar", "input: {tree: rTree}\ntags:\n  - b\n", "must be a map");
-  CHECK_CONFIG_ERROR("entry_list", "input: {tree: rTree}\ntags:\n  - [SimEventHeader, b]\n", "must be a map");
-  CHECK_CONFIG_ERROR("no_branch", "input: {tree: rTree}\ntags:\n  - {field: b, edges: [0, 1]}\n", "needs branch and field");
-  CHECK_CONFIG_ERROR("no_field", "input: {tree: rTree}\ntags:\n  - {branch: SimEventHeader, edges: [0, 1]}\n", "needs branch and field");
+TEST_CASE("every tag entry is a map with branch and field, named by name, field or position") {
+  CHECK_CONFIG_ERROR("entry_scalar", "input: {tree: rTree}\ntags:\n  - b\n", "tags[0]: expected a map {name, branch, field, edges, range, width} (line 3");
+  CHECK_CONFIG_ERROR("entry_list", "input: {tree: rTree}\ntags:\n  - [SimEventHeader, b]\n", "tags[0]: expected a map");
+  CHECK_CONFIG_ERROR("no_branch", "input: {tree: rTree}\ntags:\n  - {field: b, edges: [0, 1]}\n", "tag 'b': needs 'branch'");
+  CHECK_CONFIG_ERROR("no_field", "input: {tree: rTree}\ntags:\n  - {branch: SimEventHeader, edges: [0, 1]}\n", "tags[0]: needs 'field'");
 }
 
 TEST_CASE("unknown keys and duplicate names are errors") {
@@ -84,7 +84,7 @@ TEST_CASE("unknown keys and duplicate names are errors") {
 }
 
 TEST_CASE("a tag needs edges or range") {
-  CHECK_CONFIG_ERROR("no_binning", OneTag("name: imp"), "tag 'imp' needs sorted edges or range + width");
+  CHECK_CONFIG_ERROR("no_binning", OneTag("name: imp"), "tag 'imp': needs 'edges', or 'range' and 'width'");
 }
 
 TEST_CASE("missing file and broken YAML name the path") {
@@ -149,17 +149,18 @@ TEST_CASE("range and width give exact edges") {
 
 TEST_CASE("bad range or width is an error") {
   CHECK_CONFIG_ERROR("range_uneven", OneTag("name: imp, range: [0, 10], width: 3"),
-                     "tag 'imp': width 3.000000 does not divide the range evenly");
-  CHECK_CONFIG_ERROR("range_uneven_decimal", OneTag("range: [0, 1], width: 0.3"), "does not divide the range evenly");
-  const char* const needs = "needs range: [lo, hi] with hi > lo and width > 0";
-  CHECK_CONFIG_ERROR("range_equal", OneTag("range: [2, 2], width: 1"), needs);
-  CHECK_CONFIG_ERROR("range_reversed", OneTag("range: [3, 1], width: 1"), needs);
-  CHECK_CONFIG_ERROR("width_zero", OneTag("range: [0, 1], width: 0"), needs);
-  CHECK_CONFIG_ERROR("width_negative", OneTag("range: [0, 1], width: -0.5"), needs);
-  CHECK_CONFIG_ERROR("width_missing", OneTag("range: [0, 1]"), needs);
-  CHECK_CONFIG_ERROR("range_one", OneTag("range: [1], width: 1"), needs);
-  CHECK_CONFIG_ERROR("range_three", OneTag("range: [0, 1, 2], width: 1"), needs);
-  CHECK_CONFIG_ERROR("range_empty", OneTag("range: [], width: 1"), needs);
+                     "tag 'imp'.width: 3 does not divide [0, 10] evenly");
+  CHECK_CONFIG_ERROR("range_uneven_decimal", OneTag("range: [0, 1], width: 0.3"), "width: 0.3 does not divide [0, 1] evenly");
+  const char* const bad_range = "tag 'b'.range: expected [lo, hi] with finite lo < hi";
+  const char* const bad_width = "tag 'b'.width: expected a finite number > 0";
+  CHECK_CONFIG_ERROR("range_equal", OneTag("range: [2, 2], width: 1"), bad_range);
+  CHECK_CONFIG_ERROR("range_reversed", OneTag("range: [3, 1], width: 1"), bad_range);
+  CHECK_CONFIG_ERROR("width_zero", OneTag("range: [0, 1], width: 0"), bad_width);
+  CHECK_CONFIG_ERROR("width_negative", OneTag("range: [0, 1], width: -0.5"), bad_width);
+  CHECK_CONFIG_ERROR("width_missing", OneTag("range: [0, 1]"), "tag 'b': needs 'width'");
+  CHECK_CONFIG_ERROR("range_one", OneTag("range: [1], width: 1"), bad_range);
+  CHECK_CONFIG_ERROR("range_three", OneTag("range: [0, 1, 2], width: 1"), bad_range);
+  CHECK_CONFIG_ERROR("range_empty", OneTag("range: [], width: 1"), bad_range);
 }
 
 TEST_CASE("edges are taken as written") {
@@ -168,15 +169,14 @@ TEST_CASE("edges are taken as written") {
   CHECK(c.axes[0].edges == std::vector<double>{-3.5, 0, 0.1, 0.3, 2.75, 1000});
 }
 
-TEST_CASE("bad edges are an error") {
-  const char* const needs = "tag 'imp' needs sorted edges or range + width";
-  CHECK_CONFIG_ERROR("edges_unsorted", OneTag("name: imp, edges: [0, 2, 1]"), needs);
-  CHECK_CONFIG_ERROR("edges_duplicate", OneTag("name: imp, edges: [0, 1, 1, 2]"), needs);
-  CHECK_CONFIG_ERROR("edges_nan", OneTag("name: imp, edges: [0, .nan, 2]"), needs);
-  CHECK_CONFIG_ERROR("edges_inf", OneTag("name: imp, edges: [0, 1, .inf]"), needs);
-  CHECK_CONFIG_ERROR("edges_minus_inf", OneTag("name: imp, edges: [-.inf, 0, 1]"), needs);
-  CHECK_CONFIG_ERROR("edges_one", OneTag("name: imp, edges: [1]"), needs);
-  CHECK_CONFIG_ERROR("edges_empty", OneTag("name: imp, edges: []"), needs);
+TEST_CASE("bad edges name the edge and why") {
+  CHECK_CONFIG_ERROR("edges_unsorted", OneTag("name: imp, edges: [0, 2, 1]"), "tag 'imp'.edges: edge 2 (1) is not above edge 1 (2) (line 3");
+  CHECK_CONFIG_ERROR("edges_duplicate", OneTag("name: imp, edges: [0, 1, 1, 2]"), "tag 'imp'.edges: edge 2 (1) is not above edge 1 (1)");
+  CHECK_CONFIG_ERROR("edges_nan", OneTag("name: imp, edges: [0, .nan, 2]"), "tag 'imp'.edges: edge 1 (nan) is not finite");
+  CHECK_CONFIG_ERROR("edges_inf", OneTag("name: imp, edges: [0, 1, .inf]"), "tag 'imp'.edges: edge 2 (inf) is not finite");
+  CHECK_CONFIG_ERROR("edges_minus_inf", OneTag("name: imp, edges: [-.inf, 0, 1]"), "tag 'imp'.edges: edge 0 (-inf) is not finite");
+  CHECK_CONFIG_ERROR("edges_one", OneTag("name: imp, edges: [1]"), "tag 'imp'.edges: needs at least 2 edges");
+  CHECK_CONFIG_ERROR("edges_empty", OneTag("name: imp, edges: []"), "tag 'imp'.edges: needs at least 2 edges");
 }
 
 TEST_CASE("TagAxis::Bin puts edges in the upper bin and NaN in overflow") {
@@ -209,29 +209,31 @@ TEST_CASE("at most 9 tags") {
 TEST_CASE("at most 98 bins per tag") {
   CHECK(Load("edges_98", OneTag("edges: " + EdgeList(99))).axes.at(0).edges.size() == 99);
   CHECK_CONFIG_ERROR("edges_99", OneTag("name: imp, edges: " + EdgeList(100)),
-                     "tag 'imp' has 99 bins; at most 98 fit in a 2-digit tag");
+                     "tag 'imp'.edges: 99 bins, at most 98 fit in a 2-digit tag");
   CHECK(Load("range_98", OneTag("range: [0, 9.8], width: 0.1")).axes.at(0).edges.size() == 99);
-  CHECK_CONFIG_ERROR("range_99", OneTag("name: imp, range: [0, 99], width: 1"), "tag 'imp' has 99 bins");
+  CHECK_CONFIG_ERROR("range_99", OneTag("name: imp, range: [0, 99], width: 1"), "tag 'imp'.range: 99 bins");
 }
 
 TEST_CASE("empty values name the key") {
   const std::string tag = "\n  - {name: x, branch: SimEventHeader, field: b, edges: [0, 1]}\n";
-  CHECK_CONFIG_ERROR("null_dir", "input: {tree: rTree}\noutput:\n  dir:\ntags:" + tag, "output.dir has no value");
-  CHECK_CONFIG_ERROR("tilde_tree", "input:\n  tree: ~\ntags:" + tag, "input.tree has no value");
-  CHECK_CONFIG_ERROR("empty_tree", "input: {tree: \"\"}\ntags:" + tag, "input.tree has no value");
-  CHECK_CONFIG_ERROR("null_filelist", "input: {tree: rTree, filelist: }\ntags:" + tag, "input.filelist has no value");
-  CHECK_CONFIG_ERROR("null_output", "input: {tree: rTree}\noutput:\ntags:" + tag, "output has no value");
+  CHECK_CONFIG_ERROR("null_dir", "input: {tree: rTree}\noutput:\n  dir:\ntags:" + tag, "output.dir: no value (line 4");
+  CHECK_CONFIG_ERROR("tilde_tree", "input:\n  tree: ~\ntags:" + tag, "input.tree: no value (line 2");
+  CHECK_CONFIG_ERROR("empty_tree", "input: {tree: \"\"}\ntags:" + tag, "input.tree: no value");
+  CHECK_CONFIG_ERROR("null_filelist", "input: {tree: rTree, filelist: }\ntags:" + tag, "input.filelist: no value");
+  CHECK_CONFIG_ERROR("empty_filelist", "input: {tree: rTree, filelist: \"\"}\ntags:" + tag, "input.filelist: no value");
+  CHECK_CONFIG_ERROR("empty_dir", "input: {tree: rTree}\noutput: {dir: ''}\ntags:" + tag, "output.dir: no value");
+  CHECK_CONFIG_ERROR("null_output", "input: {tree: rTree}\noutput:\ntags:" + tag, "output: no value");
   const std::string head = "input: {tree: rTree}\ntags:\n  - {name: x, ";
-  CHECK_CONFIG_ERROR("null_branch", head + "branch: , field: b, edges: [0, 1]}\n", "tag 'x': key 'branch' has no value");
-  CHECK_CONFIG_ERROR("null_field", head + "branch: S, field: ~, edges: [0, 1]}\n", "tag 'x': key 'field' has no value");
+  CHECK_CONFIG_ERROR("null_branch", head + "branch: , field: b, edges: [0, 1]}\n", "tag 'x'.branch: no value");
+  CHECK_CONFIG_ERROR("null_field", head + "branch: S, field: ~, edges: [0, 1]}\n", "tag 'x'.field: no value");
   CHECK_CONFIG_ERROR("null_name", "input: {tree: rTree}\ntags:\n  - {name: , branch: S, field: b, edges: [0, 1]}\n",
-                     "tag 'b': key 'name' has no value");
-  CHECK_CONFIG_ERROR("empty_name", OneTag("name: \"\", edges: [0, 1]"), "tag 'b': key 'name' has no value");
-  CHECK_CONFIG_ERROR("empty_branch", head + "branch: \"\", field: b, edges: [0, 1]}\n", "tag 'x': key 'branch' has no value");
-  CHECK_CONFIG_ERROR("empty_field", head + "branch: S, field: '', edges: [0, 1]}\n", "tag 'x': key 'field' has no value");
-  CHECK_CONFIG_ERROR("null_edges", OneTag("name: x, edges: "), "tag 'x': key 'edges' has no value");
-  CHECK_CONFIG_ERROR("null_range", OneTag("name: x, range: ~, width: 1"), "tag 'x': key 'range' has no value");
-  CHECK_CONFIG_ERROR("null_width", OneTag("name: x, range: [0, 1], width: "), "tag 'x': key 'width' has no value");
+                     "tag 'b'.name: no value");
+  CHECK_CONFIG_ERROR("empty_name", OneTag("name: \"\", edges: [0, 1]"), "tag 'b'.name: no value");
+  CHECK_CONFIG_ERROR("empty_branch", head + "branch: \"\", field: b, edges: [0, 1]}\n", "tag 'x'.branch: no value");
+  CHECK_CONFIG_ERROR("empty_field", head + "branch: S, field: '', edges: [0, 1]}\n", "tag 'x'.field: no value");
+  CHECK_CONFIG_ERROR("null_edges", OneTag("name: x, edges: "), "tag 'x'.edges: no value");
+  CHECK_CONFIG_ERROR("null_range", OneTag("name: x, range: ~, width: 1"), "tag 'x'.range: no value");
+  CHECK_CONFIG_ERROR("null_width", OneTag("name: x, range: [0, 1], width: "), "tag 'x'.width: no value");
   CHECK(Load("name_default", OneTag("edges: [0, 1]")).axes.at(0).name == "b");
 }
 
@@ -250,38 +252,37 @@ TEST_CASE("unknown keys and wrong shapes outside tags are errors") {
                      "input: unknown key 'file_list' (allowed: tree, filelist)");
   CHECK_CONFIG_ERROR("output_typo", "input: {tree: rTree}\noutput: {directory: out}\n" + tags,
                      "output: unknown key 'directory' (allowed: dir)");
-  CHECK_CONFIG_ERROR("input_scalar", "input: rTree\n" + tags, "input must be a map {tree, filelist} (line 1");
-  CHECK_CONFIG_ERROR("input_list", "input: [rTree]\n" + tags, "input must be a map {tree, filelist}");
-  CHECK_CONFIG_ERROR("output_scalar", "input: {tree: rTree}\noutput: out\n" + tags, "output must be a map {dir}");
-  CHECK_CONFIG_ERROR("tree_list", "input: {tree: [a, b]}\n" + tags, "input.tree: expected a string");
+  CHECK_CONFIG_ERROR("input_scalar", "input: rTree\n" + tags, "input: expected a map {tree, filelist} (line 1");
+  CHECK_CONFIG_ERROR("input_list", "input: [rTree]\n" + tags, "input: expected a map {tree, filelist}");
+  CHECK_CONFIG_ERROR("output_scalar", "input: {tree: rTree}\noutput: out\n" + tags, "output: expected a map {dir}");
+  CHECK_CONFIG_ERROR("tree_list", "input: {tree: [a, b]}\n" + tags, "input.tree: expected text");
 }
 
 TEST_CASE("input.tree is required") {
   const std::string tags = "tags:\n  - {branch: SimEventHeader, field: b, edges: [0, 1]}\n";
-  CHECK_CONFIG_ERROR("tree_missing", tags, "input.tree is required");
-  CHECK_CONFIG_ERROR("tree_missing_with_input", "input: {filelist: f.list}\n" + tags, "input.tree is required");
+  CHECK_CONFIG_ERROR("tree_missing", tags, "input: needs 'tree'");
+  CHECK_CONFIG_ERROR("tree_missing_with_input", "input: {filelist: f.list}\n" + tags, "input: needs 'tree' (line 1");
 }
 
 TEST_CASE("bin count is checked before the edges are built") {
-  CHECK_CONFIG_ERROR("wrap", OneTag("name: imp, range: [0, 4294967301], width: 1"), "tag 'imp' has 4294967301 bins; at most 98");
-  CHECK_CONFIG_ERROR("huge", OneTag("name: imp, range: [0, 1e12], width: 1"), "tag 'imp' has 1000000000000 bins");
-  CHECK_CONFIG_ERROR("tiny", OneTag("name: imp, range: [0, 1], width: 1e-8"), "tag 'imp' has 100000000 bins");
-  CHECK_CONFIG_ERROR("just_over", OneTag("name: imp, range: [0, 9.9], width: 0.1"), "tag 'imp' has 99 bins");
+  CHECK_CONFIG_ERROR("wrap", OneTag("name: imp, range: [0, 4294967301], width: 1"), "tag 'imp'.range: 4294967301 bins, at most 98");
+  CHECK_CONFIG_ERROR("huge", OneTag("name: imp, range: [0, 1e12], width: 1"), "tag 'imp'.range: 1000000000000 bins");
+  CHECK_CONFIG_ERROR("tiny", OneTag("name: imp, range: [0, 1], width: 1e-8"), "tag 'imp'.range: 100000000 bins");
+  CHECK_CONFIG_ERROR("just_over", OneTag("name: imp, range: [0, 9.9], width: 0.1"), "tag 'imp'.range: 99 bins");
 }
 
-TEST_CASE("wrong value types name the tag, key and position") {
-  CHECK_CONFIG_ERROR("name_list", OneTag("name: [a], edges: [0, 1]"), "tag 'b': key 'name': expected a string (line 3, column");
-  CHECK_CONFIG_ERROR("edges_scalar", OneTag("name: x, edges: 5"), "tag 'x': key 'edges': expected a list of numbers (line 3");
-  CHECK_CONFIG_ERROR("edges_map", OneTag("name: x, edges: {a: 1}"), "tag 'x': key 'edges': expected a list of numbers");
-  CHECK_CONFIG_ERROR("edges_word", OneTag("name: x, edges: [0, abc]"), "tag 'x': key 'edges': 'abc' is not a number (line 3");
-  CHECK_CONFIG_ERROR("edges_nested", OneTag("name: x, edges: [[0], [1]]"), "tag 'x': key 'edges': expected a list of numbers");
-  CHECK_CONFIG_ERROR("width_list", OneTag("name: x, range: [0, 1], width: [1]"), "tag 'x': key 'width': expected a number (line 3");
-  CHECK_CONFIG_ERROR("width_word", OneTag("name: x, range: [0, 1], width: abc"), "tag 'x': key 'width': 'abc' is not a number");
-  const char* const needs = "tag 'x' needs range: [lo, hi] with hi > lo and width > 0";
-  CHECK_CONFIG_ERROR("width_nan", OneTag("name: x, range: [0, 1], width: .nan"), needs);
-  CHECK_CONFIG_ERROR("width_inf", OneTag("name: x, range: [0, 1], width: .inf"), needs);
-  CHECK_CONFIG_ERROR("range_inf", OneTag("name: x, range: [0, .inf], width: 1"), needs);
-  CHECK_CONFIG_ERROR("range_nan", OneTag("name: x, range: [.nan, 1], width: 1"), needs);
+TEST_CASE("wrong value types name the path down to the list item, and the line") {
+  CHECK_CONFIG_ERROR("name_list", OneTag("name: [a], edges: [0, 1]"), "tag 'b'.name: expected text (line 3, column");
+  CHECK_CONFIG_ERROR("edges_scalar", OneTag("name: x, edges: 5"), "tag 'x'.edges: expected a list of numbers (line 3");
+  CHECK_CONFIG_ERROR("edges_map", OneTag("name: x, edges: {a: 1}"), "tag 'x'.edges: expected a list of numbers");
+  CHECK_CONFIG_ERROR("edges_word", OneTag("name: x, edges: [0, abc]"), "tag 'x'.edges[1]: 'abc' is not a number (line 3");
+  CHECK_CONFIG_ERROR("edges_nested", OneTag("name: x, edges: [[0], [1]]"), "tag 'x'.edges[0]: expected a number");
+  CHECK_CONFIG_ERROR("width_list", OneTag("name: x, range: [0, 1], width: [1]"), "tag 'x'.width: expected a number (line 3");
+  CHECK_CONFIG_ERROR("width_word", OneTag("name: x, range: [0, 1], width: abc"), "tag 'x'.width: 'abc' is not a number");
+  CHECK_CONFIG_ERROR("width_nan", OneTag("name: x, range: [0, 1], width: .nan"), "tag 'x'.width: expected a finite number > 0");
+  CHECK_CONFIG_ERROR("width_inf", OneTag("name: x, range: [0, 1], width: .inf"), "tag 'x'.width: expected a finite number > 0");
+  CHECK_CONFIG_ERROR("range_inf", OneTag("name: x, range: [0, .inf], width: 1"), "tag 'x'.range: expected [lo, hi] with finite lo < hi");
+  CHECK_CONFIG_ERROR("range_nan", OneTag("name: x, range: [.nan, 1], width: 1"), "tag 'x'.range: expected [lo, hi] with finite lo < hi");
 }
 
 TEST_CASE("a leading ~ in output.dir and input.filelist is the home directory") {
