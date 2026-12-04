@@ -40,8 +40,7 @@ class EventTagTask : public AnalysisTree::Task {
   AnalysisTree::Chain* fChain{nullptr};  //!
   ChainFiles fFiles;  //!
   AxisHeaders fHeaders{};  //!
-  TagFileWriter fWriter;  //!
-  AxisCoverage fCoverage;  //!
+  TagFileEncoder fEncoder;  //!
   ULong64_t fTag{0};  //!
   Long64_t fEntries{0};  //!
   Int_t fWritten{0};  //!

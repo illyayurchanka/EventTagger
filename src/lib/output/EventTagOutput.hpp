@@ -12,7 +12,9 @@
 #include <TFile.h>
 #include <TTree.h>
 
+#include "codec/EventTagCodec.hpp"
 #include "config/EventTagConfig.hpp"
+#include "input/EventTagInput.hpp"
 
 constexpr const char* kTagBranch = "evtag";
 constexpr const char* kTagTree = "evTree";
@@ -88,6 +90,23 @@ struct TagFileSpec {
 };
 
 using TagFileWriter = FileWriter<TagFileSpec>;
+
+class TagFileEncoder {
+ public:
+  void Open(const Config& cfg, const std::string& path);
+  ULong64_t Add(const AxisHeaders& headers);
+  void Finish();
+  void Discard();
+
+  bool IsOpen() const { return writer_.IsOpen(); }
+  Long64_t Entries() const { return writer_.Entries(); }
+  const std::string& Path() const { return writer_.Path(); }
+
+ private:
+  const Config* cfg_{nullptr};
+  TagFileWriter writer_;
+  AxisCoverage coverage_;
+};
 
 struct EncodeResult {
   long long events{0};

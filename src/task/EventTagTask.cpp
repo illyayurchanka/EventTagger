@@ -11,8 +11,6 @@
 #include <AnalysisTree/Configuration.hpp>
 #include <AnalysisTree/TaskManager.hpp>
 
-#include "codec/EventTagCodec.hpp"
-
 using namespace AnalysisTree;
 
 namespace {
@@ -51,20 +49,19 @@ void EventTagTask::Init() {
 }
 
 void EventTagTask::CloseFile() {
-  if (!fWriter.IsOpen()) return;
+  if (!fEncoder.IsOpen()) return;
   const std::string file = fFiles.Name(fFiles.Started());
-  if (!fFiles.Complete(fWriter.Entries())) {
-    const Long64_t entry = fWriter.Entries();
-    fWriter.Discard();
+  if (!fFiles.Complete(fEncoder.Entries())) {
+    const Long64_t entry = fEncoder.Entries();
+    fEncoder.Discard();
     throw Skipped(entry, file);
   }
   try {
-    fCoverage.Check(fCfg);
+    fEncoder.Finish();
   } catch (const std::exception& e) {
-    fWriter.Discard();
+    fEncoder.Discard();
     throw std::runtime_error("EventTagTask: " + file + ": " + e.what());
   }
-  fWriter.Close();
 }
 
 void EventTagTask::StartFile() {
@@ -82,23 +79,19 @@ void EventTagTask::StartFile() {
   } catch (const std::exception& e) {
     throw std::runtime_error("EventTagTask: " + file + ": " + e.what());
   }
-  fCoverage.Reset();
-  fWriter.Open(TagFilePath(fOutputDir, file));
+  fEncoder.Open(fCfg, TagFilePath(fOutputDir, file));
   ++fWritten;
 }
 
 void EventTagTask::Exec() {
   if (fFiles.Moved()) StartFile();
-  if (fChain->GetTree()->GetReadEntry() != fWriter.Entries()) {
-    const Long64_t missing = fWriter.Entries();
+  if (fChain->GetTree()->GetReadEntry() != fEncoder.Entries()) {
+    const Long64_t missing = fEncoder.Entries();
     const std::string file = fFiles.Name(fFiles.Started());
-    fWriter.Discard();
+    fEncoder.Discard();
     throw Skipped(missing, file);
   }
-  const auto values = ReadValues(fHeaders, fCfg);
-  fCoverage.Add(fCfg, values);
-  fTag = Encode(fCfg, values);
-  fWriter.Fill(fTag);
+  fTag = fEncoder.Add(fHeaders);
   ++fEntries;
 }
 
