@@ -192,7 +192,7 @@ Reading back: `ParseTag` / `Bins` / `DecodeBin` turn a tag into value intervals;
 
 ## Rules worth knowing
 
-- Config: `input.tree` is required; unknown keys, duplicate keys and empty values are errors; tag names must be unique; edges must be sorted and finite, or given as `range` + `width` with `width` dividing the range evenly.
+- Config: `input.tree` is required; unknown keys, duplicate keys and empty values are errors; tag names must be unique; a tag gives either `edges`, sorted and finite, or `range` + `width` with `width` dividing the range evenly, and giving both is an error.
 - Edges are checked against each input: whole numbers on int/bool fields, and at least one value of each axis inside its edges per file.
 - `EventTagTask` must see every event: event cuts on it and partial runs are errors, and the incomplete tag file is deleted.
 - A tag or mask file is kept only when it was `Close()`d: a writer that is destroyed while open deletes its file, so an error in the middle of a file leaves no output behind.

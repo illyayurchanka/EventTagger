@@ -145,6 +145,7 @@ TagAxis ReadAxis(const Field& entry) {
   axis.field = tag.Need("field").Text();
   axis.name = tag.Get("name").node ? tag.Get("name").Text() : axis.field;
   if (const Field edges = tag.Get("edges"); edges.node) {
+    if (tag.Get("range").node || tag.Get("width").node) tag.Fail("needs 'edges' or 'range' and 'width', not both");
     axis.edges = edges.Numbers();
     CheckEdges(edges, axis.edges);
   } else if (tag.Get("range").node) {

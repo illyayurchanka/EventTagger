@@ -345,6 +345,16 @@ def test_wrong_value_types_name_the_path_down_to_the_list_item_and_the_line(tmp_
         read_config(tmp_path, one_tag(body))
 
 
+@pytest.mark.parametrize("body", [
+    "name: x, edges: [0, 1], range: [0, 50], width: 1",
+    "name: x, edges: [0, 1], range: [0, 50]",
+    "name: x, edges: [0, 1], width: 1",
+])
+def test_edges_together_with_range_or_width_names_the_tag_and_refuses(tmp_path, body):
+    with raises("tag 'x': needs 'edges' or 'range' and 'width', not both"):
+        read_config(tmp_path, one_tag(body))
+
+
 def test_a_leading_tilde_in_output_dir_and_input_filelist_is_the_home_directory(tmp_path):
     home = os.environ["HOME"]
     config = read_config(tmp_path, "input: {tree: rTree, filelist: ~/files.list}\noutput: {dir: ~/tagout}\ntags:\n" + ONE_TAG)
