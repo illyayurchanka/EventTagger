@@ -9,6 +9,8 @@
 #include <TFile.h>
 #include <TTree.h>
 
+#include "output/EventTagOutput.hpp"
+
 constexpr const char* kMaskBranch = "evmask";
 constexpr const char* kMaskTree = "filtTree";
 
@@ -26,26 +28,15 @@ std::vector<NearEvent> NearEvents(const std::string& tag_file, ULong64_t center,
 
 std::string MaskFilePath(const std::string& out_dir, const std::string& in_path);
 
-class MaskFileWriter {
- public:
-  MaskFileWriter() = default;
-  ~MaskFileWriter();
-  MaskFileWriter(const MaskFileWriter&) = delete;
-  MaskFileWriter& operator=(const MaskFileWriter&) = delete;
-
-  void Open(const std::string& path);
-  void Fill(bool near);
-  void Close();
-  void Discard();
-
-  bool IsOpen() const { return file_ != nullptr; }
-  Long64_t Entries() const { return tree_ ? tree_->GetEntries() : 0; }
-
- private:
-  std::unique_ptr<TFile> file_;
-  TTree* tree_{nullptr};
-  Bool_t near_{false};
-  std::string path_;
+struct MaskFileSpec {
+  using Value = Bool_t;
+  static constexpr const char* kTree = kMaskTree;
+  static constexpr const char* kBranch = kMaskBranch;
+  static constexpr const char* kLeaf = "evmask/O";
+  static constexpr const char* kTitle = "event masks";
+  static constexpr const char* kWhat = "mask";
 };
+
+using MaskFileWriter = FileWriter<MaskFileSpec>;
 
 #endif
