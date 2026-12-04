@@ -35,8 +35,7 @@ def run_job(tasks, file_list, first=0, count=-1):
     for task in tasks:
         manager.AddTask(task)
     try:
-        init_from_files = manager.Init.__overload__("const std::vector<std::string>&, const std::vector<std::string>&")
-        init_from_files([file_list], ["rTree"])
+        manager.Init([file_list], ["rTree"])
         if first == 0:
             manager.Run(count)
         else:
@@ -50,23 +49,25 @@ def run_job(tasks, file_list, first=0, count=-1):
 
 
 def event_cuts(variable, low, high):
-    cuts = AT.Cuts("ev", [AT.RangeCut(variable, low, high)])
+    cuts = AT.Cuts("ev", [AT.RangeCut(variable, low, high, "")])
     ROOT.SetOwnership(cuts, False)
     return cuts
 
 
-class Thrower(AT.Task):
-    def __init__(self):
-        super().__init__()
+if HAS_TASK:
 
-    def Init(self):
-        pass
+    class Thrower(AT.Task):
+        def __init__(self):
+            super().__init__()
 
-    def Exec(self):
-        raise RuntimeError("no room left")
+        def Init(self):
+            pass
 
-    def Finish(self):
-        pass
+        def Exec(self):
+            raise RuntimeError("no room left")
+
+        def Finish(self):
+            pass
 
 
 def run_job_without_finish(tasks, file_list):
@@ -76,8 +77,7 @@ def run_job_without_finish(tasks, file_list):
     for task in tasks:
         manager.AddTask(task)
     try:
-        init_from_files = manager.Init.__overload__("const std::vector<std::string>&, const std::vector<std::string>&")
-        init_from_files([file_list], ["rTree"])
+        manager.Init([file_list], ["rTree"])
         manager.Run()
     except Exception:
         manager.ClearTasks()
@@ -92,28 +92,31 @@ def destroy(*tasks):
     gc.collect()
 
 
-class TagConsumer(AT.Task):
-    def __init__(self, tagger):
-        super().__init__()
-        self.tagger = tagger
-        self.tags = []
-        self.channels = []
-        self.events_without_particles = 0
-        self.AddInputBranch("SimParticles")
+if HAS_TASK:
 
-    def Init(self):
-        pointer = AT.TaskManager.GetInstance().GetChain().GetPointerToBranch("SimParticles")
-        self.particles = ROOT.std.get["AnalysisTree::Particles*"](pointer)
+    class TagConsumer(AT.Task):
+        def __init__(self, tagger):
+            super().__init__()
+            self.tagger = tagger
+            self.tags = []
+            self.channels = []
+            self.events_without_particles = 0
+            self.AddInputBranch("SimParticles")
 
-    def Exec(self):
-        self.tags.append(int(self.tagger.GetTag()))
-        if not self.particles:
-            self.events_without_particles += 1
-            return
-        self.channels.append(int(self.particles.GetNumberOfChannels()))
+        def Init(self):
+            pointer = AT.TaskManager.GetInstance().GetChain().GetPointerToBranch("SimParticles")
+            self.particles = ROOT.std.get["AnalysisTree::Particles*"](pointer)
 
-    def Finish(self):
-        pass
+        def Exec(self):
+            self.tags.append(int(self.tagger.GetTag()))
+            if not self.particles:
+                self.events_without_particles += 1
+                return
+            self.channels.append(int(self.particles.GetNumberOfChannels()))
+
+        def Finish(self):
+            pass
+
 
 
 @pytest.fixture(autouse=True)
