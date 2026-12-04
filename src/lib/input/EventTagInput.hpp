@@ -3,6 +3,8 @@
 
 #include <array>
 #include <cstddef>
+#include <map>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -38,9 +40,13 @@ class TreeHeaders {
   const AxisHeaders& ByAxis() const { return by_axis_; }
 
  private:
+  struct Slot {
+    std::unique_ptr<AnalysisTree::EventHeader> header;
+    AnalysisTree::EventHeader* address{nullptr};
+  };
+
   TTree& tree_;
-  std::array<AnalysisTree::EventHeader*, kMaxAxes> owned_{};
-  std::size_t n_owned_{0};
+  std::map<std::string, Slot> slots_;
   AxisHeaders by_axis_{};
 };
 

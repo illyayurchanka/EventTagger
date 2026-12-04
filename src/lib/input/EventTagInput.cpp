@@ -80,36 +80,36 @@ void ResolveFields(Config& cfg, const AnalysisTree::Configuration& conf) {
   }
 }
 
+namespace {
+void EnableSubBranches(TTree& tree, TBranch* branch) {
+  std::vector<TBranch*> pending{branch};
+  while (!pending.empty()) {
+    TBranch* current = pending.back();
+    pending.pop_back();
+    for (auto* entry : *current->GetListOfBranches()) {
+      auto* sub = static_cast<TBranch*>(entry);
+      tree.SetBranchStatus(sub->GetName(), true);
+      pending.push_back(sub);
+    }
+  }
+}
+}
+
 TreeHeaders::TreeHeaders(TTree& tree, const Config& cfg) : tree_(tree) {
-  std::array<const std::string*, kMaxAxes> branches{};
   tree.SetBranchStatus("*", false);
   for (std::size_t k = 0; k < cfg.axes.size(); ++k) {
     const std::string& branch = cfg.axes[k].branch;
-    std::size_t slot = 0;
-    while (slot < n_owned_ && *branches[slot] != branch) ++slot;
-    if (slot == n_owned_) {
-      const std::string bname = TreeBranchName(tree, branch);
-      tree.SetBranchStatus((bname + "*").c_str(), true);
-      if (bname.back() != '.') {
-        auto enable = [&](auto& self, TBranch* b) -> void {
-          for (auto* o : *b->GetListOfBranches()) {
-            auto* sub = static_cast<TBranch*>(o);
-            tree.SetBranchStatus(sub->GetName(), true);
-            self(self, sub);
-          }
-        };
-        enable(enable, tree.GetBranch(bname.c_str()));
-      }
-      branches[slot] = &branch;
-      owned_[slot] = new AnalysisTree::EventHeader;
-      ++n_owned_;
-      tree.SetBranchAddress(bname.c_str(), &owned_[slot]);
+    auto [it, added] = slots_.try_emplace(branch);
+    if (added) {
+      const std::string name = TreeBranchName(tree, branch);
+      tree.SetBranchStatus((name + "*").c_str(), true);
+      if (name.back() != '.') EnableSubBranches(tree, tree.GetBranch(name.c_str()));
+      it->second.header = std::make_unique<AnalysisTree::EventHeader>();
+      it->second.address = it->second.header.get();
+      tree.SetBranchAddress(name.c_str(), &it->second.address);
     }
-    by_axis_[k] = owned_[slot];
+    by_axis_[k] = it->second.header.get();
   }
 }
 
-TreeHeaders::~TreeHeaders() {
-  tree_.ResetBranchAddresses();
-  for (std::size_t i = 0; i < n_owned_; ++i) delete owned_[i];
-}
+TreeHeaders::~TreeHeaders() { tree_.ResetBranchAddresses(); }
