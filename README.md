@@ -12,6 +12,19 @@ cmake -S . -B build          # -DAnalysisTree_DIR=/my/at/install/lib/cmake/Analy
 cmake --build build -j
 ```
 
+## Tests
+
+The tests are Python (pytest) and call the C++ library through PyROOT, so they need the Python that ROOT was built for, plus pytest. Make that environment once, before configuring:
+
+```bash
+uv venv --system-site-packages --python $(which python3) .venv
+uv pip install pytest
+```
+
+Without a `.venv`, cmake uses `python3`; it stops with a hint if that Python can't import ROOT and pytest. If uv answers "Broken Python installation" (Homebrew Python on macOS 26.2 links an old system `libexpat`), put `DYLD_LIBRARY_PATH=/opt/homebrew/opt/expat/lib` in front of both uv commands.
+
+Then run them all with `ctest --test-dir build --output-on-failure`, or one file with `cd tests && ../.venv/bin/python -m pytest test_config.py`. To use another Python, pass `-DEVENTTAGGER_PYTHON=/path/to/python` to cmake.
+
 Options: `-DEVENTTAGGER_BUILD_TASK=OFF` (no `EventTagTask`), `-DEVENTTAGGER_BUILD_APPS=OFF` (library only), `-DEVENTTAGGER_TESTS=OFF`.
 
 ## Config
