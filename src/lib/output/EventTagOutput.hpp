@@ -1,11 +1,14 @@
 #ifndef EVENTTAGGER_EVENTTAGOUTPUT_HPP
 #define EVENTTAGGER_EVENTTAGOUTPUT_HPP
 
+#include <filesystem>
 #include <memory>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
 #include <RtypesCore.h>
+#include <TDirectory.h>
 #include <TFile.h>
 #include <TTree.h>
 
@@ -17,16 +20,52 @@ constexpr const char* kTagTree = "evTree";
 std::string TagFilePath(const std::string& out_dir, const std::string& in_path);
 void CheckTagFilePaths(const std::string& out_dir, const std::vector<std::string>& in_paths);
 
-class TagFileWriter {
+template <typename Spec>
+class FileWriter {
  public:
-  TagFileWriter() = default;
-  ~TagFileWriter();
-  TagFileWriter(const TagFileWriter&) = delete;
-  TagFileWriter& operator=(const TagFileWriter&) = delete;
+  FileWriter() = default;
+  ~FileWriter() { Discard(); }
+  FileWriter(const FileWriter&) = delete;
+  FileWriter& operator=(const FileWriter&) = delete;
 
-  void Open(const std::string& path);
-  void Fill(ULong64_t tag);
-  void Close();
+  void Open(const std::string& path) {
+    Close();
+    TDirectory::TContext keep_dir;
+    file_.reset(TFile::Open(path.c_str(), "RECREATE"));
+    if (!file_ || file_->IsZombie()) {
+      file_.reset();
+      throw std::runtime_error("cannot create " + path);
+    }
+    file_->cd();
+    tree_ = new TTree(Spec::kTree, Spec::kTitle);
+    tree_->Branch(Spec::kBranch, &value_, Spec::kLeaf);
+    path_ = path;
+  }
+
+  void Fill(typename Spec::Value value) {
+    if (!tree_)
+      throw std::runtime_error("cannot write " + std::string(Spec::kWhat) + ": no " + Spec::kWhat + " file is open");
+    value_ = value;
+    if (tree_->Fill() < 0) throw std::runtime_error("cannot write to " + path_);
+  }
+
+  void Close() {
+    if (!file_) return;
+    TDirectory::TContext keep_dir;
+    file_->cd();
+    tree_->Write("", TObject::kOverwrite);
+    file_->Close();
+    file_.reset();
+    tree_ = nullptr;
+  }
+
+  void Discard() {
+    if (!file_) return;
+    file_->Close();
+    file_.reset();
+    tree_ = nullptr;
+    std::filesystem::remove(path_);
+  }
 
   bool IsOpen() const { return file_ != nullptr; }
   Long64_t Entries() const { return tree_ ? tree_->GetEntries() : 0; }
@@ -35,9 +74,20 @@ class TagFileWriter {
  private:
   std::unique_ptr<TFile> file_;
   TTree* tree_{nullptr};
-  ULong64_t tag_{0};
+  typename Spec::Value value_{};
   std::string path_;
 };
+
+struct TagFileSpec {
+  using Value = ULong64_t;
+  static constexpr const char* kTree = kTagTree;
+  static constexpr const char* kBranch = kTagBranch;
+  static constexpr const char* kLeaf = "evtag/l";
+  static constexpr const char* kTitle = "event tags";
+  static constexpr const char* kWhat = "tag";
+};
+
+using TagFileWriter = FileWriter<TagFileSpec>;
 
 struct EncodeResult {
   long long events{0};

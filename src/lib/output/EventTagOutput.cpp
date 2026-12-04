@@ -5,8 +5,6 @@
 #include <stdexcept>
 #include <string>
 
-#include <TDirectory.h>
-
 #include <AnalysisTree/Configuration.hpp>
 
 #include "codec/EventTagCodec.hpp"
@@ -25,47 +23,6 @@ void CheckTagFilePaths(const std::string& out_dir, const std::vector<std::string
     const auto [it, added] = owner.emplace(out, in);
     if (!added) throw std::runtime_error("inputs " + it->second + " and " + in + " would both write " + out);
   }
-}
-
-TagFileWriter::~TagFileWriter() {
-  if (!file_) return;
-  const std::string path = path_;
-  TDirectory::TContext keep_dir;
-  file_->Close();
-  file_.reset();
-  tree_ = nullptr;
-  std::error_code ec;
-  fs::remove(path, ec);
-}
-
-void TagFileWriter::Open(const std::string& path) {
-  Close();
-  TDirectory::TContext keep_dir;
-  file_.reset(TFile::Open(path.c_str(), "RECREATE"));
-  if (!file_ || file_->IsZombie()) {
-    file_.reset();
-    throw std::runtime_error("cannot create " + path);
-  }
-  file_->cd();
-  tree_ = new TTree(kTagTree, "event tags");
-  tree_->Branch(kTagBranch, &tag_, "evtag/l");
-  path_ = path;
-}
-
-void TagFileWriter::Fill(ULong64_t tag) {
-  if (!tree_) throw std::runtime_error("cannot write tag: no tag file is open");
-  tag_ = tag;
-  if (tree_->Fill() < 0) throw std::runtime_error("cannot write to " + path_);
-}
-
-void TagFileWriter::Close() {
-  if (!file_) return;
-  TDirectory::TContext keep_dir;
-  file_->cd();
-  tree_->Write("", TObject::kOverwrite);
-  file_->Close();
-  file_.reset();
-  tree_ = nullptr;
 }
 
 EncodeResult EncodeFile(const std::string& in_path, const Config& cfg, const std::string& out_dir) {
