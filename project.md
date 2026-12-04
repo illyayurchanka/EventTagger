@@ -31,7 +31,7 @@ Reading back: `ParseTag` / `Bins` / `DecodeBin` turn a tag into value intervals;
 | Folder | What it is |
 |---|---|
 | `src/lib/` | `libEventTag`: everything below except the task and the apps; needs ROOT, AnalysisTreeBase, yaml-cpp |
-| `src/task/` | `libEventTagTask`: `EventTagTask` and `EventDistanceTask`, `AnalysisTree::Task`s (optional, `EVENTTAGGER_BUILD_TASK`) |
+| `src/task/` | `libEventTagTask`: `EventTagTask` and `EventDistanceTask`, `AnalysisTree::Task`s, and their shared `ChainFiles` helper (optional, `EVENTTAGGER_BUILD_TASK`) |
 | `src/apps/` | the executables `EventTagCodec`, `EventTagFilter`, `EventTagViz`, and their shared `EventTagArgs` command-line helper |
 | `macro/` | `run_evtag.C` runs `EventTagTask`, `run_evdistance.C` runs `EventTagTask` + `EventDistanceTask` through the `TaskManager` |
 | `tests/` | pytest suites, one `test_<feature>.py` per feature; `support.py` loads the library through PyROOT and writes small AnalysisTree files |
@@ -59,7 +59,7 @@ Reading back: `ParseTag` / `Bins` / `DecodeBin` turn a tag into value intervals;
 - `Field::Value` (internal) rejects an empty value or the wrong YAML kind.
 - `Field::Map(allowed)` checks a map's keys: unknown and duplicate keys are errors.
 - `Field::List`, `Text`, `Number`, `Numbers` read a list, a string, one number or a list of numbers.
-- `Show` (internal) prints a number for an error message.
+- `Show(v, fixed)` prints a number the way the error messages want it: 15 significant digits, or no decimals when `fixed`.
 - `Section` (internal) returns the `input:` or `output:` map, or an empty one when absent.
 - `Home` (internal) replaces a leading `~` with `$HOME`.
 - `TooManyBins` (internal) throws the "more than 98 bins" error.
@@ -74,17 +74,18 @@ Reading back: `ParseTag` / `Bins` / `DecodeBin` turn a tag into value intervals;
 - `FindTree(file, name)` returns the named tree from a file or throws.
 - `TreeBranchName(tree, branch)` returns the branch's name in the tree, with or without the trailing dot.
 - `ResolveFields(cfg, conf)` looks up each axis's branch and field in the file's `Configuration`, stores their type and id, and rejects fractional edges on int/bool fields.
-- `CheckWholeEdges` (internal) throws if an int or bool field has an edge that isn't a whole number.
+- `CheckWholeEdges` (internal) throws, naming `tag 'x'.edges`, if an int or bool field has an edge that isn't a whole number.
 - `ReadField(header, axis)` reads one field value from an event header as a `double`.
 - `ReadValues(headers, cfg)` reads the values of all axes for the current event.
-- `TreeHeaders` connects one `EventHeader` per needed branch to a tree, enables only those branches, and gives the header of each axis (`ByAxis`); it releases them on destruction.
+- `TreeHeaders(tree, cfg)` connects one `EventHeader` per needed branch to a tree, enables only those branches, and gives the header of each axis (`ByAxis`); it owns the headers in a map keyed by branch name and releases them on destruction.
+- `EnableSubBranches` (internal) turns on every branch below a branch, so nested fields are read too.
 
 ### `codec/EventTagCodec` — values ⇄ tag
 
 - `Encode(cfg, values)` turns the axis values of one event into its tag.
 - `AxisCoverage::Reset()` forgets everything seen so far.
 - `AxisCoverage::Add(cfg, values)` records for each axis whether a value fell inside the edges, and the smallest and largest finite value.
-- `AxisCoverage::Check(cfg)` throws if any axis had no value inside its edges, giving the values' span.
+- `AxisCoverage::Check(cfg)` throws, naming `tag 'x'.edges`, if any axis had no value inside its edges, giving the values' span.
 - `DecodedBin` holds one decoded bin: the axis, the index, its interval, and whether it is underflow or overflow.
 - `DecodeBin(axis, bin)` turns a bin index into its value interval.
 - `Describe(decoded)` writes a decoded bin as text, e.g. `6 <= b < 8  (bin 4 of 8)`.
@@ -96,46 +97,59 @@ Reading back: `ParseTag` / `Bins` / `DecodeBin` turn a tag into value intervals;
 
 ### `output/EventTagOutput` — the tag file
 
-- `kTagBranch` is the branch name `evtag`.
+- `kTagBranch` is the branch name `evtag`, `kTagTree` the tree name `evTree`.
 - `TagFilePath(out_dir, input)` returns `<out_dir>/evtag.<input file name>`.
 - `CheckTagFilePaths(out_dir, inputs)` throws if two inputs would write the same tag file.
-- `TagFileWriter::Open(path)` creates the tag file with its `evTree` tree and `evtag` branch.
-- `TagFileWriter::Fill(tag)` writes one entry.
-- `TagFileWriter::Close()` writes the tree and closes the file (also done by the destructor).
-- `TagFileWriter::IsOpen`, `Entries`, `Path` report whether a file is open, how many entries it has and where it is.
-- `EncodeFile(input, cfg, out_dir)` tags every event of one input file into its tag file, checks that each axis has a value inside its edges, and returns the event count and output path.
+- `FileWriter<Spec>` writes one ROOT file with one tree and one branch, named and typed by `Spec`; `TagFileSpec` and `MaskFileSpec` are the two uses.
+- `FileWriter::Open(path)` creates the file and its tree and branch, keeping the file it had open before.
+- `FileWriter::Fill(value)` writes one entry.
+- `FileWriter::Close()` writes the tree and closes the file, so the file is kept.
+- `FileWriter::Discard()` closes the file and deletes it; the destructor does the same, so only a `Close()`d file stays on disk.
+- `FileWriter::IsOpen`, `Entries`, `Path` report whether a file is open, how many entries it has and where it is.
+- `TagFileWriter` is `FileWriter<TagFileSpec>`: `evTree` with branch `evtag` (`ULong64_t`).
+- `TagFileEncoder::Open(cfg, path)` starts a tag file for `cfg` and forgets the coverage of the previous one.
+- `TagFileEncoder::Add(headers)` reads the axes' values of the current event, records their coverage, encodes the tag and writes it.
+- `TagFileEncoder::Finish()` throws if any axis had no value inside its edges, and otherwise closes the tag file.
+- `TagFileEncoder::Discard()`, `IsOpen`, `Entries`, `Path` discard the file or report on it.
+- `EncodeFile(input, cfg, out_dir)` tags every event of one input file through a `TagFileEncoder`, so a coverage error leaves no tag file, and returns the event count and output path.
 
 ### `distance/EventTagDistance` — tags near a tag
 
 - `TagDistance2(a, b)` returns the squared Euclidean distance between two tags in bin indices.
 - `WithinDistance(tag, center, max_distance)` is true when the squared distance is at most `max_distance²`.
-- `CheckDistance(max_distance)` rejects a negative or non-finite distance.
+- `CheckDistance(max_distance)` rejects a negative or non-finite distance, printing the number as the config reader does.
 - `NearEvent` holds one found event: entry number, tag and squared distance.
 - `NearEvents(tag_file, center, max_distance)` returns the events of a tag file within `max_distance` of `center`, in file order.
 - `MaskFilePath(out_dir, input)` returns `<out_dir>/evmask.<input file name>`.
-- `MaskFileWriter::Open(path)` creates the mask file with its `filtTree` tree and `evmask` branch.
-- `MaskFileWriter::Fill(near)` writes one entry.
-- `MaskFileWriter::Close()` writes the tree and closes the file.
-- `MaskFileWriter::Discard()` closes and deletes the file; the destructor does the same, so only a closed mask is kept.
-- `MaskFileWriter::IsOpen`, `Entries` report whether a file is open and how many entries it has.
+- `MaskFileSpec` names and types the mask file: `filtTree` with branch `evmask` (`Bool_t`).
+- `MaskFileWriter` is `FileWriter<MaskFileSpec>`, with `evmask`/`O` as its leaflist; see the writer above.
+
+## Task helper (`src/task/ChainFiles`)
+
+`ChainFiles` is the per-file bookkeeping both tasks share: which files the chain has, how many events each holds, which one is being written and whether it got them all.
+
+- `ChainFiles(chain)` takes the `TaskManager`'s chain; `Count()` returns its number of files.
+- `Name(tree)` returns the path of the chain's `tree`-th file.
+- `Entries(tree)` returns the number of events in the chain's `tree`-th file.
+- `Moved()` is true when the chain has moved to a file that was not started yet.
+- `Started()` returns that file, `Start()` marks the current one as started.
+- `Complete(written)` is true when a file got as many entries as the input has.
+- `WriteEmpty<Writer>(path)` writes a 0-entry file through `Writer` for every input without events, and returns how many it wrote.
 
 ## Task (`src/task/EventTagTask`)
 
 `EventTagTask` does `EncodeFile`'s job inside an AnalysisTree `TaskManager` job, so tagging can run in the same event loop as other tasks; it writes the same tag files.
 
 - `EventTagTask(yaml_cfg)` reads the config and registers the axes' branches as input branches.
-- `Init()` checks the output dir, creates it, gets the chain from the `TaskManager`, checks that no two inputs write the same tag file, and connects the axes' event headers.
+- `Init()` checks the output dir, creates it, gets the chain from the `TaskManager` into `ChainFiles`, checks that no two inputs write the same tag file, and connects the axes' event headers.
 - `Exec()` starts a new tag file when the chain moves to the next input, checks that no event was skipped, and writes the current event's tag.
 - `Finish()` closes the last tag file, writes 0-entry tag files for empty inputs, and prints a summary.
 - `SetOutputDir(path)` overrides `output.dir`.
 - `GetConfig()`, `GetOutputDir()` return the config and output dir.
 - `GetTag()` returns the current event's tag, for tasks that run after it.
-- `StartFile()` (private) closes the previous tag file, re-resolves the fields from the new file's `Configuration`, and opens its tag file.
-- `CloseFile()` (private) checks that the tag file got every event of its input and that each axis had a value inside its edges, then closes it.
-- `DiscardFile()` (private) closes and deletes an incomplete tag file.
+- `StartFile()` (private) closes the previous tag file, re-resolves the fields from the new file's `Configuration`, and opens its tag file with a `TagFileEncoder`.
+- `CloseFile()` (private) checks that the tag file got every event of its input, then finishes the encoder, which checks the axes' coverage; either error deletes the file.
 - `WriteEmptyFiles()` (private) writes a 0-entry tag file for every input without events.
-- `FileName(tree)` (private) returns the path of the chain's `tree`-th file.
-- `FileEntries(tree)` (private) returns the number of events in the chain's `tree`-th file.
 - `Skipped` (internal) builds the "EventTagTask must see every event" error.
 
 ## Task (`src/task/EventDistanceTask`)
@@ -143,7 +157,7 @@ Reading back: `ParseTag` / `Bins` / `DecodeBin` turn a tag into value intervals;
 `EventDistanceTask` runs right after an `EventTagTask` in the same `TaskManager` job and writes, per input, a mask of the events whose tag is within a distance of a given tag.
 
 - `EventDistanceTask(tagger, center_tag, max_distance)` parses the center tag with the tagger's config and checks the distance.
-- `Init()` checks that the tagger is in the `TaskManager` before it and that it has no event cuts, then takes the tagger's output dir and the chain.
+- `Init()` checks that the tagger is in the `TaskManager` before it and that it has no event cuts, then takes the tagger's output dir and the chain into `ChainFiles`.
 - `Exec()` starts a new mask file when the chain moves to the next input and writes whether the tagger's current tag is within the distance.
 - `Finish()` closes the last mask, writes 0-entry masks for empty inputs, and prints how many events are within the distance.
 - `GetCenter()`, `GetMaxDistance()` return the center tag and the distance.
@@ -152,7 +166,6 @@ Reading back: `ParseTag` / `Bins` / `DecodeBin` turn a tag into value intervals;
 - `StartFile()` (private) closes the previous mask and opens the new input's mask file.
 - `CloseFile()` (private) keeps the mask only if it got every event and the tagger kept that input's tag file, otherwise deletes it.
 - `WriteEmptyFiles()` (private) writes a 0-entry mask for every input without events.
-- `FileName(tree)`, `FileEntries(tree)` (private) return the path and event count of the chain's `tree`-th file.
 
 ## Apps (`src/apps/`)
 
@@ -182,6 +195,7 @@ Reading back: `ParseTag` / `Bins` / `DecodeBin` turn a tag into value intervals;
 - Config: `input.tree` is required; unknown keys, duplicate keys and empty values are errors; tag names must be unique; edges must be sorted and finite, or given as `range` + `width` with `width` dividing the range evenly.
 - Edges are checked against each input: whole numbers on int/bool fields, and at least one value of each axis inside its edges per file.
 - `EventTagTask` must see every event: event cuts on it and partial runs are errors, and the incomplete tag file is deleted.
+- A tag or mask file is kept only when it was `Close()`d: a writer that is destroyed while open deletes its file, so an error in the middle of a file leaves no output behind.
 - A mask exists only next to a kept tag file: when the tagger rejects or cuts short a file, its mask is deleted too.
 - `run_evtag.C` hands the file list to the `TaskManager` as it is, so it follows AnalysisTree's rules (no comments or blank lines).
 - `NearEvents` doesn't check the file's tags against the config; only the tag given by the user is checked (`ParseTag`).
