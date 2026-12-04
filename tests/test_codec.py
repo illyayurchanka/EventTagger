@@ -124,15 +124,19 @@ def check_decoded_bin(axis, bin, x):
         assert not decoded.overflow
         assert decoded.lo == -INF
         assert x < decoded.hi
-        assert "(underflow)" in text
+        assert f"{name} < {cpp.Show(decoded.hi)}  (underflow)" == text
     elif decoded.overflow:
         assert decoded.hi == INF
         assert math.isnan(x) or x >= decoded.lo
-        assert "(overflow or NaN)" in text
+        assert f"{name} >= {cpp.Show(decoded.lo)}  (overflow or NaN)" == text
     else:
         assert decoded.lo <= x < decoded.hi
-        assert f"(bin {decoded.bin} of {n})" in text
-        assert f" <= {name} < " in text
+        assert f"{cpp.Show(decoded.lo)} <= {name} < {cpp.Show(decoded.hi)}  (bin {decoded.bin} of {n})" == text
+
+
+def test_describe_prints_the_edges_with_the_precision_the_config_reader_prints():
+    axis = make_axis("x", [1.0000001, 1.0000002, 1.0000003])
+    assert str(cpp.Describe(cpp.DecodeBin(axis, 1))) == "1.0000001 <= x < 1.0000002  (bin 1 of 2)"
 
 
 def test_random_values_survive_encode_format_tag_parse_tag_bins_and_decode_bin():

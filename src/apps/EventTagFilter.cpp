@@ -36,7 +36,7 @@ int main(int argc, char** argv) {
         ++passing;
       }
     }
-    std::cerr << passing << " events within distance " << max_distance << " of " << tag_text << "\n";
+    std::cerr << passing << " events within distance " << Show(max_distance) << " of " << tag_text << "\n";
     return 0;
   });
 }

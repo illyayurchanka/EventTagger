@@ -78,6 +78,6 @@ void EventDistanceTask::Finish() {
   CloseFile();
   WriteEmptyFiles();
   fChain = nullptr;
-  std::cout << "EventDistanceTask: " << fNearEntries << " of " << fEntries << " events within distance " << fMaxDistance
+  std::cout << "EventDistanceTask: " << fNearEntries << " of " << fEntries << " events within distance " << Show(fMaxDistance)
             << " of " << fCenterText << ", masks in " << fWritten << " files in " << fOutputDir << "\n";
 }

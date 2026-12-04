@@ -61,8 +61,8 @@ DecodedBin DecodeBin(const TagAxis& axis, int bin) {
 std::string Describe(const DecodedBin& d) {
   std::ostringstream os;
   const std::string& name = d.axis->name;
-  if (d.underflow) os << name << " < " << d.hi << "  (underflow)";
-  else if (d.overflow) os << name << " >= " << d.lo << "  (overflow or NaN)";
-  else os << d.lo << " <= " << name << " < " << d.hi << "  (bin " << d.bin << " of " << d.axis->edges.size() - 1 << ")";
+  if (d.underflow) os << name << " < " << Show(d.hi) << "  (underflow)";
+  else if (d.overflow) os << name << " >= " << Show(d.lo) << "  (overflow or NaN)";
+  else os << Show(d.lo) << " <= " << name << " < " << Show(d.hi) << "  (bin " << d.bin << " of " << d.axis->edges.size() - 1 << ")";
   return os.str();
 }
