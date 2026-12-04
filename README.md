@@ -46,7 +46,7 @@ tags:
 Run from the workspace folder (the one holding `EventTagger/` and `config.yaml`):
 
 ```bash
-B=EventTagger/build
+B=build
 
 # 1. Encode: one tag file per input into output.dir (evtag_out/)
 $B/EventTagCodec encode -i config.yaml
