@@ -96,7 +96,7 @@ tags:
 )"));
   const EncodeResult r = EncodeFile(in, cfg, dir);
   CHECK(r.events == 8);
-  CHECK(ReadTags(r.output, "rTree") == std::vector<ULong64_t>{1010100, 101010201, 102020101, 102020201, 403030102,
+  CHECK(ReadTags(r.output) == std::vector<ULong64_t>{1010100, 101010201, 102020101, 102020201, 403030102,
                                                               503030202, 504050103, 204050203});
 }
 

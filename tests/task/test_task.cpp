@@ -128,7 +128,7 @@ TEST_CASE("EventTagTask alone writes the hand-computed tags") {
   const Sample s = OneFile("alone");
   EventTagTask task(Yaml("alone", s.dir + "/out"));
   RunJob({&task}, s.filelist);
-  CHECK(ReadTags(TagFilePath(s.dir + "/out", s.input), "rTree") == kSampleTags);
+  CHECK(ReadTags(TagFilePath(s.dir + "/out", s.input)) == kSampleTags);
   CHECK(task.GetTag() == kSampleTags.back());
 }
 
@@ -176,13 +176,13 @@ TEST_CASE("three files: one tag file each, right counts, no shift, same as Encod
     CAPTURE(inputs[i]);
     const std::vector<ULong64_t> expected = SampleTags(slices[i].first, slices[i].second);
     const std::string tag_file = TagFilePath(out, inputs[i]);
-    const std::vector<ULong64_t> tags = ReadTags(tag_file, "rTree");
+    const std::vector<ULong64_t> tags = ReadTags(tag_file);
     CHECK(tags.size() == slices[i].second);
     CHECK(tags == expected);
     all.insert(all.end(), expected.begin(), expected.end());
 
     const EncodeResult r = EncodeFile(inputs[i], ReadConfig(cfg_path), FreshDir("task_files_encode"));
-    CHECK(ReadTags(r.output, "rTree") == tags);
+    CHECK(ReadTags(r.output) == tags);
   }
   CHECK(std::distance(fs::directory_iterator(out), fs::directory_iterator()) == 3);
   CHECK(seen.tags == all);
@@ -212,7 +212,7 @@ TEST_CASE("a file with every value of a tag out of range throws and leaves no ta
   EventTagTask task(Yaml("allout", out, kX));
   CHECK_THROWS_WITH(RunJob({&task}, WriteFileList(dir + "/files.txt", inputs)),
                     doctest::Contains((inputs[1] + ": tag 'x': every value of H.x is outside the edges [0, 3]").c_str()));
-  CHECK(ReadTags(TagFilePath(out, inputs[0]), "rTree") == std::vector<ULong64_t>{1, 2});
+  CHECK(ReadTags(TagFilePath(out, inputs[0])) == std::vector<ULong64_t>{1, 2});
   CHECK_FALSE(fs::exists(TagFilePath(out, inputs[1])));
 }
 
@@ -235,7 +235,7 @@ TEST_CASE("SetOutputDir overrides output.dir") {
   CHECK(task.GetOutputDir() == s.dir + "/from_config");
   task.SetOutputDir(s.dir + "/from_setter");
   RunJob({&task}, s.filelist);
-  CHECK(ReadTags(TagFilePath(s.dir + "/from_setter", s.input), "rTree") == kSampleTags);
+  CHECK(ReadTags(TagFilePath(s.dir + "/from_setter", s.input)) == kSampleTags);
   CHECK_FALSE(fs::exists(s.dir + "/from_config"));
 }
 
@@ -267,8 +267,8 @@ TEST_CASE("fields are looked up per file: {x,y} then {y,x} give the same tags as
   for (const auto& in : {xy, yx}) {
     CAPTURE(in);
     const EncodeResult r = EncodeFile(in, ReadConfig(cfg_path), FreshDir("task_order_encode"));
-    CHECK(ReadTags(TagFilePath(dir + "/out", in), "rTree") == ReadTags(r.output, "rTree"));
-    CHECK(ReadTags(r.output, "rTree") == std::vector<ULong64_t>{1, 2});
+    CHECK(ReadTags(TagFilePath(dir + "/out", in)) == ReadTags(r.output));
+    CHECK(ReadTags(r.output) == std::vector<ULong64_t>{1, 2});
   }
 }
 
@@ -314,7 +314,7 @@ TEST_CASE("Run(n) shorter than the input keeps complete tag files and drops the 
   EventTagTask task(Yaml("run_n", dir + "/out", kX));
   const std::string expected = "entry 1 of " + b;
   CHECK_THROWS_WITH(RunJob({&task}, WriteFileList(dir + "/files.txt", {a, b}), 0, 3), doctest::Contains(expected.c_str()));
-  CHECK(ReadTags(TagFilePath(dir + "/out", a), "rTree") == std::vector<ULong64_t>{1, 2});
+  CHECK(ReadTags(TagFilePath(dir + "/out", a)) == std::vector<ULong64_t>{1, 2});
   CHECK_FALSE(fs::exists(TagFilePath(dir + "/out", b)));
 }
 
@@ -343,17 +343,17 @@ TEST_CASE("empty input files get a tag file with 0 entries") {
   WriteTree(c, X({2.5, 2.5}));
   EventTagTask task(Yaml("empty", dir + "/out", kX));
   RunJob({&task}, WriteFileList(dir + "/files.txt", {a, empty, c}));
-  CHECK(ReadTags(TagFilePath(dir + "/out", a), "rTree") == std::vector<ULong64_t>(3, 1));
-  CHECK(ReadTags(TagFilePath(dir + "/out", empty), "rTree").empty());
-  CHECK(ReadTags(TagFilePath(dir + "/out", c), "rTree") == std::vector<ULong64_t>(2, 3));
+  CHECK(ReadTags(TagFilePath(dir + "/out", a)) == std::vector<ULong64_t>(3, 1));
+  CHECK(ReadTags(TagFilePath(dir + "/out", empty)).empty());
+  CHECK(ReadTags(TagFilePath(dir + "/out", c)) == std::vector<ULong64_t>(2, 3));
   CHECK(std::distance(fs::directory_iterator(dir + "/out"), fs::directory_iterator()) == 3);
 
   const std::string empty2 = dir + "/empty2.analysistree.root";
   WriteTree(empty2, X({}));
   EventTagTask only_empty(Yaml("only_empty", dir + "/out_empty", kX));
   RunJob({&only_empty}, WriteFileList(dir + "/files_empty.txt", {empty, empty2}));
-  CHECK(ReadTags(TagFilePath(dir + "/out_empty", empty), "rTree").empty());
-  CHECK(ReadTags(TagFilePath(dir + "/out_empty", empty2), "rTree").empty());
+  CHECK(ReadTags(TagFilePath(dir + "/out_empty", empty)).empty());
+  CHECK(ReadTags(TagFilePath(dir + "/out_empty", empty2)).empty());
 }
 
 TEST_CASE("EventDistanceTask after EventTagTask writes a mask of the events within the distance") {
@@ -362,8 +362,8 @@ TEST_CASE("EventDistanceTask after EventTagTask writes a mask of the events with
   EventDistanceTask near(tagger, "010201", 1.5);
   CHECK(near.GetCenter() == 10201);
   RunJob({&tagger, &near}, s.filelist);
-  CHECK(ReadTags(TagFilePath(s.dir + "/out", s.input), "rTree") == kSampleTags);
-  CHECK(ReadMask(MaskFilePath(s.dir + "/out", s.input), "rTree") ==
+  CHECK(ReadTags(TagFilePath(s.dir + "/out", s.input)) == kSampleTags);
+  CHECK(ReadMask(MaskFilePath(s.dir + "/out", s.input)) ==
         std::vector<bool>{true, true, true, true, false, false, false, false});
   CHECK_FALSE(near.IsNear());
 }
@@ -379,9 +379,9 @@ TEST_CASE("EventDistanceTask writes one mask per input, empty inputs included") 
   EventTagTask tagger(Yaml("distance_files", dir + "/out", kX));
   EventDistanceTask near(tagger, "02", 0.);
   RunJob({&tagger, &near}, WriteFileList(dir + "/files.txt", {a, empty, c}));
-  CHECK(ReadMask(MaskFilePath(dir + "/out", a), "rTree") == std::vector<bool>{false, true, false});
-  CHECK(ReadMask(MaskFilePath(dir + "/out", empty), "rTree").empty());
-  CHECK(ReadMask(MaskFilePath(dir + "/out", c), "rTree") == std::vector<bool>{false, false});
+  CHECK(ReadMask(MaskFilePath(dir + "/out", a)) == std::vector<bool>{false, true, false});
+  CHECK(ReadMask(MaskFilePath(dir + "/out", empty)).empty());
+  CHECK(ReadMask(MaskFilePath(dir + "/out", c)) == std::vector<bool>{false, false});
   CHECK(std::distance(fs::directory_iterator(dir + "/out"), fs::directory_iterator()) == 6);
 }
 
@@ -421,7 +421,7 @@ TEST_CASE("a file EventTagTask rejects gets no mask, the files before it keep th
     EventDistanceTask near(tagger, "01", 0.);
     CHECK_THROWS(RunJob({&tagger, &near}, WriteFileList(dir + "/files.txt", inputs)));
   }
-  CHECK(ReadMask(MaskFilePath(out, inputs[0]), "rTree") == std::vector<bool>{true, false});
+  CHECK(ReadMask(MaskFilePath(out, inputs[0])) == std::vector<bool>{true, false});
   CHECK_FALSE(fs::exists(MaskFilePath(out, inputs[1])));
   CHECK_FALSE(fs::exists(MaskFilePath(out, inputs[2])));
 }
@@ -437,7 +437,7 @@ TEST_CASE("Run(n) shorter than the input drops the partial mask") {
     EventDistanceTask near(tagger, "03", 0.);
     CHECK_THROWS(RunJob({&tagger, &near}, WriteFileList(dir + "/files.txt", {a, b}), 0, 3));
   }
-  CHECK(ReadMask(MaskFilePath(dir + "/out", a), "rTree") == std::vector<bool>{false, false});
+  CHECK(ReadMask(MaskFilePath(dir + "/out", a)) == std::vector<bool>{false, false});
   CHECK_FALSE(fs::exists(MaskFilePath(dir + "/out", b)));
 }
 
@@ -457,19 +457,19 @@ TEST_CASE("macro:setup" * doctest::skip()) {
 
 TEST_CASE("macro:check_distance" * doctest::skip()) {
   const std::string dir = std::string(ET_WORK_DIR) + "/macro";
-  CHECK(ReadTags(TagFilePath(dir + "/out_distance", dir + "/a.analysistree.root"), "rTree") == std::vector<ULong64_t>{1, 2, 3});
-  CHECK(ReadMask(MaskFilePath(dir + "/out_distance", dir + "/a.analysistree.root"), "rTree") == std::vector<bool>{true, true, false});
+  CHECK(ReadTags(TagFilePath(dir + "/out_distance", dir + "/a.analysistree.root")) == std::vector<ULong64_t>{1, 2, 3});
+  CHECK(ReadMask(MaskFilePath(dir + "/out_distance", dir + "/a.analysistree.root")) == std::vector<bool>{true, true, false});
 }
 
 TEST_CASE("macro:check_ok" * doctest::skip()) {
   const std::string dir = std::string(ET_WORK_DIR) + "/macro";
-  CHECK(ReadTags(TagFilePath(dir + "/out_ok", dir + "/a.analysistree.root"), "rTree") == std::vector<ULong64_t>{1, 2, 3});
+  CHECK(ReadTags(TagFilePath(dir + "/out_ok", dir + "/a.analysistree.root")) == std::vector<ULong64_t>{1, 2, 3});
 }
 
 TEST_CASE("macro:check_twice" * doctest::skip()) {
   const std::string dir = std::string(ET_WORK_DIR) + "/macro";
   CHECK(std::distance(fs::directory_iterator(dir + "/out_twice_a"), fs::directory_iterator()) == 1);
   CHECK(std::distance(fs::directory_iterator(dir + "/out_twice_b"), fs::directory_iterator()) == 1);
-  CHECK(ReadTags(TagFilePath(dir + "/out_twice_a", dir + "/a.analysistree.root"), "rTree") == std::vector<ULong64_t>{1, 2, 3});
-  CHECK(ReadTags(TagFilePath(dir + "/out_twice_b", dir + "/b.analysistree.root"), "rTree") == std::vector<ULong64_t>{3, 1});
+  CHECK(ReadTags(TagFilePath(dir + "/out_twice_a", dir + "/a.analysistree.root")) == std::vector<ULong64_t>{1, 2, 3});
+  CHECK(ReadTags(TagFilePath(dir + "/out_twice_b", dir + "/b.analysistree.root")) == std::vector<ULong64_t>{3, 1});
 }

@@ -29,12 +29,11 @@ void CheckDistance(double max_distance) {
     throw std::runtime_error("distance " + std::to_string(max_distance) + ": must be a number >= 0");
 }
 
-std::vector<NearEvent> NearEvents(const std::string& tag_file, const std::string& tree_name, ULong64_t center,
-                                  double max_distance) {
+std::vector<NearEvent> NearEvents(const std::string& tag_file, ULong64_t center, double max_distance) {
   std::unique_ptr<TFile> file(TFile::Open(tag_file.c_str(), "READ"));
   if (!file || file->IsZombie()) throw std::runtime_error("cannot open " + tag_file);
-  auto* tree = file->Get<TTree>(tree_name.c_str());
-  if (!tree) throw std::runtime_error("no tree '" + tree_name + "' in " + tag_file);
+  auto* tree = file->Get<TTree>(kTagTree);
+  if (!tree) throw std::runtime_error("no tree '" + std::string(kTagTree) + "' in " + tag_file);
   ULong64_t tag = 0;
   if (tree->SetBranchAddress(kTagBranch, &tag) < 0)
     throw std::runtime_error("no branch '" + std::string(kTagBranch) + "' in " + tag_file);
@@ -55,7 +54,7 @@ std::string MaskFilePath(const std::string& out_dir, const std::string& in_path)
 
 MaskFileWriter::~MaskFileWriter() { Discard(); }
 
-void MaskFileWriter::Open(const std::string& path, const std::string& tree_name) {
+void MaskFileWriter::Open(const std::string& path) {
   Discard();
   TDirectory::TContext keep_dir;
   file_.reset(TFile::Open(path.c_str(), "RECREATE"));
@@ -64,7 +63,7 @@ void MaskFileWriter::Open(const std::string& path, const std::string& tree_name)
     throw std::runtime_error("cannot create " + path);
   }
   file_->cd();
-  tree_ = new TTree(tree_name.c_str(), "event masks");
+  tree_ = new TTree(kMaskTree, "event masks");
   tree_->Branch(kMaskBranch, &near_, "evmask/O");
   path_ = path;
 }

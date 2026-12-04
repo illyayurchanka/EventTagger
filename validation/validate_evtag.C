@@ -36,8 +36,8 @@ std::unique_ptr<EtFile> OpenEt(const std::string& path, const Config& cfg) {
   auto et = std::make_unique<EtFile>();
   et->file.reset(TFile::Open(path.c_str(), "READ"));
   if (!et->file || et->file->IsZombie()) throw std::runtime_error("cannot open " + path);
-  et->tree = et->file->Get<TTree>(cfg.tree.c_str());
-  if (!et->tree) throw std::runtime_error(path + ": no tree '" + cfg.tree + "'");
+  et->tree = et->file->Get<TTree>(kTagTree);
+  if (!et->tree) throw std::runtime_error(path + ": no tree '" + std::string(kTagTree) + "'");
   const bool one_key = et->file->GetListOfKeys()->GetEntries() == 1;
   const bool one_branch = et->tree->GetListOfBranches()->GetEntries() == 1 && et->tree->GetBranch(kTagBranch);
   et->bad_layout = !one_key + !one_branch;

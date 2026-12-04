@@ -12,6 +12,7 @@
 #include "config/EventTagConfig.hpp"
 
 constexpr const char* kTagBranch = "evtag";
+constexpr const char* kTagTree = "evTree";
 
 std::string TagFilePath(const std::string& out_dir, const std::string& in_path);
 void CheckTagFilePaths(const std::string& out_dir, const std::vector<std::string>& in_paths);
@@ -23,7 +24,7 @@ class TagFileWriter {
   TagFileWriter(const TagFileWriter&) = delete;
   TagFileWriter& operator=(const TagFileWriter&) = delete;
 
-  void Open(const std::string& path, const std::string& tree_name);
+  void Open(const std::string& path);
   void Fill(ULong64_t tag);
   void Close();
 

@@ -155,11 +155,11 @@ Long64_t WriteTree(const std::string& path, const TreeSpec& spec) {
   return static_cast<Long64_t>(n);
 }
 
-std::vector<ULong64_t> ReadTags(const std::string& path, const std::string& tree_name) {
+std::vector<ULong64_t> ReadTags(const std::string& path) {
   std::unique_ptr<TFile> file(TFile::Open(path.c_str(), "READ"));
   if (!file || file->IsZombie()) throw std::runtime_error("ReadTags: cannot open " + path);
-  auto* tree = file->Get<TTree>(tree_name.c_str());
-  if (!tree) throw std::runtime_error("ReadTags: no tree " + tree_name + " in " + path);
+  auto* tree = file->Get<TTree>(kTagTree);
+  if (!tree) throw std::runtime_error("ReadTags: no tree " + std::string(kTagTree) + " in " + path);
   ULong64_t tag = 0;
   if (tree->SetBranchAddress(kTagBranch, &tag) < 0) throw std::runtime_error("ReadTags: no branch evtag in " + path);
   std::vector<ULong64_t> tags(static_cast<std::size_t>(tree->GetEntries()));
@@ -171,11 +171,11 @@ std::vector<ULong64_t> ReadTags(const std::string& path, const std::string& tree
   return tags;
 }
 
-std::vector<bool> ReadMask(const std::string& path, const std::string& tree_name) {
+std::vector<bool> ReadMask(const std::string& path) {
   std::unique_ptr<TFile> file(TFile::Open(path.c_str(), "READ"));
   if (!file || file->IsZombie()) throw std::runtime_error("ReadMask: cannot open " + path);
-  auto* tree = file->Get<TTree>(tree_name.c_str());
-  if (!tree) throw std::runtime_error("ReadMask: no tree " + tree_name + " in " + path);
+  auto* tree = file->Get<TTree>(kMaskTree);
+  if (!tree) throw std::runtime_error("ReadMask: no tree " + std::string(kMaskTree) + " in " + path);
   Bool_t near = false;
   if (tree->SetBranchAddress(kMaskBranch, &near) < 0) throw std::runtime_error("ReadMask: no branch evmask in " + path);
   std::vector<bool> mask;

@@ -47,11 +47,11 @@ TEST_CASE("WriteTree without Configuration and with unequal fields") {
 TEST_CASE("ReadTags reads back what TagFileWriter wrote") {
   const std::string dir = FreshDir("common_tags");
   TagFileWriter w;
-  w.Open(dir + "/tags.root", "rTree");
+  w.Open(dir + "/tags.root");
   w.Fill(70401);
   w.Fill(0);
   w.Close();
-  CHECK(ReadTags(dir + "/tags.root", "rTree") == std::vector<ULong64_t>{70401, 0});
+  CHECK(ReadTags(dir + "/tags.root") == std::vector<ULong64_t>{70401, 0});
 }
 
 TEST_CASE("the sample tree is readable by EncodeFile") {
@@ -67,6 +67,6 @@ tags:
 )"));
   const EncodeResult r = EncodeFile(in, cfg, dir);
   CHECK(r.events == 8);
-  CHECK(ReadTags(r.output, "rTree") ==
+  CHECK(ReadTags(r.output) ==
         std::vector<ULong64_t>{101, 10102, 10201, 20202, 80301, 90302, 90501, 40502});
 }

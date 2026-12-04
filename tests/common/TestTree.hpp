@@ -29,7 +29,7 @@ struct TreeSpec {
 TreeSpec SampleSpec();
 const FieldSpec& FieldOf(const TreeSpec& spec, const std::string& branch, const std::string& field);
 Long64_t WriteTree(const std::string& path, const TreeSpec& spec);
-std::vector<ULong64_t> ReadTags(const std::string& path, const std::string& tree);
-std::vector<bool> ReadMask(const std::string& path, const std::string& tree);
+std::vector<ULong64_t> ReadTags(const std::string& path);
+std::vector<bool> ReadMask(const std::string& path);
 
 #endif

@@ -68,7 +68,7 @@ void EventDistanceTask::CloseFile() {
 void EventDistanceTask::StartFile() {
   CloseFile();
   fTreeNumber = fChain->GetTreeNumber();
-  fWriter.Open(MaskFilePath(fOutputDir, FileName(fTreeNumber)), fTagger->GetConfig().tree);
+  fWriter.Open(MaskFilePath(fOutputDir, FileName(fTreeNumber)));
 }
 
 void EventDistanceTask::Exec() {
@@ -83,7 +83,7 @@ void EventDistanceTask::WriteEmptyFiles() {
   for (Int_t tree = 0; tree < fChain->GetNtrees(); ++tree) {
     if (FileEntries(tree) != 0) continue;
     MaskFileWriter empty;
-    empty.Open(MaskFilePath(fOutputDir, FileName(tree)), fTagger->GetConfig().tree);
+    empty.Open(MaskFilePath(fOutputDir, FileName(tree)));
     empty.Close();
     ++fFiles;
   }

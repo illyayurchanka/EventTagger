@@ -99,7 +99,7 @@ void EventTagTask::StartFile() {
   }
   fFileEntries = fChain->GetTree()->GetEntries();
   fCoverage.Reset();
-  fWriter.Open(TagFilePath(fOutputDir, file), fCfg.tree);
+  fWriter.Open(TagFilePath(fOutputDir, file));
   ++fFiles;
 }
 
@@ -122,7 +122,7 @@ void EventTagTask::WriteEmptyFiles() {
   for (Int_t tree = 0; tree < fChain->GetNtrees(); ++tree) {
     if (FileEntries(tree) != 0) continue;
     TagFileWriter empty;
-    empty.Open(TagFilePath(fOutputDir, FileName(tree)), fCfg.tree);
+    empty.Open(TagFilePath(fOutputDir, FileName(tree)));
     empty.Close();
     ++fFiles;
   }

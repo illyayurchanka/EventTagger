@@ -64,7 +64,7 @@ int main(int argc, char** argv) {
     long long passing = 0;
     for (const auto& in : ReadFileList(cfg.filelist)) {
       const std::string tag_file = TagFilePath(cfg.output_dir, in);
-      for (const NearEvent& e : NearEvents(tag_file, cfg.tree, center, max_distance)) {
+      for (const NearEvent& e : NearEvents(tag_file, center, max_distance)) {
         std::cout << tag_file << "  " << e.entry << "  " << FormatTag(cfg, e.tag) << "  " << e.distance2 << "\n";
         ++passing;
       }

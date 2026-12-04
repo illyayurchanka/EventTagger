@@ -88,7 +88,7 @@ void WriteHeaderFile(const std::string& path, const std::string& tree_branch, co
 
 std::vector<ULong64_t> EncodeTags(const std::string& path, const Config& cfg, const std::string& dir) {
   const EncodeResult r = EncodeFile(path, cfg, dir);
-  return ReadTags(r.output, cfg.tree);
+  return ReadTags(r.output);
 }
 
 std::string EncodeError(const std::string& name, const std::string& tags) {
@@ -274,7 +274,7 @@ TEST_CASE("EncodeFile writes an empty tag file for an input without events") {
   const Config cfg = SampleConfig("input_empty", "  - {name: x, branch: H, field: x, edges: [0, 1]}\n");
   const EncodeResult r = EncodeFile(path, cfg, dir);
   CHECK(r.events == 0);
-  CHECK(ReadTags(r.output, "rTree").empty());
+  CHECK(ReadTags(r.output).empty());
 }
 
 TEST_CASE("EncodeFile finds fields by name when files order them differently") {

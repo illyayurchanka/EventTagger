@@ -29,7 +29,7 @@ void CheckTagFilePaths(const std::string& out_dir, const std::vector<std::string
 
 TagFileWriter::~TagFileWriter() { Close(); }
 
-void TagFileWriter::Open(const std::string& path, const std::string& tree_name) {
+void TagFileWriter::Open(const std::string& path) {
   Close();
   TDirectory::TContext keep_dir;
   file_.reset(TFile::Open(path.c_str(), "RECREATE"));
@@ -38,7 +38,7 @@ void TagFileWriter::Open(const std::string& path, const std::string& tree_name) 
     throw std::runtime_error("cannot create " + path);
   }
   file_->cd();
-  tree_ = new TTree(tree_name.c_str(), "event tags");
+  tree_ = new TTree(kTagTree, "event tags");
   tree_->Branch(kTagBranch, &tag_, "evtag/l");
   path_ = path;
 }
@@ -72,7 +72,7 @@ EncodeResult EncodeFile(const std::string& in_path, const Config& cfg, const std
   const AxisHeaders& h = headers.ByAxis();
 
   TagFileWriter out;
-  out.Open(TagFilePath(out_dir, in_path), resolved.tree);
+  out.Open(TagFilePath(out_dir, in_path));
   AxisCoverage coverage;
   const Long64_t n = tree->GetEntries();
   for (Long64_t i = 0; i < n; ++i) {

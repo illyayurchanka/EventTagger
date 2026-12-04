@@ -17,7 +17,7 @@ namespace {
 std::string WriteTags(const std::string& name, const std::vector<ULong64_t>& tags) {
   const std::string path = FreshDir(name) + "/evtag.sample.root";
   TagFileWriter w;
-  w.Open(path, "rTree");
+  w.Open(path);
   for (const ULong64_t t : tags) w.Fill(t);
   w.Close();
   return path;
@@ -36,7 +36,7 @@ TEST_CASE("TagDistance2 is the squared Euclidean distance between the bin indice
 
 TEST_CASE("NearEvents keeps the entries within the distance, in file order") {
   const std::string path = WriteTags("distance_near", {10203, 10303, 20304, 30205, 10203, 10202});
-  const std::vector<NearEvent> near = NearEvents(path, "rTree", 10203, 1.);
+  const std::vector<NearEvent> near = NearEvents(path, 10203, 1.);
   REQUIRE(near.size() == 4);
   CHECK(near[0].entry == 0);
   CHECK(near[0].distance2 == 0);
@@ -46,19 +46,21 @@ TEST_CASE("NearEvents keeps the entries within the distance, in file order") {
   CHECK(near[2].entry == 4);
   CHECK(near[3].entry == 5);
 
-  CHECK(NearEvents(path, "rTree", 10203, 0.).size() == 2);
-  CHECK(NearEvents(path, "rTree", 10203, 3.).size() == 6);
-  CHECK(NearEvents(path, "rTree", 10203, 2.).size() == 5);
-  CHECK(NearEvents(path, "rTree", 10203, 2.8).size() == 5);
-  CHECK(NearEvents(path, "rTree", 10203, 2.9).size() == 6);
+  CHECK(NearEvents(path, 10203, 0.).size() == 2);
+  CHECK(NearEvents(path, 10203, 3.).size() == 6);
+  CHECK(NearEvents(path, 10203, 2.).size() == 5);
+  CHECK(NearEvents(path, 10203, 2.8).size() == 5);
+  CHECK(NearEvents(path, 10203, 2.9).size() == 6);
 }
 
 TEST_CASE("NearEvents reports a missing file, tree or branch") {
   const std::string dir = FreshDir("distance_missing");
-  CHECK_THROWS_WITH_AS(NearEvents(dir + "/none.root", "rTree", 10203, 1.), doctest::Contains("cannot open"),
+  CHECK_THROWS_WITH_AS(NearEvents(dir + "/none.root", 10203, 1.), doctest::Contains("cannot open"),
                        std::runtime_error);
-  CHECK_THROWS_WITH_AS(NearEvents(WriteTags("distance_tree", {10203}), "aTree", 10203, 1.),
-                       doctest::Contains("no tree 'aTree'"), std::runtime_error);
+  const std::string input = dir + "/input.root";
+  WriteTree(input, SampleSpec());
+  CHECK_THROWS_WITH_AS(NearEvents(input, 10203, 1.),
+                       doctest::Contains("no tree 'evTree'"), std::runtime_error);
 }
 
 TEST_CASE("WithinDistance compares the squared distance with the squared limit") {
@@ -83,20 +85,20 @@ TEST_CASE("MaskFilePath puts evmask. before the input file name") {
 TEST_CASE("MaskFileWriter writes the mask on Close and removes the file on Discard or destruction") {
   const std::string dir = FreshDir("distance_mask");
   MaskFileWriter w;
-  w.Open(dir + "/kept.root", "rTree");
+  w.Open(dir + "/kept.root");
   w.Fill(true);
   w.Fill(false);
   CHECK(w.Entries() == 2);
   w.Close();
-  CHECK(ReadMask(dir + "/kept.root", "rTree") == std::vector<bool>{true, false});
+  CHECK(ReadMask(dir + "/kept.root") == std::vector<bool>{true, false});
 
-  w.Open(dir + "/discarded.root", "rTree");
+  w.Open(dir + "/discarded.root");
   w.Fill(true);
   w.Discard();
   CHECK_FALSE(fs::exists(dir + "/discarded.root"));
   {
     MaskFileWriter open;
-    open.Open(dir + "/destroyed.root", "rTree");
+    open.Open(dir + "/destroyed.root");
     open.Fill(true);
   }
   CHECK_FALSE(fs::exists(dir + "/destroyed.root"));

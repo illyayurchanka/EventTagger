@@ -6,9 +6,9 @@ The config lists up to 9 event-header fields (axes), each with bin edges. For ev
 
 **Tag format.** Two decimal digits per axis, first axis in the most significant digits: bins 7, 4, 1 give `70401`, written as text `070401`. For an axis with N bins (N+1 edges `e0..eN`), index 0 is underflow (`value < e0`), `1..N` are the bins (`e(i-1) ≤ value < e(i)`), and N+1 is overflow (`value ≥ eN`, and NaN). At most 98 bins per axis (so N+1 fits in two digits) and 9 axes (18 digits fit in a `ULong64_t`).
 
-**Tag file.** For input `X.root`, `<output.dir>/evtag.X.root` holds one tree named like the input tree, with one branch `evtag` (`ULong64_t`) and one entry per input event, in the input's order. Two inputs with the same file name in one job are an error.
+**Tag file.** For input `X.root`, `<output.dir>/evtag.X.root` holds one tree `evTree` with one branch `evtag` (`ULong64_t`) and one entry per input event, in the input's order. Two inputs with the same file name in one job are an error.
 
-**Mask file.** `EventDistanceTask` writes `<output.dir>/evmask.X.root` next to the tag file: the same tree name and entries, with one branch `evmask` (`Bool_t`), true when the event's tag is within the given distance of the given tag.
+**Mask file.** `EventDistanceTask` writes `<output.dir>/evmask.X.root` next to the tag file: one tree `filtTree` with the same entries and one branch `evmask` (`Bool_t`), true when the event's tag is within the given distance of the given tag.
 
 ## Data flow
 
@@ -101,7 +101,7 @@ Reading back: `ParseTag` / `Bins` / `DecodeBin` turn a tag into value intervals;
 - `kTagBranch` is the branch name `evtag`.
 - `TagFilePath(out_dir, input)` returns `<out_dir>/evtag.<input file name>`.
 - `CheckTagFilePaths(out_dir, inputs)` throws if two inputs would write the same tag file.
-- `TagFileWriter::Open(path, tree)` creates the tag file with its tree and `evtag` branch.
+- `TagFileWriter::Open(path)` creates the tag file with its `evTree` tree and `evtag` branch.
 - `TagFileWriter::Fill(tag)` writes one entry.
 - `TagFileWriter::Close()` writes the tree and closes the file (also done by the destructor).
 - `TagFileWriter::IsOpen`, `Entries`, `Path` report whether a file is open, how many entries it has and where it is.
@@ -113,9 +113,9 @@ Reading back: `ParseTag` / `Bins` / `DecodeBin` turn a tag into value intervals;
 - `WithinDistance(tag, center, max_distance)` is true when the squared distance is at most `max_distance²`.
 - `CheckDistance(max_distance)` rejects a negative or non-finite distance.
 - `NearEvent` holds one found event: entry number, tag and squared distance.
-- `NearEvents(tag_file, tree, center, max_distance)` returns the events of a tag file within `max_distance` of `center`, in file order.
+- `NearEvents(tag_file, center, max_distance)` returns the events of a tag file within `max_distance` of `center`, in file order.
 - `MaskFilePath(out_dir, input)` returns `<out_dir>/evmask.<input file name>`.
-- `MaskFileWriter::Open(path, tree)` creates the mask file with its tree and `evmask` branch.
+- `MaskFileWriter::Open(path)` creates the mask file with its `filtTree` tree and `evmask` branch.
 - `MaskFileWriter::Fill(near)` writes one entry.
 - `MaskFileWriter::Close()` writes the tree and closes the file.
 - `MaskFileWriter::Discard()` closes and deletes the file; the destructor does the same, so only a closed mask is kept.

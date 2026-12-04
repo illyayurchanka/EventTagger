@@ -46,16 +46,16 @@ TEST_CASE("TagFileWriter::Open into a missing or unwritable directory throws can
   const std::string dir = FreshDir("output_open_bad");
   const std::string blocker = RegularFile(dir);
   TagFileWriter w;
-  CHECK_THROWS_WITH_AS(w.Open(blocker + "/tags.root", "rTree"), doctest::Contains("cannot create"), std::runtime_error);
+  CHECK_THROWS_WITH_AS(w.Open(blocker + "/tags.root"), doctest::Contains("cannot create"), std::runtime_error);
   CHECK_FALSE(w.IsOpen());
-  CHECK_THROWS_WITH_AS(w.Open(dir + "/missing/tags.root", "rTree"), doctest::Contains("cannot create"),
+  CHECK_THROWS_WITH_AS(w.Open(dir + "/missing/tags.root"), doctest::Contains("cannot create"),
                        std::runtime_error);
   CHECK_FALSE(w.IsOpen());
 
   const fs::path locked = fs::path(dir) / "locked";
   fs::create_directories(locked);
   fs::permissions(locked, fs::perms::owner_read | fs::perms::owner_exec);
-  CHECK_THROWS_WITH_AS(w.Open((locked / "tags.root").string(), "rTree"), doctest::Contains("cannot create"),
+  CHECK_THROWS_WITH_AS(w.Open((locked / "tags.root").string()), doctest::Contains("cannot create"),
                        std::runtime_error);
   fs::permissions(locked, fs::perms::owner_all);
 }
@@ -124,7 +124,7 @@ TEST_CASE("Fill before Open throws") {
 TEST_CASE("Fill after Close throws") {
   const std::string dir = FreshDir("output_fill_after_close");
   TagFileWriter w;
-  w.Open(dir + "/tags.root", "rTree");
+  w.Open(dir + "/tags.root");
   w.Close();
   CHECK_THROWS_AS(w.Fill(1), std::runtime_error);
 }
@@ -149,7 +149,7 @@ TEST_CASE("TagFileWriter reports IsOpen, Path and Entries") {
   TagFileWriter w;
   CHECK_FALSE(w.IsOpen());
   CHECK(w.Entries() == 0);
-  w.Open(path, "rTree");
+  w.Open(path);
   CHECK(w.IsOpen());
   CHECK(w.Path() == path);
   CHECK(w.Entries() == 0);
@@ -159,44 +159,44 @@ TEST_CASE("TagFileWriter reports IsOpen, Path and Entries") {
   w.Close();
   CHECK_FALSE(w.IsOpen());
   CHECK(w.Entries() == 0);
-  CHECK(ReadTags(path, "rTree") == std::vector<ULong64_t>{5, 7});
+  CHECK(ReadTags(path) == std::vector<ULong64_t>{5, 7});
 }
 
 TEST_CASE("Open on an open writer closes the first file") {
   const std::string dir = FreshDir("output_reopen");
   TagFileWriter w;
-  w.Open(dir + "/first.root", "rTree");
+  w.Open(dir + "/first.root");
   w.Fill(11);
   w.Fill(12);
-  w.Open(dir + "/second.root", "rTree");
+  w.Open(dir + "/second.root");
   CHECK(w.Path() == dir + "/second.root");
   CHECK(w.Entries() == 0);
   w.Fill(21);
   w.Close();
-  CHECK(ReadTags(dir + "/first.root", "rTree") == std::vector<ULong64_t>{11, 12});
-  CHECK(ReadTags(dir + "/second.root", "rTree") == std::vector<ULong64_t>{21});
+  CHECK(ReadTags(dir + "/first.root") == std::vector<ULong64_t>{11, 12});
+  CHECK(ReadTags(dir + "/second.root") == std::vector<ULong64_t>{21});
 }
 
 TEST_CASE("Close twice and destroying without Close still write the file") {
   const std::string dir = FreshDir("output_close");
   {
     TagFileWriter w;
-    w.Open(dir + "/twice.root", "rTree");
+    w.Open(dir + "/twice.root");
     w.Fill(3);
     w.Close();
     CHECK_NOTHROW(w.Close());
   }
-  CHECK(ReadTags(dir + "/twice.root", "rTree") == std::vector<ULong64_t>{3});
+  CHECK(ReadTags(dir + "/twice.root") == std::vector<ULong64_t>{3});
   {
     TagFileWriter w;
-    w.Open(dir + "/dtor.root", "rTree");
+    w.Open(dir + "/dtor.root");
     w.Fill(4);
     w.Fill(5);
   }
-  CHECK(ReadTags(dir + "/dtor.root", "rTree") == std::vector<ULong64_t>{4, 5});
+  CHECK(ReadTags(dir + "/dtor.root") == std::vector<ULong64_t>{4, 5});
 }
 
-TEST_CASE("the tag file holds one tree named like the config tree with one ULong64_t branch evtag") {
+TEST_CASE("the tag file holds one tree evTree with one ULong64_t branch evtag") {
   const std::string dir = FreshDir("output_layout");
   const EncodeResult r = EncodeFile(SampleInput(dir), SampleConfig("output_layout"), dir);
   TFile f(r.output.c_str(), "READ");
@@ -204,8 +204,8 @@ TEST_CASE("the tag file holds one tree named like the config tree with one ULong
   REQUIRE(f.GetListOfKeys()->GetEntries() == 1);
   auto* key = static_cast<TKey*>(f.GetListOfKeys()->At(0));
   CHECK(std::string(key->GetClassName()) == "TTree");
-  CHECK(std::string(key->GetName()) == "rTree");
-  auto* tree = f.Get<TTree>("rTree");
+  CHECK(std::string(key->GetName()) == kTagTree);
+  auto* tree = f.Get<TTree>(kTagTree);
   REQUIRE(tree);
   REQUIRE(tree->GetListOfBranches()->GetEntries() == 1);
   auto* leaf = tree->GetLeaf(kTagBranch);
@@ -225,7 +225,7 @@ TEST_CASE("EncodeFile output is a friend of the input tree") {
   auto* tree = f.Get<TTree>("rTree");
   REQUIRE(tree);
   CHECK(r.events == tree->GetEntries());
-  REQUIRE(tree->AddFriend("tags=rTree", r.output.c_str()));
+  REQUIRE(tree->AddFriend("tags=evTree", r.output.c_str()));
   CHECK(tree->GetFriend("tags")->GetEntries() == tree->GetEntries());
 
   auto* conf = f.Get<AnalysisTree::Configuration>("Configuration");
