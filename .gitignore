@@ -3,3 +3,4 @@ Testing/
 .git/
 evtag_out/
 *.root
+.venv/
