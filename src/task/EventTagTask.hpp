@@ -8,8 +8,9 @@
 #include <AnalysisTree/Chain.hpp>
 #include <AnalysisTree/Task.hpp>
 
-#include "config/EventTagConfig.hpp"
+#include "ChainFiles.hpp"
 #include "codec/EventTagCodec.hpp"
+#include "config/EventTagConfig.hpp"
 #include "input/EventTagInput.hpp"
 #include "output/EventTagOutput.hpp"
 
@@ -31,23 +32,19 @@ class EventTagTask : public AnalysisTree::Task {
  private:
   void StartFile();
   void CloseFile();
-  void DiscardFile();
   void WriteEmptyFiles();
-  std::string FileName(Int_t tree) const;
-  Long64_t FileEntries(Int_t tree) const;
 
   Config fCfg;  //!
   std::string fOutputDir;  //!
 
   AnalysisTree::Chain* fChain{nullptr};  //!
+  ChainFiles fFiles;  //!
   AxisHeaders fHeaders{};  //!
   TagFileWriter fWriter;  //!
   AxisCoverage fCoverage;  //!
   ULong64_t fTag{0};  //!
-  Int_t fTreeNumber{-1};  //!
   Long64_t fEntries{0};  //!
-  Int_t fFiles{0};  //!
-  Long64_t fFileEntries{0};  //!
+  Int_t fWritten{0};  //!
 
   ClassDefOverride(EventTagTask, 0);
 };

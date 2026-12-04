@@ -6,8 +6,6 @@
 #include <stdexcept>
 #include <string>
 
-#include <TChainElement.h>
-
 #include <AnalysisTree/TaskManager.hpp>
 
 #include "format/EventTagFormat.hpp"
@@ -39,40 +37,32 @@ void EventDistanceTask::Init() {
   CheckOrder();
   fOutputDir = fTagger->GetOutputDir();
   fChain = TaskManager::GetInstance()->GetChain();
-  fTreeNumber = -1;
+  fFiles = ChainFiles(fChain);
   fNear = false;
   fEntries = 0;
   fNearEntries = 0;
-  fFiles = 0;
-}
-
-std::string EventDistanceTask::FileName(Int_t tree) const {
-  return static_cast<TChainElement*>(fChain->GetListOfFiles()->At(tree))->GetTitle();
-}
-
-Long64_t EventDistanceTask::FileEntries(Int_t tree) const {
-  return fChain->GetTreeOffset()[tree + 1] - fChain->GetTreeOffset()[tree];
+  fWritten = 0;
 }
 
 void EventDistanceTask::CloseFile() {
   if (!fWriter.IsOpen()) return;
-  const bool tagged = std::filesystem::exists(TagFilePath(fOutputDir, FileName(fTreeNumber)));
-  if (!tagged || fWriter.Entries() != FileEntries(fTreeNumber)) {
+  const bool tagged = std::filesystem::exists(TagFilePath(fOutputDir, fFiles.Name(fFiles.Started())));
+  if (!tagged || !fFiles.Complete(fWriter.Entries())) {
     fWriter.Discard();
     return;
   }
   fWriter.Close();
-  ++fFiles;
+  ++fWritten;
 }
 
 void EventDistanceTask::StartFile() {
   CloseFile();
-  fTreeNumber = fChain->GetTreeNumber();
-  fWriter.Open(MaskFilePath(fOutputDir, FileName(fTreeNumber)));
+  fFiles.Start();
+  fWriter.Open(MaskFilePath(fOutputDir, fFiles.Name(fFiles.Started())));
 }
 
 void EventDistanceTask::Exec() {
-  if (fChain->GetTreeNumber() != fTreeNumber) StartFile();
+  if (fFiles.Moved()) StartFile();
   fNear = WithinDistance(fTagger->GetTag(), fCenter, fMaxDistance);
   fWriter.Fill(fNear);
   ++fEntries;
@@ -80,13 +70,7 @@ void EventDistanceTask::Exec() {
 }
 
 void EventDistanceTask::WriteEmptyFiles() {
-  for (Int_t tree = 0; tree < fChain->GetNtrees(); ++tree) {
-    if (FileEntries(tree) != 0) continue;
-    MaskFileWriter empty;
-    empty.Open(MaskFilePath(fOutputDir, FileName(tree)));
-    empty.Close();
-    ++fFiles;
-  }
+  fWritten += fFiles.WriteEmpty<MaskFileWriter>([this](Int_t tree) { return MaskFilePath(fOutputDir, fFiles.Name(tree)); });
 }
 
 void EventDistanceTask::Finish() {
@@ -95,5 +79,5 @@ void EventDistanceTask::Finish() {
   WriteEmptyFiles();
   fChain = nullptr;
   std::cout << "EventDistanceTask: " << fNearEntries << " of " << fEntries << " events within distance " << fMaxDistance
-            << " of " << fCenterText << ", masks in " << fFiles << " files in " << fOutputDir << "\n";
+            << " of " << fCenterText << ", masks in " << fWritten << " files in " << fOutputDir << "\n";
 }

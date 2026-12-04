@@ -8,6 +8,7 @@
 #include <AnalysisTree/Chain.hpp>
 #include <AnalysisTree/Task.hpp>
 
+#include "ChainFiles.hpp"
 #include "EventTagTask.hpp"
 #include "distance/EventTagDistance.hpp"
 
@@ -29,8 +30,6 @@ class EventDistanceTask : public AnalysisTree::Task {
   void StartFile();
   void CloseFile();
   void WriteEmptyFiles();
-  std::string FileName(Int_t tree) const;
-  Long64_t FileEntries(Int_t tree) const;
 
   const EventTagTask* fTagger{nullptr};  //!
   std::string fCenterText;  //!
@@ -39,12 +38,12 @@ class EventDistanceTask : public AnalysisTree::Task {
   std::string fOutputDir;  //!
 
   AnalysisTree::Chain* fChain{nullptr};  //!
+  ChainFiles fFiles;  //!
   MaskFileWriter fWriter;  //!
-  Int_t fTreeNumber{-1};  //!
   bool fNear{false};  //!
   Long64_t fEntries{0};  //!
   Long64_t fNearEntries{0};  //!
-  Int_t fFiles{0};  //!
+  Int_t fWritten{0};  //!
 
   ClassDefOverride(EventDistanceTask, 0);
 };

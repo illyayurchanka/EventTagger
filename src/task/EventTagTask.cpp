@@ -6,7 +6,6 @@
 #include <string>
 #include <vector>
 
-#include <TChainElement.h>
 #include <TFile.h>
 
 #include <AnalysisTree/Configuration.hpp>
@@ -34,8 +33,9 @@ void EventTagTask::Init() {
 
   fChain = TaskManager::GetInstance()->GetChain();
   fChain->GetEntries();
+  fFiles = ChainFiles(fChain);
   std::vector<std::string> files;
-  for (Int_t tree = 0; tree < fChain->GetNtrees(); ++tree) files.push_back(FileName(tree));
+  for (Int_t tree = 0; tree < fFiles.Count(); ++tree) files.push_back(fFiles.Name(tree));
   try {
     CheckTagFilePaths(fOutputDir, files);
   } catch (const std::exception& e) {
@@ -46,48 +46,33 @@ void EventTagTask::Init() {
     fHeaders[k] = ANALYSISTREE_UTILS_GET<EventHeader*>(fChain->GetPointerToBranch(fCfg.axes[k].branch));
 
   fTag = 0;
-  fTreeNumber = -1;
   fEntries = 0;
-  fFiles = 0;
-  fFileEntries = 0;
-}
-
-std::string EventTagTask::FileName(Int_t tree) const {
-  return static_cast<TChainElement*>(fChain->GetListOfFiles()->At(tree))->GetTitle();
-}
-
-Long64_t EventTagTask::FileEntries(Int_t tree) const {
-  return fChain->GetTreeOffset()[tree + 1] - fChain->GetTreeOffset()[tree];
+  fWritten = 0;
 }
 
 void EventTagTask::CloseFile() {
   if (!fWriter.IsOpen()) return;
-  if (fWriter.Entries() != fFileEntries) {
+  const std::string file = fFiles.Name(fFiles.Started());
+  if (!fFiles.Complete(fWriter.Entries())) {
     const Long64_t entry = fWriter.Entries();
-    DiscardFile();
-    throw Skipped(entry, FileName(fTreeNumber));
+    fWriter.Discard();
+    throw Skipped(entry, file);
   }
   try {
     fCoverage.Check(fCfg);
   } catch (const std::exception& e) {
-    DiscardFile();
-    throw std::runtime_error("EventTagTask: " + FileName(fTreeNumber) + ": " + e.what());
+    fWriter.Discard();
+    throw std::runtime_error("EventTagTask: " + file + ": " + e.what());
   }
   fWriter.Close();
-}
-
-void EventTagTask::DiscardFile() {
-  const std::string path = fWriter.Path();
-  fWriter.Close();
-  std::filesystem::remove(path);
 }
 
 void EventTagTask::StartFile() {
   CloseFile();
   const Int_t tree = fChain->GetTreeNumber();
-  for (Int_t skipped = fTreeNumber + 1; skipped < tree; ++skipped)
-    if (FileEntries(skipped) > 0) throw Skipped(0, FileName(skipped));
-  fTreeNumber = tree;
+  for (Int_t skipped = fFiles.Started() + 1; skipped < tree; ++skipped)
+    if (fFiles.Entries(skipped) > 0) throw Skipped(0, fFiles.Name(skipped));
+  fFiles.Start();
 
   const std::string file = fChain->GetFile()->GetName();
   auto* conf = fChain->GetFile()->Get<Configuration>("Configuration");
@@ -97,19 +82,18 @@ void EventTagTask::StartFile() {
   } catch (const std::exception& e) {
     throw std::runtime_error("EventTagTask: " + file + ": " + e.what());
   }
-  fFileEntries = fChain->GetTree()->GetEntries();
   fCoverage.Reset();
   fWriter.Open(TagFilePath(fOutputDir, file));
-  ++fFiles;
+  ++fWritten;
 }
 
 void EventTagTask::Exec() {
-  if (fChain->GetTreeNumber() != fTreeNumber) StartFile();
-  const Long64_t entry = fChain->GetTree()->GetReadEntry();
-  if (entry != fWriter.Entries()) {
+  if (fFiles.Moved()) StartFile();
+  if (fChain->GetTree()->GetReadEntry() != fWriter.Entries()) {
     const Long64_t missing = fWriter.Entries();
-    DiscardFile();
-    throw Skipped(missing, FileName(fTreeNumber));
+    const std::string file = fFiles.Name(fFiles.Started());
+    fWriter.Discard();
+    throw Skipped(missing, file);
   }
   const auto values = ReadValues(fHeaders, fCfg);
   fCoverage.Add(fCfg, values);
@@ -119,13 +103,7 @@ void EventTagTask::Exec() {
 }
 
 void EventTagTask::WriteEmptyFiles() {
-  for (Int_t tree = 0; tree < fChain->GetNtrees(); ++tree) {
-    if (FileEntries(tree) != 0) continue;
-    TagFileWriter empty;
-    empty.Open(TagFilePath(fOutputDir, FileName(tree)));
-    empty.Close();
-    ++fFiles;
-  }
+  fWritten += fFiles.WriteEmpty<TagFileWriter>([this](Int_t tree) { return TagFilePath(fOutputDir, fFiles.Name(tree)); });
 }
 
 void EventTagTask::Finish() {
@@ -138,5 +116,5 @@ void EventTagTask::Finish() {
   }
   WriteEmptyFiles();
   fChain = nullptr;
-  std::cout << "EventTagTask: tagged " << fEntries << " events into " << fFiles << " files in " << fOutputDir << "\n";
+  std::cout << "EventTagTask: tagged " << fEntries << " events into " << fWritten << " files in " << fOutputDir << "\n";
 }
