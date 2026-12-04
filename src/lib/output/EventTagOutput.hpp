@@ -66,7 +66,8 @@ class FileWriter {
     file_->Close();
     file_.reset();
     tree_ = nullptr;
-    std::filesystem::remove(path_);
+    std::error_code ec;
+    std::filesystem::remove(path_, ec);
   }
 
   bool IsOpen() const { return file_ != nullptr; }
