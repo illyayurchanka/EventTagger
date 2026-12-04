@@ -12,6 +12,7 @@
 #include <AnalysisTree/Detector.hpp>
 #include <AnalysisTree/EventHeader.hpp>
 
+#include "distance/EventTagDistance.hpp"
 #include "output/EventTagOutput.hpp"
 
 using AnalysisTree::DetType;
@@ -168,4 +169,20 @@ std::vector<ULong64_t> ReadTags(const std::string& path, const std::string& tree
   }
   tree->ResetBranchAddresses();
   return tags;
+}
+
+std::vector<bool> ReadMask(const std::string& path, const std::string& tree_name) {
+  std::unique_ptr<TFile> file(TFile::Open(path.c_str(), "READ"));
+  if (!file || file->IsZombie()) throw std::runtime_error("ReadMask: cannot open " + path);
+  auto* tree = file->Get<TTree>(tree_name.c_str());
+  if (!tree) throw std::runtime_error("ReadMask: no tree " + tree_name + " in " + path);
+  Bool_t near = false;
+  if (tree->SetBranchAddress(kMaskBranch, &near) < 0) throw std::runtime_error("ReadMask: no branch evmask in " + path);
+  std::vector<bool> mask;
+  for (Long64_t i = 0; i < tree->GetEntries(); ++i) {
+    tree->GetEntry(i);
+    mask.push_back(near);
+  }
+  tree->ResetBranchAddresses();
+  return mask;
 }

@@ -12,10 +12,12 @@
 #include <AnalysisTree/SimpleCut.hpp>
 #include <AnalysisTree/TaskManager.hpp>
 
+#include "EventDistanceTask.hpp"
 #include "EventTagTask.hpp"
 #include "TestFiles.hpp"
 #include "TestTree.hpp"
 #include "config/EventTagConfig.hpp"
+#include "distance/EventTagDistance.hpp"
 #include "output/EventTagOutput.hpp"
 
 namespace fs = std::filesystem;
@@ -354,6 +356,91 @@ TEST_CASE("empty input files get a tag file with 0 entries") {
   CHECK(ReadTags(TagFilePath(dir + "/out_empty", empty2), "rTree").empty());
 }
 
+TEST_CASE("EventDistanceTask after EventTagTask writes a mask of the events within the distance") {
+  const Sample s = OneFile("distance");
+  EventTagTask tagger(Yaml("distance", s.dir + "/out"));
+  EventDistanceTask near(tagger, "010201", 1.5);
+  CHECK(near.GetCenter() == 10201);
+  RunJob({&tagger, &near}, s.filelist);
+  CHECK(ReadTags(TagFilePath(s.dir + "/out", s.input), "rTree") == kSampleTags);
+  CHECK(ReadMask(MaskFilePath(s.dir + "/out", s.input), "rTree") ==
+        std::vector<bool>{true, true, true, true, false, false, false, false});
+  CHECK_FALSE(near.IsNear());
+}
+
+TEST_CASE("EventDistanceTask writes one mask per input, empty inputs included") {
+  const std::string dir = FreshDir("task_distance_files");
+  const std::string a = dir + "/a.analysistree.root";
+  const std::string empty = dir + "/empty.analysistree.root";
+  const std::string c = dir + "/c.analysistree.root";
+  WriteTree(a, X({0.5, 1.5, 2.5}));
+  WriteTree(empty, X({}));
+  WriteTree(c, X({2.5, -1.}));
+  EventTagTask tagger(Yaml("distance_files", dir + "/out", kX));
+  EventDistanceTask near(tagger, "02", 0.);
+  RunJob({&tagger, &near}, WriteFileList(dir + "/files.txt", {a, empty, c}));
+  CHECK(ReadMask(MaskFilePath(dir + "/out", a), "rTree") == std::vector<bool>{false, true, false});
+  CHECK(ReadMask(MaskFilePath(dir + "/out", empty), "rTree").empty());
+  CHECK(ReadMask(MaskFilePath(dir + "/out", c), "rTree") == std::vector<bool>{false, false});
+  CHECK(std::distance(fs::directory_iterator(dir + "/out"), fs::directory_iterator()) == 6);
+}
+
+TEST_CASE("EventDistanceTask rejects a bad tag or distance in the constructor") {
+  EventTagTask tagger(Yaml("distance_bad", FreshDir("task_distance_bad"), kX));
+  CHECK_THROWS_WITH(EventDistanceTask(tagger, "0102", 1.), doctest::Contains("EventDistanceTask: "));
+  CHECK_THROWS_WITH(EventDistanceTask(tagger, "02", -1.), doctest::Contains("must be a number >= 0"));
+}
+
+TEST_CASE("EventDistanceTask without its EventTagTask before it throws in Init") {
+  const Sample s = OneFile("distance_order");
+  EventTagTask tagger(Yaml("distance_order", s.dir + "/out"));
+  EventDistanceTask near(tagger, "010201", 1.);
+  CHECK_THROWS_WITH(RunJob({&near}, s.filelist), doctest::Contains("before it"));
+  CHECK_THROWS_WITH(RunJob({&near, &tagger}, s.filelist), doctest::Contains("before it"));
+  CHECK_FALSE(fs::exists(MaskFilePath(s.dir + "/out", s.input)));
+}
+
+TEST_CASE("EventDistanceTask with event cuts throws in Init") {
+  const Sample s = OneFile("distance_cuts");
+  EventTagTask tagger(Yaml("distance_cuts", s.dir + "/out"));
+  EventDistanceTask near(tagger, "010201", 1.);
+  near.SetEventCuts(new AnalysisTree::Cuts("ev", {AnalysisTree::RangeCut("SimEventHeader.b", 0, 4)}));
+  CHECK_THROWS_WITH(RunJob({&tagger, &near}, s.filelist), doctest::Contains("must see every event"));
+}
+
+TEST_CASE("a file EventTagTask rejects gets no mask, the files before it keep theirs") {
+  const std::string dir = FreshDir("task_distance_allout");
+  const std::vector<std::string> inputs{dir + "/in0.analysistree.root", dir + "/in1.analysistree.root",
+                                        dir + "/in2.analysistree.root"};
+  WriteTree(inputs[0], X({0.5, 1.5}));
+  WriteTree(inputs[1], X({7., -2.}));
+  WriteTree(inputs[2], X({0.5}));
+  const std::string out = dir + "/out";
+  {
+    EventTagTask tagger(Yaml("distance_allout", out, kX));
+    EventDistanceTask near(tagger, "01", 0.);
+    CHECK_THROWS(RunJob({&tagger, &near}, WriteFileList(dir + "/files.txt", inputs)));
+  }
+  CHECK(ReadMask(MaskFilePath(out, inputs[0]), "rTree") == std::vector<bool>{true, false});
+  CHECK_FALSE(fs::exists(MaskFilePath(out, inputs[1])));
+  CHECK_FALSE(fs::exists(MaskFilePath(out, inputs[2])));
+}
+
+TEST_CASE("Run(n) shorter than the input drops the partial mask") {
+  const std::string dir = FreshDir("task_distance_run_n");
+  const std::string a = dir + "/a.analysistree.root";
+  const std::string b = dir + "/b.analysistree.root";
+  WriteTree(a, X({0.5, 1.5}));
+  WriteTree(b, X({2.5, 2.5}));
+  {
+    EventTagTask tagger(Yaml("distance_run_n", dir + "/out", kX));
+    EventDistanceTask near(tagger, "03", 0.);
+    CHECK_THROWS(RunJob({&tagger, &near}, WriteFileList(dir + "/files.txt", {a, b}), 0, 3));
+  }
+  CHECK(ReadMask(MaskFilePath(dir + "/out", a), "rTree") == std::vector<bool>{false, false});
+  CHECK_FALSE(fs::exists(MaskFilePath(dir + "/out", b)));
+}
+
 TEST_CASE("macro:setup" * doctest::skip()) {
   const std::string dir = FreshDir("macro");
   const std::string a = dir + "/a.analysistree.root";
@@ -366,6 +453,12 @@ TEST_CASE("macro:setup" * doctest::skip()) {
   std::string ten = "input: {tree: rTree}\ntags:\n";
   for (int i = 0; i < 10; ++i) ten += "  - {name: x" + std::to_string(i) + ", branch: H, field: x, edges: [0, 1]}\n";
   WriteText(dir + "/ten.yaml", ten);
+}
+
+TEST_CASE("macro:check_distance" * doctest::skip()) {
+  const std::string dir = std::string(ET_WORK_DIR) + "/macro";
+  CHECK(ReadTags(TagFilePath(dir + "/out_distance", dir + "/a.analysistree.root"), "rTree") == std::vector<ULong64_t>{1, 2, 3});
+  CHECK(ReadMask(MaskFilePath(dir + "/out_distance", dir + "/a.analysistree.root"), "rTree") == std::vector<bool>{true, true, false});
 }
 
 TEST_CASE("macro:check_ok" * doctest::skip()) {

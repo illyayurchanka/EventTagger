@@ -59,4 +59,8 @@ $B/EventTagViz -i config.yaml
 source $B/evtag_env.sh
 root -l -b -q 'EventTagger/macro/run_evtag.C("config.yaml")'
 #   EventTagTask: tagged 3000 events into 3 files in evtag_out
+
+# 6. Step 5 plus a mask per input (evmask.<input>, branch evmask: true if within the distance)
+root -l -b -q 'EventTagger/macro/run_evdistance.C("config.yaml", "040203", 1.)'
+#   EventDistanceTask: 380 of 3000 events within distance 1 of 040203, masks in 3 files in evtag_out
 ```

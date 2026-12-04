@@ -23,9 +23,13 @@ et_macro_test(ok "${ET_MACRO}(\"${ET_MACRO_DIR}/x.yaml\",\"${ET_MACRO_DIR}/a.txt
               "EventTagTask: tagged 3 events into 1 files")
 et_macro_test(ten "${ET_MACRO}(\"${ET_MACRO_DIR}/ten.yaml\",\"${ET_MACRO_DIR}/a.txt\",\"${ET_MACRO_DIR}/out_ten\")" 1
               "run_evtag: .*no more than 9 tags" -DABSENT=${ET_MACRO_DIR}/out_ten)
+et_macro_test(distance "${PROJECT_SOURCE_DIR}/macro/run_evdistance.C(\"${ET_MACRO_DIR}/x.yaml\",\"01\",1.,\"${ET_MACRO_DIR}/a.txt\",\"${ET_MACRO_DIR}/out_distance\")" 0
+              "EventDistanceTask: 2 of 3 events within distance 1 of 01, masks in 1 files")
+et_macro_test(distance_bad "${PROJECT_SOURCE_DIR}/macro/run_evdistance.C(\"${ET_MACRO_DIR}/x.yaml\",\"1\",1.,\"${ET_MACRO_DIR}/a.txt\",\"${ET_MACRO_DIR}/out_distance_bad\")" 1
+              "run_evdistance: EventDistanceTask: " -DABSENT=${ET_MACRO_DIR}/out_distance_bad)
 et_macro_test(twice "${CMAKE_CURRENT_SOURCE_DIR}/twice.C(\"${ET_MACRO_DIR}\")" 0 "twice: rc 0 0, tasks left 0")
 
-foreach(name ok twice)
+foreach(name ok twice distance)
   add_test(NAME task.macro.${name}.check COMMAND test_task --test-case=macro:check_${name} --no-skip)
   set_tests_properties(task.macro.${name}.check PROPERTIES LABELS task FIXTURES_REQUIRED macro_${name})
 endforeach()

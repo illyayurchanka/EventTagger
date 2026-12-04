@@ -8,6 +8,8 @@ The config lists up to 9 event-header fields (axes), each with bin edges. For ev
 
 **Tag file.** For input `X.root`, `<output.dir>/evtag.X.root` holds one tree named like the input tree, with one branch `evtag` (`ULong64_t`) and one entry per input event, in the input's order. Two inputs with the same file name in one job are an error.
 
+**Mask file.** `EventDistanceTask` writes `<output.dir>/evmask.X.root` next to the tag file: the same tree name and entries, with one branch `evmask` (`Bool_t`), true when the event's tag is within the given distance of the given tag.
+
 ## Data flow
 
 ```
@@ -18,6 +20,8 @@ input.analysistree.root ──ResolveFields (field type + id from the file's Con
              per event: ReadValues ──► Encode ──► TagFileWriter::Fill ──► evtag.<input>.root
                                │
    EventTagCodec encode (EncodeFile per file)   or   EventTagTask inside the TaskManager
+                                                            │
+                       EventDistanceTask after it: WithinDistance ──► MaskFileWriter::Fill ──► evmask.<input>.root
 ```
 
 Reading back: `ParseTag` / `Bins` / `DecodeBin` turn a tag into value intervals; `NearEvents` lists the events of a tag file close to a given tag.
@@ -27,9 +31,9 @@ Reading back: `ParseTag` / `Bins` / `DecodeBin` turn a tag into value intervals;
 | Folder | What it is |
 |---|---|
 | `src/lib/` | `libEventTag`: everything below except the task and the apps; needs ROOT, AnalysisTreeBase, yaml-cpp |
-| `src/task/` | `libEventTagTask`: `EventTagTask`, an `AnalysisTree::Task` (optional, `EVENTTAGGER_BUILD_TASK`) |
+| `src/task/` | `libEventTagTask`: `EventTagTask` and `EventDistanceTask`, `AnalysisTree::Task`s (optional, `EVENTTAGGER_BUILD_TASK`) |
 | `src/apps/` | the executables `EventTagCodec`, `EventTagFilter`, `EventTagViz` |
-| `macro/` | `run_evtag.C`: runs `EventTagTask` through the `TaskManager` |
+| `macro/` | `run_evtag.C` runs `EventTagTask`, `run_evdistance.C` runs `EventTagTask` + `EventDistanceTask` through the `TaskManager` |
 | `tests/` | doctest suites, one folder per feature, plus `tests/common/` helpers that write small AnalysisTree files |
 | `validation/` | end-to-end check of encoder output against the AnalysisTree input on the example data |
 | `cmake/` | the installed CMake package and `evtag_env.sh` |
@@ -106,8 +110,16 @@ Reading back: `ParseTag` / `Bins` / `DecodeBin` turn a tag into value intervals;
 ### `distance/EventTagDistance` — tags near a tag
 
 - `TagDistance2(a, b)` returns the squared Euclidean distance between two tags in bin indices.
+- `WithinDistance(tag, center, max_distance)` is true when the squared distance is at most `max_distance²`.
+- `CheckDistance(max_distance)` rejects a negative or non-finite distance.
 - `NearEvent` holds one found event: entry number, tag and squared distance.
 - `NearEvents(tag_file, tree, center, max_distance)` returns the events of a tag file within `max_distance` of `center`, in file order.
+- `MaskFilePath(out_dir, input)` returns `<out_dir>/evmask.<input file name>`.
+- `MaskFileWriter::Open(path, tree)` creates the mask file with its tree and `evmask` branch.
+- `MaskFileWriter::Fill(near)` writes one entry.
+- `MaskFileWriter::Close()` writes the tree and closes the file.
+- `MaskFileWriter::Discard()` closes and deletes the file; the destructor does the same, so only a closed mask is kept.
+- `MaskFileWriter::IsOpen`, `Entries` report whether a file is open and how many entries it has.
 
 ## Task (`src/task/EventTagTask`)
 
@@ -128,6 +140,22 @@ Reading back: `ParseTag` / `Bins` / `DecodeBin` turn a tag into value intervals;
 - `FileEntries(tree)` (private) returns the number of events in the chain's `tree`-th file.
 - `Skipped` (internal) builds the "EventTagTask must see every event" error.
 
+## Task (`src/task/EventDistanceTask`)
+
+`EventDistanceTask` runs right after an `EventTagTask` in the same `TaskManager` job and writes, per input, a mask of the events whose tag is within a distance of a given tag.
+
+- `EventDistanceTask(tagger, center_tag, max_distance)` parses the center tag with the tagger's config and checks the distance.
+- `Init()` checks that the tagger is in the `TaskManager` before it and that it has no event cuts, then takes the tagger's output dir and the chain.
+- `Exec()` starts a new mask file when the chain moves to the next input and writes whether the tagger's current tag is within the distance.
+- `Finish()` closes the last mask, writes 0-entry masks for empty inputs, and prints how many events are within the distance.
+- `GetCenter()`, `GetMaxDistance()` return the center tag and the distance.
+- `IsNear()` returns the current event's mask value, for tasks that run after it.
+- `CheckOrder()` (private) throws unless the tagger comes before it and it has no event cuts.
+- `StartFile()` (private) closes the previous mask and opens the new input's mask file.
+- `CloseFile()` (private) keeps the mask only if it got every event and the tagger kept that input's tag file, otherwise deletes it.
+- `WriteEmptyFiles()` (private) writes a 0-entry mask for every input without events.
+- `FileName(tree)`, `FileEntries(tree)` (private) return the path and event count of the chain's `tree`-th file.
+
 ## Apps (`src/apps/`)
 
 - `EventTagCodec encode` (`RunEncode`) reads the config and file list (`-f`/`-o` override them), checks for clashing tag file names, and runs `EncodeFile` on each input.
@@ -141,14 +169,16 @@ Reading back: `ParseTag` / `Bins` / `DecodeBin` turn a tag into value intervals;
 - `DrawVizAxis(axis, hist)` draws one histogram with dashed edge lines and the bin index over each bin.
 - `DrawViz(cfg, hists, out_dir)` puts all axes on one canvas and saves `evtag_viz.pdf` and `.png`.
 
-## Macro (`macro/run_evtag.C`)
+## Macros (`macro/`)
 
 - `run_evtag(yaml_cfg, file_list, output_dir, n_events)` creates an `EventTagTask`, lets the arguments override the config's file list and output dir, runs `TaskManager::Init`/`Run`/`Finish`, and returns 0 on success or 1 on an error.
+- `run_evdistance(yaml_cfg, center_tag, max_distance, file_list, output_dir, n_events)` does the same with an `EventDistanceTask` added after the `EventTagTask`, so one run writes both the tag files and the masks.
 
 ## Rules worth knowing
 
 - Config: `input.tree` is required; unknown keys, duplicate keys and empty values are errors; tag names must be unique; edges must be sorted and finite, or given as `range` + `width` with `width` dividing the range evenly.
 - Edges are checked against each input: whole numbers on int/bool fields, and at least one value of each axis inside its edges per file.
 - `EventTagTask` must see every event: event cuts on it and partial runs are errors, and the incomplete tag file is deleted.
+- A mask exists only next to a kept tag file: when the tagger rejects or cuts short a file, its mask is deleted too.
 - `run_evtag.C` hands the file list to the `TaskManager` as it is, so it follows AnalysisTree's rules (no comments or blank lines).
 - `NearEvents` doesn't check the file's tags against the config; only the tag given by the user is checked (`ParseTag`).
