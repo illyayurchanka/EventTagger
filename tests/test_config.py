@@ -358,16 +358,15 @@ def test_a_tilde_that_is_not_leading_or_not_alone_is_kept(tmp_path):
     assert config.output_dir == "~user/x"
 
 
-def test_bin_compares_float_fields_in_float_precision():
+def test_bin_compares_every_field_type_in_double_against_the_configured_edges():
     axis = cpp.TagAxis()
     axis.edges = cpp.std.vector["double"]([0, 0.7, 1])
-    axis.type = AT.Types.kFloat
-    assert axis.Bin(float32(0.7)) == 2
-    assert axis.Bin(float(np.nextafter(np.float32(0.7), np.float32(0)))) == 1
-    assert axis.Bin(float32(0)) == 1
-    assert axis.Bin(float32(1)) == 3
-    assert axis.Bin(float32(NAN)) == 3
-    axis.type = AT.Types.kDouble
-    assert axis.Bin(float32(0.7)) == 1
-    assert axis.Bin(0.7) == 2
-    assert axis.Bin(NAN) == 3
+    below = float(np.nextafter(np.float32(0.7), np.float32(0)))
+    for kind in (AT.Types.kFloat, AT.Types.kDouble, AT.Types.kInteger, AT.Types.kBool):
+        axis.type = kind
+        assert axis.Bin(float32(0.7)) == 1
+        assert axis.Bin(below) == 1
+        assert axis.Bin(0.7) == 2
+        assert axis.Bin(0) == 1
+        assert axis.Bin(1) == 3
+        assert axis.Bin(NAN) == 3

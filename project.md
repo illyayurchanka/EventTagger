@@ -51,7 +51,7 @@ Reading back: `ParseTag` / `Bins` / `DecodeBin` turn a tag into value intervals;
 ### `config/EventTagConfig` — the YAML config
 
 - `TagAxis` holds one axis: name, branch, field, edges, and the field's type and id once resolved.
-- `TagAxis::Bin(x)` returns the bin index of `x` (0 underflow, N+1 overflow or NaN), comparing float fields in float precision.
+- `TagAxis::Bin(x)` returns the bin index of `x` (0 underflow, N+1 overflow or NaN), comparing the value with the edges as `double` for every field type.
 - `Config` holds the tree name, file list, output dir and the axes.
 - `ReadConfig(path)` parses and validates the YAML file; an error names the file, the path down to the bad value, and its line.
 - `Field` (internal) is a YAML node plus its path in the file (`tag 'mult'.edges[2]`); every error goes through `Field::Fail`, so it reads `<path>: <problem> (line L, column C)`.
