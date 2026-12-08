@@ -143,14 +143,15 @@ TagAxis ReadAxis(const Field& entry) {
   TagAxis axis;
   axis.branch = tag.Need("branch").Text();
   axis.field = tag.Need("field").Text();
-  axis.name = tag.Get("name").node ? tag.Get("name").Text() : axis.field;
-  if (const Field edges = tag.Get("edges"); edges.node) {
-    if (tag.Get("range").node || tag.Get("width").node) tag.Fail("needs 'edges' or 'range' and 'width', not both");
+  const Field name = tag.Get("name"), edges = tag.Get("edges"), range = tag.Get("range"), width = tag.Get("width");
+  axis.name = name.node ? name.Text() : axis.field;
+  if (edges.node) {
+    if (range.node || width.node) tag.Fail("needs 'edges' or 'range' and 'width', not both");
     axis.edges = edges.Numbers();
     CheckEdges(edges, axis.edges);
-  } else if (tag.Get("range").node) {
+  } else if (range.node) {
     axis.edges = RangeEdges(tag);
-    CheckEdges(tag.Get("range"), axis.edges);
+    CheckEdges(range, axis.edges);
   } else {
     tag.Fail("needs 'edges', or 'range' and 'width'");
   }
