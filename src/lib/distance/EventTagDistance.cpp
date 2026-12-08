@@ -1,7 +1,6 @@
 #include "distance/EventTagDistance.hpp"
 
 #include <cmath>
-#include <filesystem>
 #include <memory>
 #include <stdexcept>
 
@@ -11,8 +10,6 @@
 #include "config/EventTagConfig.hpp"
 #include "output/EventTagOutput.hpp"
 #include "tag/EventTagLayout.hpp"
-
-namespace fs = std::filesystem;
 
 int TagDistance2(ULong64_t a, ULong64_t b) {
   int sum = 0;
@@ -49,9 +46,5 @@ std::vector<NearEvent> NearEvents(const std::string& tag_file, ULong64_t center,
   }
   tree->ResetBranchAddresses();
   return near;
-}
-
-std::string MaskFilePath(const std::string& out_dir, const std::string& in_path) {
-  return (fs::path(out_dir) / (RunName(in_path) + ".evmask.root")).string();
 }
 

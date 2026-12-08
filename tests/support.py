@@ -26,7 +26,7 @@ for header in ["config/EventTagConfig.hpp", "tag/EventTagLayout.hpp", "format/Ev
 HAS_TASK = bool(PATHS["task_lib"])
 if HAS_TASK:
     assert ROOT.gSystem.Load(PATHS["task_lib"]) >= 0, PATHS["task_lib"]
-    for header in ["EventTagTask.hpp", "EventDistanceTask.hpp", "AnalysisTree/TaskManager.hpp",
+    for header in ["EventTagTask.hpp", "AnalysisTree/TaskManager.hpp",
                    "AnalysisTree/Cuts.hpp", "AnalysisTree/SimpleCut.hpp"]:
         assert ROOT.gInterpreter.Declare(f'#include "{header}"'), header
 
@@ -184,16 +184,8 @@ def write_tags(path, tags):
     return write_branch(path, cpp.kTagTree, cpp.kTagBranch, "Q", tags)
 
 
-def write_mask(path, mask):
-    return write_branch(path, cpp.kMaskTree, cpp.kMaskBranch, "b", mask)
-
-
 def read_tags(path):
     return [int(v) for v in read_branch(path, cpp.kTagTree, cpp.kTagBranch)]
-
-
-def read_mask(path):
-    return [bool(v) for v in read_branch(path, cpp.kMaskTree, cpp.kMaskBranch)]
 
 
 def app(name):

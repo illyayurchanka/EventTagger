@@ -5,6 +5,5 @@
 #pragma link off all functions;
 
 #pragma link C++ class EventTagTask+;
-#pragma link C++ class EventDistanceTask+;
 
 #endif

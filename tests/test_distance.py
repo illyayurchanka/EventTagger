@@ -69,7 +69,3 @@ def test_check_distance_accepts_zero_and_positive_distances(distance):
 def test_check_distance_rejects_negative_and_non_finite_distances(distance, message):
     with raises(message):
         cpp.CheckDistance(distance)
-
-
-def test_mask_file_path_is_the_input_run_name_with_evmask_root():
-    assert cpp.MaskFilePath("out", "/data/run1/00001.analysistree.root") == "out/00001.evmask.root"
