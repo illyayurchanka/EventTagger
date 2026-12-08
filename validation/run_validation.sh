@@ -22,7 +22,7 @@ encode() {
   local name=$1 dir="$OUT/$1"
   rm -rf "$dir"
   "$BUILD/EventTagCodec" encode -i "$VAL_DIR/$name.yaml" -f "$OUT/files.txt" -o "$dir" 2> "$OUT/$name.encoder.log"
-  mv "$dir/evtag.$(basename "$AT_FILE")" "$OUT/$name.eventtag.root"
+  mv "$dir/$(basename "$AT_FILE" | cut -d. -f1).evtag.root" "$OUT/$name.eventtag.root"
   rm -rf "$dir"
   echo "   -> $OUT/$name.eventtag.root"
 }

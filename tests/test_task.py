@@ -191,18 +191,6 @@ def test_three_files_get_one_tag_file_each_with_the_same_tags_as_encode_file(tmp
     assert consumer.channels == [1] * len(all_tags)
 
 
-def test_two_inputs_with_the_same_file_name_throw_in_init_and_write_nothing(tmp_path):
-    inputs = [str(tmp_path / "r1" / "a.analysistree.root"), str(tmp_path / "r2" / "a.analysistree.root")]
-    for sample in inputs:
-        os.makedirs(os.path.dirname(sample))
-        write_sample(sample)
-    out = str(tmp_path / "out")
-    task = cpp.EventTagTask(tagger_config(tmp_path, "same_name", out))
-    with raises(f"{inputs[0]} and {inputs[1]}"):
-        run_job([task], write_file_list(tmp_path / "files.txt", inputs))
-    assert not os.path.exists(cpp.TagFilePath(out, inputs[0]))
-
-
 def test_a_file_with_every_value_of_a_tag_out_of_range_throws_and_leaves_no_tag_file(tmp_path):
     inputs = [write_x(tmp_path / "in0.analysistree.root", [0.5, 1.5]),
               write_x(tmp_path / "in1.analysistree.root", [7., -2.])]

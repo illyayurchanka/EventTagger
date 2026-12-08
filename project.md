@@ -6,9 +6,9 @@ The config lists up to 9 event-header fields (axes), each with bin edges. For ev
 
 **Tag format.** Two decimal digits per axis, first axis in the most significant digits: bins 7, 4, 1 give `70401`, written as text `070401`. For an axis with N bins (N+1 edges `e0..eN`), index 0 is underflow (`value < e0`), `1..N` are the bins (`e(i-1) ≤ value < e(i)`), and N+1 is overflow (`value ≥ eN`, and NaN). At most 98 bins per axis (so N+1 fits in two digits) and 9 axes (18 digits fit in a `ULong64_t`).
 
-**Tag file.** For input `X.root`, `<output.dir>/evtag.X.root` holds one tree `evTree` with one branch `evtag` (`ULong64_t`) and one entry per input event, in the input's order. Two inputs with the same file name in one job are an error.
+**Tag file.** For input `<run>.analysistree.root`, `<output.dir>/<run>.evtag.root` holds one tree `evTree` with one branch `evtag` (`ULong64_t`) and one entry per input event, in the input's order.
 
-**Mask file.** `EventDistanceTask` writes `<output.dir>/evmask.X.root` next to the tag file: one tree `filtTree` with the same entries and one branch `evmask` (`Bool_t`), true when the event's tag is within the given distance of the given tag.
+**Mask file.** `EventDistanceTask` writes `<output.dir>/<run>.evmask.root` next to the tag file: one tree `filtTree` with the same entries and one branch `evmask` (`Bool_t`), true when the event's tag is within the given distance of the given tag.
 
 ## Data flow
 
@@ -17,11 +17,11 @@ config.yaml ──ReadConfig──► Config (axes with edges)
                                │
 input.analysistree.root ──ResolveFields (field type + id from the file's Configuration)
                                │
-             per event: ReadValues ──► Encode ──► TagFileWriter::Fill ──► evtag.<input>.root
+             per event: ReadValues ──► Encode ──► TagFileWriter::Fill ──► <run>.evtag.root
                                │
    EventTagCodec encode (EncodeFile per file)   or   EventTagTask inside the TaskManager
                                                             │
-                       EventDistanceTask after it: WithinDistance ──► MaskFileWriter::Fill ──► evmask.<input>.root
+                       EventDistanceTask after it: WithinDistance ──► MaskFileWriter::Fill ──► <run>.evmask.root
 ```
 
 Reading back: `ParseTag` / `Bins` / `DecodeBin` turn a tag into value intervals; `NearEvents` lists the events of a tag file close to a given tag.
@@ -98,8 +98,8 @@ Reading back: `ParseTag` / `Bins` / `DecodeBin` turn a tag into value intervals;
 ### `output/EventTagOutput` — the tag file
 
 - `kTagBranch` is the branch name `evtag`, `kTagTree` the tree name `evTree`.
-- `TagFilePath(out_dir, input)` returns `<out_dir>/evtag.<input file name>`.
-- `CheckTagFilePaths(out_dir, inputs)` throws if two inputs would write the same tag file.
+- `RunName(input)` returns the input file name up to its first dot (`00001` for `00001.analysistree.root`).
+- `TagFilePath(out_dir, input)` returns `<out_dir>/<run name>.evtag.root`.
 - `FileWriter<Spec>` writes one ROOT file with one tree and one branch, named and typed by `Spec`; `TagFileSpec` and `MaskFileSpec` are the two uses.
 - `FileWriter::Open(path)` creates `<path>.tmp` and its tree and branch, keeping the file it had open before.
 - `FileWriter::Fill(value)` writes one entry.
@@ -120,7 +120,7 @@ Reading back: `ParseTag` / `Bins` / `DecodeBin` turn a tag into value intervals;
 - `CheckDistance(max_distance)` rejects a negative or non-finite distance, printing the number as the config reader does.
 - `NearEvent` holds one found event: entry number, tag and squared distance.
 - `NearEvents(tag_file, center, max_distance)` returns the events of a tag file within `max_distance` of `center`, in file order.
-- `MaskFilePath(out_dir, input)` returns `<out_dir>/evmask.<input file name>`.
+- `MaskFilePath(out_dir, input)` returns `<out_dir>/<run name>.evmask.root`.
 - `MaskFileSpec` names and types the mask file: `filtTree` with branch `evmask` (`Bool_t`).
 - `MaskFileWriter` is `FileWriter<MaskFileSpec>`, with `evmask`/`O` as its leaflist; see the writer above.
 

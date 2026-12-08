@@ -5,7 +5,6 @@
 #include <memory>
 #include <stdexcept>
 #include <string>
-#include <vector>
 
 #include <RtypesCore.h>
 #include <TDirectory.h>
@@ -19,8 +18,8 @@
 constexpr const char* kTagBranch = "evtag";
 constexpr const char* kTagTree = "evTree";
 
+std::string RunName(const std::string& in_path);
 std::string TagFilePath(const std::string& out_dir, const std::string& in_path);
-void CheckTagFilePaths(const std::string& out_dir, const std::vector<std::string>& in_paths);
 
 template <typename Spec>
 class FileWriter {

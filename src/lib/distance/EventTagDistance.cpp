@@ -48,6 +48,6 @@ std::vector<NearEvent> NearEvents(const std::string& tag_file, ULong64_t center,
 }
 
 std::string MaskFilePath(const std::string& out_dir, const std::string& in_path) {
-  return (fs::path(out_dir) / ("evmask." + fs::path(in_path).filename().string())).string();
+  return (fs::path(out_dir) / (RunName(in_path) + ".evmask.root")).string();
 }
 

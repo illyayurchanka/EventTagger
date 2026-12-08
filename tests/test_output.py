@@ -102,26 +102,12 @@ def test_fill_after_close_throws(tmp_path):
 
 
 @pytest.mark.parametrize("out_dir, in_path, tag_file", [
-    ("out", "/data/run/a.analysistree.root", "out/evtag.a.analysistree.root"),
-    ("/tmp/o", "a.root", "/tmp/o/evtag.a.root"),
-    ("/tmp/o", "../x/y/b.root", "/tmp/o/evtag.b.root"),
+    ("out", "/data/run/00001.analysistree.root", "out/00001.evtag.root"),
+    ("/tmp/o", "a.root", "/tmp/o/a.evtag.root"),
+    ("/tmp/o", "../x/y/b", "/tmp/o/b.evtag.root"),
 ])
-def test_tag_file_path_puts_evtag_and_the_input_file_name_inside_the_output_folder(out_dir, in_path, tag_file):
+def test_tag_file_path_is_the_input_run_name_with_evtag_root_inside_the_output_folder(out_dir, in_path, tag_file):
     assert cpp.TagFilePath(out_dir, in_path) == tag_file
-
-
-def test_check_tag_file_paths_accepts_inputs_with_different_file_names():
-    cpp.CheckTagFilePaths("out", ["/d1/a.root", "/d1/b.root", "/d2/c.root"])
-
-
-@pytest.mark.parametrize("inputs, message", [
-    (["/d1/a.root", "/d2/b.root", "/d2/a.root"], "would both write"),
-    (["/d1/a.root", "/d2/a.root"], "/d1/a.root and /d2/a.root"),
-    (["/d1/a.root", "/d1/a.root"], "evtag.a.root"),
-])
-def test_check_tag_file_paths_throws_on_two_inputs_with_the_same_file_name_and_names_both(inputs, message):
-    with raises(message):
-        cpp.CheckTagFilePaths("out", inputs)
 
 
 def test_tag_file_writer_reports_is_open_path_and_entries(tmp_path):

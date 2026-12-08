@@ -80,8 +80,8 @@ def test_check_distance_rejects_negative_and_non_finite_distances(distance, mess
         cpp.CheckDistance(distance)
 
 
-def test_mask_file_path_puts_evmask_before_the_input_file_name():
-    assert cpp.MaskFilePath("out", "/data/run1/a.analysistree.root") == "out/evmask.a.analysistree.root"
+def test_mask_file_path_is_the_input_run_name_with_evmask_root():
+    assert cpp.MaskFilePath("out", "/data/run1/00001.analysistree.root") == "out/00001.evmask.root"
 
 
 def test_mask_file_writer_writes_the_mask_on_close(tmp_path):

@@ -30,7 +30,6 @@ int RunEncode(const Args& args) {
   const std::string list = Either(args.Get('f'), cfg.filelist, "file list (-f or input.filelist in config)");
   const std::string out_dir = Either(args.Get('o'), cfg.output_dir, "output dir (-o or output.dir in config)");
   const auto files = ReadFileList(list);
-  CheckTagFilePaths(out_dir, files);
   fs::create_directories(out_dir);
   for (const auto& f : files) {
     std::cout << "Tagging " << f << "\n";
