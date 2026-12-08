@@ -1,14 +1,16 @@
 #ifndef EVENTTAGGER_EVENTTAGTASK_HPP
 #define EVENTTAGGER_EVENTTAGTASK_HPP
 
+#include <memory>
 #include <string>
 
 #include <RtypesCore.h>
+#include <TFile.h>
+#include <TTree.h>
 
 #include <AnalysisTree/Chain.hpp>
 #include <AnalysisTree/Task.hpp>
 
-#include "ChainFiles.hpp"
 #include "codec/EventTagCodec.hpp"
 #include "config/EventTagConfig.hpp"
 #include "input/EventTagInput.hpp"
@@ -30,17 +32,17 @@ class EventTagTask : public AnalysisTree::Task {
   ULong64_t GetTag() const { return fTag; }
 
  private:
-  void StartFile();
+  void OpenFile();
   void CloseFile();
-  void WriteEmptyFiles();
 
   Config fCfg;  //!
   std::string fOutputDir;  //!
 
   AnalysisTree::Chain* fChain{nullptr};  //!
-  ChainFiles fFiles;  //!
   AxisHeaders fHeaders{};  //!
-  TagFileEncoder fEncoder;  //!
+  std::unique_ptr<TFile> fFile;  //!
+  TTree* fTree{nullptr};  //!
+  Int_t fTreeNumber{-1};  //!
   ULong64_t fTag{0};  //!
   Long64_t fEntries{0};  //!
   Int_t fWritten{0};  //!

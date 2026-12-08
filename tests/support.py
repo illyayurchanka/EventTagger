@@ -1,3 +1,4 @@
+import array
 import json
 import math
 import os
@@ -164,6 +165,27 @@ def read_branch(path, tree, branch):
     values = [getattr(entry, branch) for entry in t]
     file.Close()
     return values
+
+
+def write_branch(path, tree, branch, leaf, values):
+    file = ROOT.TFile.Open(str(path), "RECREATE")
+    t = ROOT.TTree(tree, tree)
+    value = array.array(leaf, [0])
+    t.Branch(branch, value, f"{branch}/{'l' if leaf == 'Q' else 'O'}")
+    for v in values:
+        value[0] = v
+        t.Fill()
+    t.Write()
+    file.Close()
+    return str(path)
+
+
+def write_tags(path, tags):
+    return write_branch(path, cpp.kTagTree, cpp.kTagBranch, "Q", tags)
+
+
+def write_mask(path, mask):
+    return write_branch(path, cpp.kMaskTree, cpp.kMaskBranch, "b", mask)
 
 
 def read_tags(path):

@@ -1,15 +1,15 @@
 #include "EventDistanceTask.hpp"
 
 #include <algorithm>
-#include <filesystem>
 #include <iostream>
 #include <stdexcept>
 #include <string>
 
+#include <TDirectory.h>
+
 #include <AnalysisTree/TaskManager.hpp>
 
 #include "format/EventTagFormat.hpp"
-#include "output/EventTagOutput.hpp"
 
 using namespace AnalysisTree;
 
@@ -37,47 +37,44 @@ void EventDistanceTask::Init() {
   CheckOrder();
   fOutputDir = fTagger->GetOutputDir();
   fChain = TaskManager::GetInstance()->GetChain();
-  fFiles = ChainFiles(fChain);
+  fTreeNumber = -1;
   fNear = false;
   fEntries = 0;
   fNearEntries = 0;
   fWritten = 0;
 }
 
-void EventDistanceTask::CloseFile() {
-  if (!fWriter.IsOpen()) return;
-  const bool tagged = std::filesystem::exists(TagFilePath(fOutputDir, fFiles.Name(fFiles.Started())));
-  if (!tagged || !fFiles.Complete(fWriter.Entries())) {
-    fWriter.Discard();
-    return;
-  }
-  fWriter.Close();
+void EventDistanceTask::OpenFile() {
+  CloseFile();
+  fTreeNumber = fChain->GetTreeNumber();
+  const std::string out = MaskFilePath(fOutputDir, fChain->GetFile()->GetName());
+  TDirectory::TContext keep_dir;
+  fFile.reset(TFile::Open(out.c_str(), "RECREATE"));
+  if (!fFile || fFile->IsZombie()) throw std::runtime_error("EventDistanceTask: cannot create " + out);
+  fTree = new TTree(kMaskTree, "event masks");
+  fTree->Branch(kMaskBranch, &fNear, "evmask/O");
   ++fWritten;
 }
 
-void EventDistanceTask::StartFile() {
-  CloseFile();
-  fFiles.Start();
-  fWriter.Open(MaskFilePath(fOutputDir, fFiles.Name(fFiles.Started())));
+void EventDistanceTask::CloseFile() {
+  if (!fFile) return;
+  TDirectory::TContext keep_dir;
+  fFile->cd();
+  fTree->Write();
+  fFile.reset();
+  fTree = nullptr;
 }
 
 void EventDistanceTask::Exec() {
-  if (fFiles.Moved()) StartFile();
+  if (fChain->GetTreeNumber() != fTreeNumber) OpenFile();
   fNear = WithinDistance(fTagger->GetTag(), fCenter, fMaxDistance);
-  fWriter.Fill(fNear);
+  fTree->Fill();
   ++fEntries;
   if (fNear) ++fNearEntries;
 }
 
-void EventDistanceTask::WriteEmptyFiles() {
-  fWritten += fFiles.WriteEmpty<MaskFileWriter>([this](Int_t tree) { return MaskFilePath(fOutputDir, fFiles.Name(tree)); });
-}
-
 void EventDistanceTask::Finish() {
-  if (!fChain) return;
   CloseFile();
-  WriteEmptyFiles();
-  fChain = nullptr;
   std::cout << "EventDistanceTask: " << fNearEntries << " of " << fEntries << " events within distance " << Show(fMaxDistance)
             << " of " << fCenterText << ", masks in " << fWritten << " files in " << fOutputDir << "\n";
 }

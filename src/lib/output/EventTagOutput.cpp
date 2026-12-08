@@ -4,6 +4,9 @@
 #include <stdexcept>
 #include <string>
 
+#include <TFile.h>
+#include <TTree.h>
+
 #include <AnalysisTree/Configuration.hpp>
 
 #include "codec/EventTagCodec.hpp"
@@ -20,28 +23,7 @@ std::string TagFilePath(const std::string& out_dir, const std::string& in_path) 
   return (fs::path(out_dir) / (RunName(in_path) + ".evtag.root")).string();
 }
 
-void TagFileEncoder::Open(const Config& cfg, const std::string& path) {
-  cfg_ = &cfg;
-  coverage_.Reset();
-  writer_.Open(path);
-}
-
-ULong64_t TagFileEncoder::Add(const AxisHeaders& headers) {
-  const auto values = ReadValues(headers, *cfg_);
-  coverage_.Add(*cfg_, values);
-  const ULong64_t tag = Encode(*cfg_, values);
-  writer_.Fill(tag);
-  return tag;
-}
-
-void TagFileEncoder::Finish() {
-  coverage_.Check(*cfg_);
-  writer_.Close();
-}
-
-void TagFileEncoder::Discard() { writer_.Discard(); }
-
-EncodeResult EncodeFile(const std::string& in_path, const Config& cfg, const std::string& out_dir) {
+Long64_t EncodeFile(const std::string& in_path, const Config& cfg, const std::string& out_dir) {
   TFile in(in_path.c_str(), "READ");
   if (in.IsZombie()) throw std::runtime_error("cannot open " + in_path);
   auto* in_conf = in.Get<AnalysisTree::Configuration>("Configuration");
@@ -52,19 +34,19 @@ EncodeResult EncodeFile(const std::string& in_path, const Config& cfg, const std
   ResolveFields(resolved, *in_conf);
   const TreeHeaders headers(*tree, resolved);
 
-  TagFileEncoder out;
-  out.Open(resolved, TagFilePath(out_dir, in_path));
+  const std::string out_path = TagFilePath(out_dir, in_path);
+  TFile out(out_path.c_str(), "RECREATE");
+  if (out.IsZombie()) throw std::runtime_error("cannot create " + out_path);
+  auto* tags = new TTree(kTagTree, "event tags");
+  ULong64_t tag = 0;
+  tags->Branch(kTagBranch, &tag, "evtag/l");
+
   const Long64_t n = tree->GetEntries();
   for (Long64_t i = 0; i < n; ++i) {
     if (tree->GetEntry(i) <= 0) throw std::runtime_error("cannot read entry " + std::to_string(i) + " of " + in_path);
-    out.Add(headers.ByAxis());
+    tag = Encode(resolved, ReadValues(headers.ByAxis(), resolved));
+    tags->Fill();
   }
-  const std::string path = out.Path();
-  try {
-    out.Finish();
-  } catch (const std::exception& e) {
-    out.Discard();
-    throw std::runtime_error(in_path + ": " + e.what());
-  }
-  return {n, path};
+  out.Write();
+  return n;
 }

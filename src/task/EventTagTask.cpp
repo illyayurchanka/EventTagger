@@ -5,19 +5,12 @@
 #include <stdexcept>
 #include <string>
 
-#include <TFile.h>
+#include <TDirectory.h>
 
 #include <AnalysisTree/Configuration.hpp>
 #include <AnalysisTree/TaskManager.hpp>
 
 using namespace AnalysisTree;
-
-namespace {
-std::runtime_error Skipped(Long64_t entry, const std::string& file) {
-  return std::runtime_error("EventTagTask must see every event: entry " + std::to_string(entry) + " of " + file +
-                            " was skipped (event cuts on EventTagTask or a partial run are not supported)");
-}
-}
 
 EventTagTask::EventTagTask(const std::string& yaml_cfg) : fCfg(ReadConfig(yaml_cfg)), fOutputDir(fCfg.output_dir) {
   for (const auto& axis : fCfg.axes) AddInputBranch(axis.branch);
@@ -25,81 +18,62 @@ EventTagTask::EventTagTask(const std::string& yaml_cfg) : fCfg(ReadConfig(yaml_c
 
 void EventTagTask::Init() {
   std::cout << "EventTagTask::Init()" << std::endl;
+  if (event_cuts_) throw std::runtime_error("EventTagTask must see every event: remove its event cuts");
   if (fOutputDir.empty()) throw std::runtime_error("EventTagTask: no output dir, call SetOutputDir() or set output.dir in the config");
   std::filesystem::create_directories(fOutputDir);
 
   fChain = TaskManager::GetInstance()->GetChain();
-  fChain->GetEntries();
-  fFiles = ChainFiles(fChain);
   ResolveFields(fCfg, *fChain->GetConfiguration());
   for (std::size_t k = 0; k < fCfg.axes.size(); ++k)
     fHeaders[k] = ANALYSISTREE_UTILS_GET<EventHeader*>(fChain->GetPointerToBranch(fCfg.axes[k].branch));
 
+  fTreeNumber = -1;
   fTag = 0;
   fEntries = 0;
   fWritten = 0;
 }
 
-void EventTagTask::CloseFile() {
-  if (!fEncoder.IsOpen()) return;
-  const std::string file = fFiles.Name(fFiles.Started());
-  if (!fFiles.Complete(fEncoder.Entries())) {
-    const Long64_t entry = fEncoder.Entries();
-    fEncoder.Discard();
-    throw Skipped(entry, file);
-  }
-  try {
-    fEncoder.Finish();
-  } catch (const std::exception& e) {
-    fEncoder.Discard();
-    throw std::runtime_error("EventTagTask: " + file + ": " + e.what());
-  }
-}
-
-void EventTagTask::StartFile() {
+void EventTagTask::OpenFile() {
   CloseFile();
-  const Int_t tree = fChain->GetTreeNumber();
-  for (Int_t skipped = fFiles.Started() + 1; skipped < tree; ++skipped)
-    if (fFiles.Entries(skipped) > 0) throw Skipped(0, fFiles.Name(skipped));
-  fFiles.Start();
-
-  const std::string file = fChain->GetFile()->GetName();
+  fTreeNumber = fChain->GetTreeNumber();
+  const std::string in = fChain->GetFile()->GetName();
   auto* conf = fChain->GetFile()->Get<Configuration>("Configuration");
-  if (!conf) throw std::runtime_error("EventTagTask: no Configuration in " + file);
+  if (!conf) throw std::runtime_error("EventTagTask: no Configuration in " + in);
   try {
     ResolveFields(fCfg, *conf);
   } catch (const std::exception& e) {
-    throw std::runtime_error("EventTagTask: " + file + ": " + e.what());
+    throw std::runtime_error("EventTagTask: " + in + ": " + e.what());
   }
-  fEncoder.Open(fCfg, TagFilePath(fOutputDir, file));
+
+  const std::string out = TagFilePath(fOutputDir, in);
+  TDirectory::TContext keep_dir;
+  fFile.reset(TFile::Open(out.c_str(), "RECREATE"));
+  if (!fFile || fFile->IsZombie()) throw std::runtime_error("EventTagTask: cannot create " + out);
+  fTree = new TTree(kTagTree, "event tags");
+  fTree->Branch(kTagBranch, &fTag, "evtag/l");
   ++fWritten;
 }
 
+void EventTagTask::CloseFile() {
+  if (!fFile) return;
+  TDirectory::TContext keep_dir;
+  fFile->cd();
+  fTree->Write();
+  fFile.reset();
+  fTree = nullptr;
+}
+
 void EventTagTask::Exec() {
-  if (fFiles.Moved()) StartFile();
-  if (fChain->GetTree()->GetReadEntry() != fEncoder.Entries()) {
-    const Long64_t missing = fEncoder.Entries();
-    const std::string file = fFiles.Name(fFiles.Started());
-    fEncoder.Discard();
-    throw Skipped(missing, file);
-  }
-  fTag = fEncoder.Add(fHeaders);
+  if (fChain->GetTreeNumber() != fTreeNumber) OpenFile();
+  if (fChain->GetTree()->GetReadEntry() != fTree->GetEntries())
+    throw std::runtime_error("EventTagTask must see every event: entry " + std::to_string(fTree->GetEntries()) + " of " +
+                             fChain->GetFile()->GetName() + " was skipped (a partial run must start at entry 0)");
+  fTag = Encode(fCfg, ReadValues(fHeaders, fCfg));
+  fTree->Fill();
   ++fEntries;
 }
 
-void EventTagTask::WriteEmptyFiles() {
-  fWritten += fFiles.WriteEmpty<TagFileWriter>([this](Int_t tree) { return TagFilePath(fOutputDir, fFiles.Name(tree)); });
-}
-
 void EventTagTask::Finish() {
-  if (!fChain) return;
-  try {
-    CloseFile();
-  } catch (...) {
-    fChain = nullptr;
-    throw;
-  }
-  WriteEmptyFiles();
-  fChain = nullptr;
+  CloseFile();
   std::cout << "EventTagTask: tagged " << fEntries << " events into " << fWritten << " files in " << fOutputDir << "\n";
 }

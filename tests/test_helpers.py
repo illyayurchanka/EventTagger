@@ -27,22 +27,12 @@ def test_write_tree_refuses_fields_with_different_numbers_of_events(tmp_path):
         write_tree(tmp_path / "unequal.root", headers={"H": {"x": [1., 2.], "y": [1.]}})
 
 
-def test_read_tags_reads_back_what_tag_file_writer_wrote(tmp_path):
-    writer = cpp.TagFileWriter()
-    writer.Open(str(tmp_path / "tags.root"))
-    writer.Fill(70401)
-    writer.Fill(0)
-    writer.Close()
-    assert read_tags(tmp_path / "tags.root") == [70401, 0]
+def test_read_tags_reads_back_what_write_tags_wrote(tmp_path):
+    assert read_tags(write_tags(tmp_path / "tags.root", [70401, 0])) == [70401, 0]
 
 
-def test_read_mask_reads_back_what_mask_file_writer_wrote(tmp_path):
-    writer = cpp.MaskFileWriter()
-    writer.Open(str(tmp_path / "mask.root"))
-    writer.Fill(False)
-    writer.Fill(True)
-    writer.Close()
-    assert read_mask(tmp_path / "mask.root") == [False, True]
+def test_read_mask_reads_back_what_write_mask_wrote(tmp_path):
+    assert read_mask(write_mask(tmp_path / "mask.root", [False, True])) == [False, True]
 
 
 def test_write_file_list_writes_one_file_per_line(tmp_path):

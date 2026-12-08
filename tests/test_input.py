@@ -33,7 +33,8 @@ def resolve(config, path):
 
 
 def encode_tags(path, config, folder):
-    return read_tags(cpp.EncodeFile(str(path), config, str(folder)).output)
+    cpp.EncodeFile(str(path), config, str(folder))
+    return read_tags(cpp.TagFilePath(str(folder), str(path)))
 
 
 def encode_sample(folder, tags):
@@ -217,9 +218,8 @@ def test_encode_file_puts_infinite_and_too_large_float_values_into_underflow_and
 def test_encode_file_writes_an_empty_tag_file_for_an_input_without_events(tmp_path):
     path = write_tree(tmp_path / "empty.analysistree.root", headers={"H": {"x": floats()}})
     config = sample_config(tmp_path, "  - {name: x, branch: H, field: x, edges: [0, 1]}\n")
-    result = cpp.EncodeFile(path, config, str(tmp_path))
-    assert result.events == 0
-    assert read_tags(result.output) == []
+    assert cpp.EncodeFile(path, config, str(tmp_path)) == 0
+    assert read_tags(cpp.TagFilePath(str(tmp_path), path)) == []
 
 
 def test_encode_file_finds_fields_by_name_when_files_order_them_differently(tmp_path):
@@ -244,15 +244,11 @@ def test_encode_file_finds_fields_by_name_when_files_order_them_differently(tmp_
      ["tag 'mult'", "2.5"]),
     ("  - {name: trigger, branch: RecEventHeader, field: trig, edges: [0, 0.5, 1]}\n",
      ["trigger", "bool"]),
-    ("  - {name: energy, branch: RecEventHeader, field: E, edges: [100, 200]}\n",
-     ["tag 'energy'.edges: every value of RecEventHeader.E is outside the edges [100, 200]",
-      "the values go from -5 to 60"]),
 ], ids=[
     "config branch written with a trailing dot",
     "fractional edges on an integer field",
     "range and width that make fractional edges on an integer field",
     "fractional edges on a bool field",
-    "field with every value out of range",
 ])
 def test_encode_file_rejects_a_bad_axis(tmp_path, tags, messages):
     with pytest.raises(Exception) as error:
@@ -263,25 +259,9 @@ def test_encode_file_rejects_a_bad_axis(tmp_path, tags, messages):
 
 @pytest.mark.parametrize("tags", [
     "  - {name: mult, branch: RecEventHeader, field: M, edges: [0, 50.0, 100]}\n",
-    "  - {name: energy, branch: RecEventHeader, field: E, edges: [55, 100]}\n",
 ], ids=[
     "whole-number edges written as decimals on an integer field",
-    "one value inside the edges is enough",
 ])
 def test_encode_file_accepts_a_good_axis(tmp_path, tags):
-    assert encode_sample(tmp_path, tags).events == 8
+    assert encode_sample(tmp_path, tags) == 8
 
-
-def test_the_all_out_of_range_error_names_the_input_and_removes_its_tag_file(tmp_path):
-    path = sample_file(tmp_path)
-    config = sample_config(tmp_path, "  - {name: energy, branch: RecEventHeader, field: E, edges: [100, 200]}\n")
-    with raises(path):
-        cpp.EncodeFile(path, config, str(tmp_path))
-    assert not os.path.exists(cpp.TagFilePath(str(tmp_path), path))
-
-
-def test_a_field_with_only_nan_values_is_out_of_range(tmp_path):
-    path = write_tree(tmp_path / "nan.analysistree.root", headers={"H": {"x": floats(NAN, NAN)}})
-    config = sample_config(tmp_path, "  - {name: x, branch: H, field: x, edges: [0, 1]}\n")
-    with raises("no value is a finite number"):
-        cpp.EncodeFile(path, config, str(tmp_path))

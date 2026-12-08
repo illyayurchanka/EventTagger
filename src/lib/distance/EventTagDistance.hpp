@@ -1,15 +1,10 @@
 #ifndef EVENTTAGGER_EVENTTAGDISTANCE_HPP
 #define EVENTTAGGER_EVENTTAGDISTANCE_HPP
 
-#include <memory>
 #include <string>
 #include <vector>
 
 #include <RtypesCore.h>
-#include <TFile.h>
-#include <TTree.h>
-
-#include "output/EventTagOutput.hpp"
 
 constexpr const char* kMaskBranch = "evmask";
 constexpr const char* kMaskTree = "filtTree";
@@ -27,16 +22,5 @@ struct NearEvent {
 std::vector<NearEvent> NearEvents(const std::string& tag_file, ULong64_t center, double max_distance);
 
 std::string MaskFilePath(const std::string& out_dir, const std::string& in_path);
-
-struct MaskFileSpec {
-  using Value = Bool_t;
-  static constexpr const char* kTree = kMaskTree;
-  static constexpr const char* kBranch = kMaskBranch;
-  static constexpr const char* kLeaf = "evmask/O";
-  static constexpr const char* kTitle = "event masks";
-  static constexpr const char* kWhat = "mask";
-};
-
-using MaskFileWriter = FileWriter<MaskFileSpec>;
 
 #endif

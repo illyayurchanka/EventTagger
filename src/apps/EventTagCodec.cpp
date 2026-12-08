@@ -33,8 +33,8 @@ int RunEncode(const Args& args) {
   fs::create_directories(out_dir);
   for (const auto& f : files) {
     std::cout << "Tagging " << f << "\n";
-    const EncodeResult r = EncodeFile(f, cfg, out_dir);
-    std::cout << "  " << r.events << " events -> " << r.output << "\n";
+    const Long64_t events = EncodeFile(f, cfg, out_dir);
+    std::cout << "  " << events << " events -> " << TagFilePath(out_dir, f) << "\n";
   }
   return 0;
 }

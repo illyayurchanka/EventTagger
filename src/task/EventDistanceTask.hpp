@@ -1,14 +1,16 @@
 #ifndef EVENTTAGGER_EVENTDISTANCETASK_HPP
 #define EVENTTAGGER_EVENTDISTANCETASK_HPP
 
+#include <memory>
 #include <string>
 
 #include <RtypesCore.h>
+#include <TFile.h>
+#include <TTree.h>
 
 #include <AnalysisTree/Chain.hpp>
 #include <AnalysisTree/Task.hpp>
 
-#include "ChainFiles.hpp"
 #include "EventTagTask.hpp"
 #include "distance/EventTagDistance.hpp"
 
@@ -27,9 +29,8 @@ class EventDistanceTask : public AnalysisTree::Task {
 
  private:
   void CheckOrder() const;
-  void StartFile();
+  void OpenFile();
   void CloseFile();
-  void WriteEmptyFiles();
 
   const EventTagTask* fTagger{nullptr};  //!
   std::string fCenterText;  //!
@@ -38,9 +39,10 @@ class EventDistanceTask : public AnalysisTree::Task {
   std::string fOutputDir;  //!
 
   AnalysisTree::Chain* fChain{nullptr};  //!
-  ChainFiles fFiles;  //!
-  MaskFileWriter fWriter;  //!
-  bool fNear{false};  //!
+  std::unique_ptr<TFile> fFile;  //!
+  TTree* fTree{nullptr};  //!
+  Int_t fTreeNumber{-1};  //!
+  Bool_t fNear{false};  //!
   Long64_t fEntries{0};  //!
   Long64_t fNearEntries{0};  //!
   Int_t fWritten{0};  //!

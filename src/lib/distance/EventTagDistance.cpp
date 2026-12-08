@@ -2,7 +2,11 @@
 
 #include <cmath>
 #include <filesystem>
+#include <memory>
 #include <stdexcept>
+
+#include <TFile.h>
+#include <TTree.h>
 
 #include "config/EventTagConfig.hpp"
 #include "output/EventTagOutput.hpp"

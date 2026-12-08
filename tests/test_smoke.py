@@ -5,9 +5,8 @@ def test_sample_file_encodes_to_the_sample_tags(tmp_path):
     sample = write_sample(tmp_path / "sample.analysistree.root")
     config = read_config(tmp_path, "input: {tree: rTree}\n" + SAMPLE_AXES)
     (tmp_path / "out").mkdir()
-    result = cpp.EncodeFile(sample, config, str(tmp_path / "out"))
-    assert result.events == 8
-    assert read_tags(result.output) == SAMPLE_TAGS
+    assert cpp.EncodeFile(sample, config, str(tmp_path / "out")) == 8
+    assert read_tags(cpp.TagFilePath(str(tmp_path / "out"), sample)) == SAMPLE_TAGS
 
 
 @needs_task

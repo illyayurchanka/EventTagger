@@ -1,15 +1,6 @@
 from support import *
 
 
-def write_tags(path, tags):
-    writer = cpp.TagFileWriter()
-    writer.Open(str(path))
-    for tag in tags:
-        writer.Fill(tag)
-    writer.Close()
-    return str(path)
-
-
 @pytest.mark.parametrize("a, b, distance2", [
     (10203, 10203, 0),
     (10203, 10303, 1),
@@ -82,31 +73,3 @@ def test_check_distance_rejects_negative_and_non_finite_distances(distance, mess
 
 def test_mask_file_path_is_the_input_run_name_with_evmask_root():
     assert cpp.MaskFilePath("out", "/data/run1/00001.analysistree.root") == "out/00001.evmask.root"
-
-
-def test_mask_file_writer_writes_the_mask_on_close(tmp_path):
-    writer = cpp.MaskFileWriter()
-    writer.Open(str(tmp_path / "kept.root"))
-    writer.Fill(True)
-    writer.Fill(False)
-    assert writer.Entries() == 2
-    writer.Close()
-    assert read_mask(tmp_path / "kept.root") == [True, False]
-
-
-def test_mask_file_writer_removes_the_file_on_discard(tmp_path):
-    writer = cpp.MaskFileWriter()
-    writer.Open(str(tmp_path / "discarded.root"))
-    writer.Fill(True)
-    writer.Discard()
-    assert not (tmp_path / "discarded.root").exists()
-    with raises("no mask file is open"):
-        writer.Fill(True)
-
-
-def test_mask_file_writer_removes_the_file_when_destroyed(tmp_path):
-    writer = cpp.MaskFileWriter()
-    writer.Open(str(tmp_path / "destroyed.root"))
-    writer.Fill(True)
-    del writer
-    assert not (tmp_path / "destroyed.root").exists()

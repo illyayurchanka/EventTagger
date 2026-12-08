@@ -85,9 +85,8 @@ tags:
   - {name: trig, branch: RecEventHeader, field: trig, edges: [0, 1, 2]}
   - {name: E, branch: RecEventHeader, field: E, edges: [0, 25, 50]}
 """)
-    result = cpp.EncodeFile(sample, config, str(tmp_path))
-    assert result.events == 8
-    assert read_tags(result.output) == [1010100, 101010201, 102020101, 102020201,
+    assert cpp.EncodeFile(sample, config, str(tmp_path)) == 8
+    assert read_tags(cpp.TagFilePath(str(tmp_path), sample)) == [1010100, 101010201, 102020101, 102020201,
                                         403030102, 503030202, 504050103, 204050203]
 
 

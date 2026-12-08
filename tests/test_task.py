@@ -1,4 +1,3 @@
-import gc
 import os
 
 from support import *
@@ -56,44 +55,6 @@ def event_cuts(variable, low, high):
 
 if HAS_TASK:
 
-    class Thrower(AT.Task):
-        def __init__(self):
-            super().__init__()
-
-        def Init(self):
-            pass
-
-        def Exec(self):
-            raise RuntimeError("no room left")
-
-        def Finish(self):
-            pass
-
-
-def run_job_without_finish(tasks, file_list):
-    manager = AT.TaskManager.GetInstance()
-    manager.SetOwnsTasks(False)
-    manager.ClearTasks()
-    for task in tasks:
-        manager.AddTask(task)
-    try:
-        manager.Init([file_list], ["rTree"])
-        manager.Run()
-    except Exception:
-        manager.ClearTasks()
-        manager.Finish()
-        raise
-    manager.ClearTasks()
-
-
-def destroy(*tasks):
-    for task in tasks:
-        task.__destruct__()
-    gc.collect()
-
-
-if HAS_TASK:
-
     class TagConsumer(AT.Task):
         def __init__(self, tagger):
             super().__init__()
@@ -116,7 +77,6 @@ if HAS_TASK:
 
         def Finish(self):
             pass
-
 
 
 @pytest.fixture(autouse=True)
@@ -153,17 +113,6 @@ def test_a_consumer_before_event_tag_task_sees_the_previous_tag(tmp_path):
     assert consumer.channels == [1] * 8
 
 
-def test_an_exception_from_another_task_s_exec_leaves_no_tag_file(tmp_path):
-    sample, files = one_sample_file(tmp_path)
-    out = str(tmp_path / "out")
-    task = cpp.EventTagTask(tagger_config(tmp_path, "thrower", out))
-    thrower = Thrower()
-    with raises("no room left"):
-        run_job_without_finish([task, thrower], files)
-    destroy(thrower, task)
-    assert not os.path.exists(cpp.TagFilePath(out, sample))
-
-
 def test_three_files_get_one_tag_file_each_with_the_same_tags_as_encode_file(tmp_path):
     slices = [(0, 8), (5, 3), (1, 5)]
     inputs = [write_sample(tmp_path / f"in{i}.analysistree.root", first, count)
@@ -184,22 +133,11 @@ def test_three_files_get_one_tag_file_each_with_the_same_tags_as_encode_file(tmp
 
         encode_dir = tmp_path / f"encode{i}"
         encode_dir.mkdir()
-        encoded = cpp.EncodeFile(sample, cpp.ReadConfig(config), str(encode_dir))
-        assert read_tags(encoded.output) == tags, sample
+        cpp.EncodeFile(sample, cpp.ReadConfig(config), str(encode_dir))
+        assert read_tags(cpp.TagFilePath(str(encode_dir), sample)) == tags, sample
     assert files_in(out) == 3
     assert consumer.tags == all_tags
     assert consumer.channels == [1] * len(all_tags)
-
-
-def test_a_file_with_every_value_of_a_tag_out_of_range_throws_and_leaves_no_tag_file(tmp_path):
-    inputs = [write_x(tmp_path / "in0.analysistree.root", [0.5, 1.5]),
-              write_x(tmp_path / "in1.analysistree.root", [7., -2.])]
-    out = str(tmp_path / "out")
-    task = cpp.EventTagTask(tagger_config(tmp_path, "allout", out, X_AXIS))
-    with raises(f"{inputs[1]}: tag 'x'.edges: every value of H.x is outside the edges [0, 3]"):
-        run_job([task], write_file_list(tmp_path / "files.txt", inputs))
-    assert read_tags(cpp.TagFilePath(out, inputs[0])) == [1, 2]
-    assert not os.path.exists(cpp.TagFilePath(out, inputs[1]))
 
 
 def test_fractional_edges_on_an_integer_field_throw_in_init(tmp_path):
@@ -257,9 +195,10 @@ def test_fields_are_looked_up_per_file_so_x_y_and_y_x_give_the_same_tags_as_enco
     for i, sample in enumerate([xy, yx]):
         encode_dir = tmp_path / f"encode{i}"
         encode_dir.mkdir()
-        encoded = cpp.EncodeFile(sample, cpp.ReadConfig(config), str(encode_dir))
-        assert read_tags(cpp.TagFilePath(out, sample)) == read_tags(encoded.output), sample
-        assert read_tags(encoded.output) == [1, 2], sample
+        cpp.EncodeFile(sample, cpp.ReadConfig(config), str(encode_dir))
+        encoded = read_tags(cpp.TagFilePath(str(encode_dir), sample))
+        assert read_tags(cpp.TagFilePath(out, sample)) == encoded, sample
+        assert encoded == [1, 2], sample
 
 
 def test_a_later_file_without_the_field_gives_an_error_that_names_the_file_and_the_tag(tmp_path):
@@ -270,66 +209,20 @@ def test_a_later_file_without_the_field_gives_an_error_that_names_the_file_and_t
         run_job([task], write_file_list(tmp_path / "files.txt", [good, bad]))
 
 
-@pytest.mark.parametrize("values, message", [
-    ([0.5, 1.5, 2.5, 0.5], "must see every event: entry 0 of {sample} was skipped"),
-    ([1.5, 1.5, 0.5], "entry 2 of {sample}"),
-])
-def test_event_cuts_on_event_tag_task_throw_and_leave_no_tag_file(tmp_path, values, message):
-    sample = write_x(tmp_path / "a.analysistree.root", values)
-    out = str(tmp_path / "out")
-    task = cpp.EventTagTask(tagger_config(tmp_path, "cuts", out, X_AXIS))
-    cuts = event_cuts("H.x", 1, 3)
-    task.SetEventCuts(cuts)
-    with raises(message.format(sample=sample)):
+def test_event_cuts_on_event_tag_task_throw_in_init(tmp_path):
+    sample = write_x(tmp_path / "a.analysistree.root", [0.5, 1.5])
+    task = cpp.EventTagTask(tagger_config(tmp_path, "cuts", tmp_path / "out", X_AXIS))
+    task.SetEventCuts(event_cuts("H.x", 1, 3))
+    with raises("EventTagTask must see every event: remove its event cuts"):
         run_job([task], write_file_list(tmp_path / "files.txt", [sample]))
-    assert not os.path.exists(cpp.TagFilePath(out, sample))
 
 
-def test_run_n_shorter_than_the_input_keeps_complete_tag_files_and_drops_the_partial_one(tmp_path):
+def test_run_from_n_throws(tmp_path):
     a = write_x(tmp_path / "a.analysistree.root", [0.5, 1.5])
     b = write_x(tmp_path / "b.analysistree.root", [2.5, 2.5])
-    out = str(tmp_path / "out")
-    task = cpp.EventTagTask(tagger_config(tmp_path, "run_n", out, X_AXIS))
-    with raises(f"entry 1 of {b}"):
-        run_job([task], write_file_list(tmp_path / "files.txt", [a, b]), 0, 3)
-    assert read_tags(cpp.TagFilePath(out, a)) == [1, 2]
-    assert not os.path.exists(cpp.TagFilePath(out, b))
-
-
-def test_run_from_n_throws_and_leaves_no_tag_file(tmp_path):
-    a = write_x(tmp_path / "a.analysistree.root", [0.5, 1.5])
-    b = write_x(tmp_path / "b.analysistree.root", [2.5, 2.5])
-    files = write_file_list(tmp_path / "files.txt", [a, b])
-    out = str(tmp_path / "out")
-    inside = cpp.EventTagTask(tagger_config(tmp_path, "run_from", out, X_AXIS))
-    with raises(f"entry 0 of {a}"):
-        run_job([inside], files, 1, 3)
-    assert not os.path.exists(cpp.TagFilePath(out, a))
-
-    later = cpp.EventTagTask(tagger_config(tmp_path, "run_from_later", tmp_path / "out2", X_AXIS))
-    with raises(f"entry 0 of {a}"):
-        run_job([later], files, 2, 2)
-    assert files_in(tmp_path / "out2") == 0
-
-
-def test_empty_input_files_get_a_tag_file_with_0_entries(tmp_path):
-    a = write_x(tmp_path / "a.analysistree.root", [0.5, 0.5, 0.5])
-    empty = write_x(tmp_path / "empty.analysistree.root", [])
-    c = write_x(tmp_path / "c.analysistree.root", [2.5, 2.5])
-    out = str(tmp_path / "out")
-    task = cpp.EventTagTask(tagger_config(tmp_path, "empty", out, X_AXIS))
-    run_job([task], write_file_list(tmp_path / "files.txt", [a, empty, c]))
-    assert read_tags(cpp.TagFilePath(out, a)) == [1, 1, 1]
-    assert read_tags(cpp.TagFilePath(out, empty)) == []
-    assert read_tags(cpp.TagFilePath(out, c)) == [3, 3]
-    assert files_in(out) == 3
-
-    empty2 = write_x(tmp_path / "empty2.analysistree.root", [])
-    out_empty = str(tmp_path / "out_empty")
-    only_empty = cpp.EventTagTask(tagger_config(tmp_path, "only_empty", out_empty, X_AXIS))
-    run_job([only_empty], write_file_list(tmp_path / "files_empty.txt", [empty, empty2]))
-    assert read_tags(cpp.TagFilePath(out_empty, empty)) == []
-    assert read_tags(cpp.TagFilePath(out_empty, empty2)) == []
+    task = cpp.EventTagTask(tagger_config(tmp_path, "run_from", tmp_path / "out", X_AXIS))
+    with raises(f"entry 0 of {a} was skipped"):
+        run_job([task], write_file_list(tmp_path / "files.txt", [a, b]), 1, 3)
 
 
 def test_event_distance_task_after_event_tag_task_writes_a_mask_of_the_events_within_the_distance(tmp_path):
@@ -344,18 +237,16 @@ def test_event_distance_task_after_event_tag_task_writes_a_mask_of_the_events_wi
     assert not near.IsNear()
 
 
-def test_event_distance_task_writes_one_mask_per_input_including_empty_inputs(tmp_path):
+def test_event_distance_task_writes_one_mask_per_input(tmp_path):
     a = write_x(tmp_path / "a.analysistree.root", [0.5, 1.5, 2.5])
-    empty = write_x(tmp_path / "empty.analysistree.root", [])
     c = write_x(tmp_path / "c.analysistree.root", [2.5, -1.])
     out = str(tmp_path / "out")
     tagger = cpp.EventTagTask(tagger_config(tmp_path, "distance_files", out, X_AXIS))
     near = cpp.EventDistanceTask(tagger, "02", 0.)
-    run_job([tagger, near], write_file_list(tmp_path / "files.txt", [a, empty, c]))
+    run_job([tagger, near], write_file_list(tmp_path / "files.txt", [a, c]))
     assert read_mask(cpp.MaskFilePath(out, a)) == [False, True, False]
-    assert read_mask(cpp.MaskFilePath(out, empty)) == []
     assert read_mask(cpp.MaskFilePath(out, c)) == [False, False]
-    assert files_in(out) == 6
+    assert files_in(out) == 4
 
 
 @pytest.mark.parametrize("center, distance, message", [
@@ -388,31 +279,3 @@ def test_event_distance_task_with_event_cuts_throws_in_init(tmp_path):
     near.SetEventCuts(cuts)
     with raises("must see every event"):
         run_job([tagger, near], files)
-
-
-def test_a_file_event_tag_task_rejects_gets_no_mask_and_the_files_before_it_keep_theirs(tmp_path):
-    inputs = [write_x(tmp_path / "in0.analysistree.root", [0.5, 1.5]),
-              write_x(tmp_path / "in1.analysistree.root", [7., -2.]),
-              write_x(tmp_path / "in2.analysistree.root", [0.5])]
-    out = str(tmp_path / "out")
-    tagger = cpp.EventTagTask(tagger_config(tmp_path, "distance_allout", out, X_AXIS))
-    near = cpp.EventDistanceTask(tagger, "01", 0.)
-    with pytest.raises(Exception):
-        run_job([tagger, near], write_file_list(tmp_path / "files.txt", inputs))
-    destroy(near, tagger)
-    assert read_mask(cpp.MaskFilePath(out, inputs[0])) == [True, False]
-    assert not os.path.exists(cpp.MaskFilePath(out, inputs[1]))
-    assert not os.path.exists(cpp.MaskFilePath(out, inputs[2]))
-
-
-def test_run_n_shorter_than_the_input_drops_the_partial_mask(tmp_path):
-    a = write_x(tmp_path / "a.analysistree.root", [0.5, 1.5])
-    b = write_x(tmp_path / "b.analysistree.root", [2.5, 2.5])
-    out = str(tmp_path / "out")
-    tagger = cpp.EventTagTask(tagger_config(tmp_path, "distance_run_n", out, X_AXIS))
-    near = cpp.EventDistanceTask(tagger, "03", 0.)
-    with pytest.raises(Exception):
-        run_job([tagger, near], write_file_list(tmp_path / "files.txt", [a, b]), 0, 3)
-    destroy(near, tagger)
-    assert read_mask(cpp.MaskFilePath(out, a)) == [False, False]
-    assert not os.path.exists(cpp.MaskFilePath(out, b))
