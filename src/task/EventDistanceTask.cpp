@@ -9,6 +9,7 @@
 
 #include <AnalysisTree/TaskManager.hpp>
 
+#include "distance/EventTagDistance.hpp"
 #include "format/EventTagFormat.hpp"
 
 using namespace AnalysisTree;

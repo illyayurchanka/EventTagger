@@ -12,12 +12,10 @@
 #include <AnalysisTree/Task.hpp>
 
 #include "EventTagTask.hpp"
-#include "distance/EventTagDistance.hpp"
 
 class EventDistanceTask : public AnalysisTree::Task {
  public:
   EventDistanceTask(const EventTagTask& tagger, const std::string& center_tag, double max_distance);
-  ~EventDistanceTask() override = default;
 
   void Init() override;
   void Exec() override;

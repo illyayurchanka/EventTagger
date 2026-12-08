@@ -11,15 +11,12 @@
 #include <AnalysisTree/Chain.hpp>
 #include <AnalysisTree/Task.hpp>
 
-#include "codec/EventTagCodec.hpp"
 #include "config/EventTagConfig.hpp"
 #include "input/EventTagInput.hpp"
-#include "output/EventTagOutput.hpp"
 
 class EventTagTask : public AnalysisTree::Task {
  public:
   explicit EventTagTask(const std::string& yaml_cfg);
-  ~EventTagTask() override = default;
 
   void Init() override;
   void Exec() override;

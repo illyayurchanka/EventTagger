@@ -10,6 +10,9 @@
 #include <AnalysisTree/Configuration.hpp>
 #include <AnalysisTree/TaskManager.hpp>
 
+#include "codec/EventTagCodec.hpp"
+#include "output/EventTagOutput.hpp"
+
 using namespace AnalysisTree;
 
 EventTagTask::EventTagTask(const std::string& yaml_cfg) : fCfg(ReadConfig(yaml_cfg)), fOutputDir(fCfg.output_dir) {
