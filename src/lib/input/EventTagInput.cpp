@@ -61,6 +61,14 @@ void CheckWholeEdges(const TagAxis& axis) {
                              Show(e) + " bins the same as " + Show(std::ceil(e)));
   }
 }
+
+void EnableSubBranches(TTree& tree, TBranch& branch) {
+  for (auto* entry : *branch.GetListOfBranches()) {
+    auto* sub = static_cast<TBranch*>(entry);
+    tree.SetBranchStatus(sub->GetName(), true);
+    EnableSubBranches(tree, *sub);
+  }
+}
 }
 
 void ResolveFields(Config& cfg, const AnalysisTree::Configuration& conf) {
@@ -79,21 +87,6 @@ void ResolveFields(Config& cfg, const AnalysisTree::Configuration& conf) {
   }
 }
 
-namespace {
-void EnableSubBranches(TTree& tree, TBranch* branch) {
-  std::vector<TBranch*> pending{branch};
-  while (!pending.empty()) {
-    TBranch* current = pending.back();
-    pending.pop_back();
-    for (auto* entry : *current->GetListOfBranches()) {
-      auto* sub = static_cast<TBranch*>(entry);
-      tree.SetBranchStatus(sub->GetName(), true);
-      pending.push_back(sub);
-    }
-  }
-}
-}
-
 TreeHeaders::TreeHeaders(TTree& tree, const Config& cfg) : tree_(tree) {
   tree.SetBranchStatus("*", false);
   for (std::size_t k = 0; k < cfg.axes.size(); ++k) {
@@ -102,7 +95,7 @@ TreeHeaders::TreeHeaders(TTree& tree, const Config& cfg) : tree_(tree) {
     if (added) {
       const std::string name = TreeBranchName(tree, branch);
       tree.SetBranchStatus((name + "*").c_str(), true);
-      if (name.back() != '.') EnableSubBranches(tree, tree.GetBranch(name.c_str()));
+      if (name.back() != '.') EnableSubBranches(tree, *tree.GetBranch(name.c_str()));
       it->second.header = std::make_unique<AnalysisTree::EventHeader>();
       it->second.address = it->second.header.get();
       tree.SetBranchAddress(name.c_str(), &it->second.address);
