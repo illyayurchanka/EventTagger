@@ -2,15 +2,51 @@
 
 Tags every event of [AnalysisTree](https://github.com/HeavyIonAnalysis/AnalysisTree) files with one number built from binned event-header fields. How it works: [project.md](project.md).
 
-## Build
+## Installation
 
-Needs a C++17 compiler, CMake ≥ 3.16, ROOT 6, yaml-cpp and AnalysisTree installed to `../AT/install`.
+### 1. Prerequisites
+
+- C++17 compiler, [CMake](https://gitlab.kitware.com/cmake/cmake) ≥ 3.16
+- [ROOT](https://github.com/root-project/root) 6, built with C++17 or newer
+- yaml-cpp built by [cbmanalysistools](https://git.cbm.gsi.de/physics/cbmanalysistools)
+- [AnalysisTree](https://github.com/HeavyIonAnalysis/AnalysisTree)
+- Python 3 + pytest, only for the tests
+
+### 2. EventTagger
 
 ```bash
-mkdir build
-cmake -S . -B build          # -DAnalysisTree_DIR=/my/at/install/lib/cmake/AnalysisTree if AT is elsewhere
+git clone https://git.cbm.gsi.de/i.yurchanka/eventtagger.git EventTagger
+cd EventTagger
+cmake -S . -B build -DEVENTTAGGER_TESTS=OFF
 cmake --build build -j
 ```
+
+If cmake can't find a dependency, point it there:
+
+- AnalysisTree somewhere else: `-DAnalysisTree_DIR=/path/to/AT/install/lib/cmake/AnalysisTree`
+- yaml-cpp from cbmanalysistools: `-DCMAKE_PREFIX_PATH=/path/to/cbmanalysistools/build/external/install`
+
+Leave out `-DEVENTTAGGER_TESTS=OFF` once the Python environment from [Tests](#tests) exists.
+
+Options: `-DEVENTTAGGER_BUILD_TASK=OFF` (no `EventTagTask`), `-DEVENTTAGGER_BUILD_APPS=OFF` (library only), `-DEVENTTAGGER_TESTS=OFF`.
+
+### 3. Check
+
+```bash
+build/EventTagCodec --help
+```
+
+The programs work straight from `build/`. The ROOT macros need one more step, see [AnalysisTree task](#analysistree-task).
+
+### 4. Install (optional)
+
+To use EventTagger outside the source tree, or from another CMake project:
+
+```bash
+cmake --install build --prefix ~/opt/eventtagger
+```
+
+Programs go to `bin/`, libraries to `lib/`, headers to `include/EventTagger/`, the macros and `evtag_env.sh` to `share/EventTagger/`. Another CMake project can then use `find_package(EventTagger)` with `-DEventTagger_DIR=~/opt/eventtagger/lib/cmake/EventTagger` and link `EventTagger::EventTag`.
 
 ## Tests
 
@@ -24,8 +60,6 @@ uv pip install pytest
 Without a `.venv`, cmake uses `python3`; it stops with a hint if that Python can't import ROOT and pytest. If uv answers "Broken Python installation" (Homebrew Python on macOS 26.2 links an old system `libexpat`), put `DYLD_LIBRARY_PATH=/opt/homebrew/opt/expat/lib` in front of both uv commands.
 
 Then run them all with `ctest --test-dir build --output-on-failure`, or one file with `cd tests && ../.venv/bin/python -m pytest test_config.py`. To use another Python, pass `-DEVENTTAGGER_PYTHON=/path/to/python` to cmake.
-
-Options: `-DEVENTTAGGER_BUILD_TASK=OFF` (no `EventTagTask`), `-DEVENTTAGGER_BUILD_APPS=OFF` (library only), `-DEVENTTAGGER_TESTS=OFF`.
 
 ## Config
 
@@ -58,30 +92,75 @@ $B/EventTagCodec decode -i config.yaml 040201
 #   SimEventHeader.psi_RP  1.5708 <= psi < 3.1416  (bin 2 of 4)
 #   RecEventHeader.M       0 <= STS_Mull < 50  (bin 1 of 5)
 
-# 3. Events near a tag (last column = squared distance)
+# 3. Events near a tag: see Filtering below
 $B/EventTagFilter -i config.yaml -t 040203 -d 1
-#   evtag_out/00001.evtag.root  301  040203  0
-#   evtag_out/00001.evtag.root  302  040303  1
-#   ...
-#   380 events within distance 1 of 040203
 
 # 4. Plots: evtag_viz.pdf / .png in output.dir
 $B/EventTagViz -i config.yaml
+```
 
-# 5. Same tagging as step 1, but through the AnalysisTree TaskManager
-source $B/evtag_env.sh
+## AnalysisTree task
+
+`EventTagTask` is an `AnalysisTree::Task` that writes the same tag files as `EventTagCodec encode`, but inside the AnalysisTree `TaskManager`, so tagging can run in the same pass as other tasks. It is built by default (`-DEVENTTAGGER_BUILD_TASK=ON`).
+
+ROOT needs the EventTagger and AnalysisTree libraries and headers on its paths. Load them once per shell:
+
+```bash
+source EventTagger/build/evtag_env.sh                 # build tree
+source ~/opt/eventtagger/share/EventTagger/evtag_env.sh  # or after cmake --install
+```
+
+Tag all files from the config:
+
+```bash
 root -l -b -q 'EventTagger/macro/run_evtag.C("config.yaml")'
 #   EventTagTask: tagged 3000 events into 3 files in evtag_out
 ```
 
-## Filtering in your own code
+`run_evtag.C(yaml_cfg, file_list = "", output_dir = "", n_events = -1)`: empty `file_list` / `output_dir` take `input.filelist` / `output.dir` from the config; `n_events = -1` runs over all events.
 
-The `EventTag` library has two classes for selecting events by tag in your own tasks or macros:
+In your own macro, add `EventTagTask` to the `TaskManager` before the tasks that need the tag; they read the current event's tag with `GetTag()` (see [Filtering](#filtering)):
+
+```cpp
+#include "EventTagTask.hpp"
+#include <AnalysisTree/TaskManager.hpp>
+
+R__LOAD_LIBRARY(libEventTagTask)
+
+void my_analysis() {
+  auto* tagger = new EventTagTask("config.yaml");
+  auto* man = AnalysisTree::TaskManager::GetInstance();
+  man->AddTask(tagger);
+  man->Init({tagger->GetConfig().filelist}, {tagger->GetConfig().tree});
+  man->Run(-1);
+  man->Finish();
+}
+```
+
+## Filtering
+
+Select events by their tag, either from the command line or in your own code. Both work on the tag files written by `EventTagCodec encode` or `EventTagTask`, or on the tag of the current event while `EventTagTask` runs.
+
+### Command line
+
+```bash
+build/EventTagFilter -i config.yaml -t 040203 -d 1
+#   evtag_out/00001.evtag.root  301  040203  0
+#   evtag_out/00001.evtag.root  302  040303  1
+#   ...
+#   380 events within distance 1 of 040203
+```
+
+Prints every event whose tag is at most `-d` from `-t`: tag file, entry, tag, squared distance. The distance is the Euclidean distance between the bin indices, so `-d 1` keeps the tag itself and its direct neighbours on each axis. The tag files are read from `output.dir`, one per file in `input.filelist`.
+
+### Library
+
+The `EventTag` library has two classes for this:
 
 - `TagFilter` (`filter/EventTagFilter.hpp`): built from the config, holds any number of cuts, all of which must pass.
-  - `Near(center, d)`: tag within distance `d` of `center` (same distance as `EventTagFilter`).
-  - `BinRange(axis, lo, hi)`: bin of `axis` in `lo..hi`, inclusive; 0 is underflow, N+1 overflow.
-- `TagReader` (`reader/EventTagReader.hpp`): the tag of entry *i* of an input file, read from the tag files that `EventTagCodec encode` or `EventTagTask` already wrote to a folder.
+  - `Near(center, d)`: tag within distance `d` of `center`, the same cut as `EventTagFilter`.
+  - `BinRange(axis, lo, hi)`: bin of `axis` (its `name` in the config) in `lo..hi`, inclusive; 0 is underflow, N+1 overflow.
+- `TagReader` (`reader/EventTagReader.hpp`): the tag of entry *i* of an input file, read from the tag files in a folder.
 
 ```cpp
 const Config cfg = ReadConfig("config.yaml");
@@ -102,7 +181,7 @@ void MyTask::Exec() {
 
 `chain_` is `AnalysisTree::TaskManager::GetInstance()->GetChain()`, set in `Init()`.
 
-To link the library from another CMake project:
+From another CMake project:
 
 ```cmake
 find_package(EventTagger REQUIRED)   # -DEventTagger_DIR=<install>/lib/cmake/EventTagger
