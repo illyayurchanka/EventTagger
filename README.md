@@ -73,3 +73,40 @@ source $B/evtag_env.sh
 root -l -b -q 'EventTagger/macro/run_evtag.C("config.yaml")'
 #   EventTagTask: tagged 3000 events into 3 files in evtag_out
 ```
+
+## Filtering in your own code
+
+The `EventTag` library has two classes for selecting events by tag in your own tasks or macros:
+
+- `TagFilter` (`filter/EventTagFilter.hpp`): built from the config, holds any number of cuts, all of which must pass.
+  - `Near(center, d)`: tag within distance `d` of `center` (same distance as `EventTagFilter`).
+  - `BinRange(axis, lo, hi)`: bin of `axis` in `lo..hi`, inclusive; 0 is underflow, N+1 overflow.
+- `TagReader` (`reader/EventTagReader.hpp`): the tag of entry *i* of an input file, read from the tag files that `EventTagCodec encode` or `EventTagTask` already wrote to a folder.
+
+```cpp
+const Config cfg = ReadConfig("config.yaml");
+TagFilter filter = TagFilter(cfg).Near("040203", 1.).BinRange("STS_Mull", 2, 4);
+TagReader tags("evtag_out");
+```
+
+In an `AnalysisTree::Task`, take the tag either from `EventTagTask` running earlier in the same `TaskManager`, or from the tag files:
+
+```cpp
+void MyTask::Exec() {
+  const ULong64_t tag = tagger_ ? tagger_->GetTag()
+                                : tags_.Tag(chain_->GetFile()->GetName(), chain_->GetTree()->GetReadEntry());
+  if (!filter_.Pass(tag)) return;
+  // ... the event passed
+}
+```
+
+`chain_` is `AnalysisTree::TaskManager::GetInstance()->GetChain()`, set in `Init()`.
+
+To link the library from another CMake project:
+
+```cmake
+find_package(EventTagger REQUIRED)   # -DEventTagger_DIR=<install>/lib/cmake/EventTagger
+target_link_libraries(my_analysis PRIVATE EventTagger::EventTag)
+```
+
+In a ROOT macro, `source build/evtag_env.sh` first, then `#include "filter/EventTagFilter.hpp"` and `"reader/EventTagReader.hpp"`, and `R__LOAD_LIBRARY(libEventTagTask)` (it loads `libEventTag` too).

@@ -35,16 +35,16 @@ install(FILES ${EVENTTAGGER_OUTPUT_DIR}/libEventTagTask_rdict.pcm ${EVENTTAGGER_
 install(FILES ${PROJECT_SOURCE_DIR}/macro/run_evtag.C DESTINATION ${CMAKE_INSTALL_DATADIR}/EventTagger/macro)
 
 set(ET_LIB_PATH "${EVENTTAGGER_OUTPUT_DIR}:${AnalysisTree_LIBRARY_DIR}")
-set(ET_INC_PATH "${ET_LIB_SRC}:${CMAKE_CURRENT_SOURCE_DIR}:${AnalysisTree_INSTALL_DIR}/include:${ET_YAML_INC}")
+set(ET_INC_PATH "${ET_LIB_SRC}:${CMAKE_CURRENT_SOURCE_DIR}:${AnalysisTree_INSTALL_DIR}/include:${AnalysisTree_INSTALL_DIR}/include/AnalysisTree:${ET_YAML_INC}")
 configure_file(${PROJECT_SOURCE_DIR}/cmake/evtag_env.sh.in ${EVENTTAGGER_OUTPUT_DIR}/evtag_env.sh @ONLY)
 install(CODE "
   set(ET_LIB_PATH \"\${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_LIBDIR}:${AnalysisTree_LIBRARY_DIR}\")
-  set(ET_INC_PATH \"\${CMAKE_INSTALL_PREFIX}/${EVENTTAGGER_INSTALL_INCLUDEDIR}:${AnalysisTree_INSTALL_DIR}/include:${ET_YAML_INC}\")
+  set(ET_INC_PATH \"\${CMAKE_INSTALL_PREFIX}/${EVENTTAGGER_INSTALL_INCLUDEDIR}:${AnalysisTree_INSTALL_DIR}/include:${AnalysisTree_INSTALL_DIR}/include/AnalysisTree:${ET_YAML_INC}\")
   set(ET_ENV_FILE \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_DATADIR}/EventTagger/evtag_env.sh\")
   message(STATUS \"Installing: \${ET_ENV_FILE}\")
   configure_file(\"${PROJECT_SOURCE_DIR}/cmake/evtag_env.sh.in\" \"\${ET_ENV_FILE}\" @ONLY)
 ")
 
 set(ET_LIB_PATH "${EVENTTAGGER_OUTPUT_DIR}:${AnalysisTree_LIBRARY_DIR}")
-set(ET_INC_PATH "${ET_LIB_SRC}:${CMAKE_CURRENT_SOURCE_DIR}:${AnalysisTree_INSTALL_DIR}/include:${ET_YAML_INC}")
+set(ET_INC_PATH "${ET_LIB_SRC}:${CMAKE_CURRENT_SOURCE_DIR}:${AnalysisTree_INSTALL_DIR}/include:${AnalysisTree_INSTALL_DIR}/include/AnalysisTree:${ET_YAML_INC}")
 set(ET_TASK_ENV "DYLD_LIBRARY_PATH=${ET_LIB_PATH};LD_LIBRARY_PATH=${ET_LIB_PATH};ROOT_INCLUDE_PATH=${ET_INC_PATH}" PARENT_SCOPE)

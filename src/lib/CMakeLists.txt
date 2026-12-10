@@ -1,6 +1,7 @@
 set(ET_LIB_FEATURES
   config/EventTagConfig tag/EventTagLayout format/EventTagFormat codec/EventTagCodec
-  distance/EventTagDistance input/EventTagInput output/EventTagOutput)
+  distance/EventTagDistance filter/EventTagFilter input/EventTagInput output/EventTagOutput
+  reader/EventTagReader)
 
 set(ET_LIB_SOURCES)
 foreach(feature IN LISTS ET_LIB_FEATURES)
