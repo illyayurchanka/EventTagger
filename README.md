@@ -8,14 +8,14 @@ Tags every event of [AnalysisTree](https://github.com/HeavyIonAnalysis/AnalysisT
 
 - C++17 compiler, [CMake](https://gitlab.kitware.com/cmake/cmake) ≥ 3.16
 - [ROOT](https://github.com/root-project/root) 6, built with C++17 or newer
-- [yaml-cpp](https://github.com/jbeder/yaml-cpp), e.g. the one built by [cbmanalysistools](https://git.cbm.gsi.de/physics/cbmanalysistools)
-- [AnalysisTree](https://github.com/HeavyIonAnalysis/AnalysisTree), found by default in `../AT/install`
+- yaml-cpp built by [cbmanalysistools](https://git.cbm.gsi.de/physics/cbmanalysistools)
+- [AnalysisTree](https://github.com/HeavyIonAnalysis/AnalysisTree)
 - Python 3 + pytest, only for the tests
 
 ### 2. EventTagger
 
 ```bash
-git clone https://github.com/illyayurchanka/EventTagger.git
+git clone https://git.cbm.gsi.de/i.yurchanka/eventtagger.git EventTagger
 cd EventTagger
 cmake -S . -B build -DEVENTTAGGER_TESTS=OFF
 cmake --build build -j
@@ -36,7 +36,7 @@ Options: `-DEVENTTAGGER_BUILD_TASK=OFF` (no `EventTagTask`), `-DEVENTTAGGER_BUIL
 build/EventTagCodec --help
 ```
 
-The programs work straight from `build/`. For the ROOT macro, first `source build/evtag_env.sh` (see [Usage](#usage)).
+The programs work straight from `build/`. The ROOT macros need one more step, see [AnalysisTree task](#analysistree-task).
 
 ### 4. Install (optional)
 
@@ -44,11 +44,9 @@ To use EventTagger outside the source tree, or from another CMake project:
 
 ```bash
 cmake --install build --prefix ~/opt/eventtagger
-source ~/opt/eventtagger/share/EventTagger/evtag_env.sh
-root -l -b -q '~/opt/eventtagger/share/EventTagger/macro/run_evtag.C("config.yaml")'
 ```
 
-Programs go to `bin/`, libraries to `lib/`, headers to `include/EventTagger/`. Another CMake project can then use `find_package(EventTagger)` with `-DEventTagger_DIR=~/opt/eventtagger/lib/cmake/EventTagger` and link `EventTagger::EventTag`.
+Programs go to `bin/`, libraries to `lib/`, headers to `include/EventTagger/`, the macros and `evtag_env.sh` to `share/EventTagger/`. Another CMake project can then use `find_package(EventTagger)` with `-DEventTagger_DIR=~/opt/eventtagger/lib/cmake/EventTagger` and link `EventTagger::EventTag`.
 
 ## Tests
 
@@ -103,13 +101,51 @@ $B/EventTagFilter -i config.yaml -t 040203 -d 1
 
 # 4. Plots: evtag_viz.pdf / .png in output.dir
 $B/EventTagViz -i config.yaml
+```
 
-# 5. Same tagging as step 1, but through the AnalysisTree TaskManager
-source $B/evtag_env.sh
+## AnalysisTree task
+
+`EventTagTask` is an `AnalysisTree::Task` that writes the same tag files as `EventTagCodec encode`, but inside the AnalysisTree `TaskManager`, so tagging can run in the same pass as other tasks. It is built by default (`-DEVENTTAGGER_BUILD_TASK=ON`).
+
+ROOT needs the EventTagger and AnalysisTree libraries and headers on its paths. Load them once per shell:
+
+```bash
+source EventTagger/build/evtag_env.sh                 # build tree
+source ~/opt/eventtagger/share/EventTagger/evtag_env.sh  # or after cmake --install
+```
+
+Tag all files from the config:
+
+```bash
 root -l -b -q 'EventTagger/macro/run_evtag.C("config.yaml")'
 #   EventTagTask: tagged 3000 events into 3 files in evtag_out
+```
 
-# 6. Step 5 plus a mask per input (evmask.<input>, branch evmask: true if within the distance)
+`run_evtag.C(yaml_cfg, file_list = "", output_dir = "", n_events = -1)`: empty `file_list` / `output_dir` take `input.filelist` / `output.dir` from the config; `n_events = -1` runs over all events.
+
+Tag and also write a mask per input (`evmask.<input>`, branch `evmask`: true if the event is within the distance):
+
+```bash
 root -l -b -q 'EventTagger/macro/run_evdistance.C("config.yaml", "040203", 1.)'
 #   EventDistanceTask: 380 of 3000 events within distance 1 of 040203, masks in 3 files in evtag_out
+```
+
+`run_evdistance.C(yaml_cfg, center_tag, max_distance, file_list = "", output_dir = "", n_events = -1)`.
+
+In your own macro, add `EventTagTask` to the `TaskManager` before the tasks that need the tag; they read the current event's tag with `GetTag()`, as `EventDistanceTask` does:
+
+```cpp
+#include "EventTagTask.hpp"
+#include <AnalysisTree/TaskManager.hpp>
+
+R__LOAD_LIBRARY(libEventTagTask)
+
+void my_analysis() {
+  auto* tagger = new EventTagTask("config.yaml");
+  auto* man = AnalysisTree::TaskManager::GetInstance();
+  man->AddTask(tagger);
+  man->Init({tagger->GetConfig().filelist}, {tagger->GetConfig().tree});
+  man->Run(-1);
+  man->Finish();
+}
 ```
