@@ -2,15 +2,86 @@
 
 Tags every event of [AnalysisTree](https://github.com/HeavyIonAnalysis/AnalysisTree) files with one number built from binned event-header fields. How it works: [project.md](project.md).
 
-## Build
+## Installation
 
-Needs a C++17 compiler, CMake ≥ 3.16, ROOT 6, yaml-cpp and AnalysisTree installed to `../AT/install`.
+### 1. Prerequisites
+
+| Package | Version | Notes |
+|---|---|---|
+| C++ compiler | C++17 | gcc ≥ 9 or clang ≥ 10 |
+| CMake | ≥ 3.16 | |
+| ROOT | 6, built with C++17 or newer | `root-config --cflags` should show `-std=c++17` or later |
+| yaml-cpp | 0.6 or newer | |
+| AnalysisTree | 2.x | built in step 2 |
+| Python 3 + pytest | | only for the tests; must be the Python ROOT was built for |
+
+macOS (Homebrew):
 
 ```bash
-mkdir build
-cmake -S . -B build          # -DAnalysisTree_DIR=/my/at/install/lib/cmake/AnalysisTree if AT is elsewhere
+brew install cmake root yaml-cpp
+```
+
+Linux (Debian/Ubuntu):
+
+```bash
+sudo apt install build-essential cmake git libyaml-cpp-dev
+```
+
+then install ROOT from [root.cern/install](https://root.cern/install/) (binary release, conda or CVMFS), and load it in every new shell:
+
+```bash
+source /path/to/root/bin/thisroot.sh
+```
+
+### 2. AnalysisTree
+
+EventTagger looks for AnalysisTree in `../AT/install`, so build it next to this folder:
+
+```bash
+mkdir eventtagger && cd eventtagger
+git clone https://github.com/HeavyIonAnalysis/AnalysisTree.git AT
+cmake -S AT -B AT/build -DCMAKE_INSTALL_PREFIX=$PWD/AT/install
+cmake --build AT/build -j
+cmake --install AT/build
+```
+
+### 3. EventTagger
+
+```bash
+git clone https://github.com/illyayurchanka/EventTagger.git
+cd EventTagger
+cmake -S . -B build -DEVENTTAGGER_TESTS=OFF
 cmake --build build -j
 ```
+
+If cmake can't find a dependency, point it there:
+
+- AnalysisTree somewhere else: `-DAnalysisTree_DIR=/path/to/AT/install/lib/cmake/AnalysisTree`
+- yaml-cpp or ROOT in a non-standard place: `-DCMAKE_PREFIX_PATH=/path/to/yaml-cpp/install`
+
+Leave out `-DEVENTTAGGER_TESTS=OFF` once the Python environment from [Tests](#tests) exists.
+
+Options: `-DEVENTTAGGER_BUILD_TASK=OFF` (no `EventTagTask`), `-DEVENTTAGGER_BUILD_APPS=OFF` (library only), `-DEVENTTAGGER_TESTS=OFF`.
+
+### 4. Check
+
+```bash
+build/EventTagCodec --help
+```
+
+The programs work straight from `build/`. For the ROOT macro, first `source build/evtag_env.sh` (see [Usage](#usage)).
+
+### 5. Install (optional)
+
+To use EventTagger outside the source tree, or from another CMake project:
+
+```bash
+cmake --install build --prefix ~/opt/eventtagger
+source ~/opt/eventtagger/share/EventTagger/evtag_env.sh
+root -l -b -q '~/opt/eventtagger/share/EventTagger/macro/run_evtag.C("config.yaml")'
+```
+
+Programs go to `bin/`, libraries to `lib/`, headers to `include/EventTagger/`. Another CMake project can then use `find_package(EventTagger)` with `-DEventTagger_DIR=~/opt/eventtagger/lib/cmake/EventTagger` and link `EventTagger::EventTag`.
 
 ## Tests
 
@@ -24,8 +95,6 @@ uv pip install pytest
 Without a `.venv`, cmake uses `python3`; it stops with a hint if that Python can't import ROOT and pytest. If uv answers "Broken Python installation" (Homebrew Python on macOS 26.2 links an old system `libexpat`), put `DYLD_LIBRARY_PATH=/opt/homebrew/opt/expat/lib` in front of both uv commands.
 
 Then run them all with `ctest --test-dir build --output-on-failure`, or one file with `cd tests && ../.venv/bin/python -m pytest test_config.py`. To use another Python, pass `-DEVENTTAGGER_PYTHON=/path/to/python` to cmake.
-
-Options: `-DEVENTTAGGER_BUILD_TASK=OFF` (no `EventTagTask`), `-DEVENTTAGGER_BUILD_APPS=OFF` (library only), `-DEVENTTAGGER_TESTS=OFF`.
 
 ## Config
 
