@@ -19,11 +19,11 @@ class TagFilter {
   bool Pass(ULong64_t tag) const;
 
  private:
-  struct Sphere {
+  struct DistanceCut {
     ULong64_t center{0};
     double max_distance{0};
   };
-  struct Range {
+  struct BinCut {
     std::size_t axis{0};
     int lo{0}, hi{0};
   };
@@ -31,8 +31,8 @@ class TagFilter {
   std::size_t AxisIndex(const std::string& name) const;
 
   Config cfg_;
-  std::vector<Sphere> spheres_;
-  std::vector<Range> ranges_;
+  std::vector<DistanceCut> distance_cuts_;
+  std::vector<BinCut> bin_cuts_;
 };
 
 #endif
