@@ -49,20 +49,17 @@ Reading back: `ParseTag` / `Bins` / `DecodeBin` turn a tag into value intervals;
 - `TagAxis` holds one axis: name, branch, field, edges, and the field's type and id once resolved.
 - `TagAxis::Bin(x)` returns the bin index of `x` (0 underflow, N+1 overflow or NaN), comparing the value with the edges as `double` for every field type.
 - `Config` holds the tree name, file list, output dir and the axes.
-- `ReadConfig(path)` parses and validates the YAML file; an error names the file, the path down to the bad value, and its line.
-- `Field` (internal) is a YAML node plus its path in the file (`tag 'mult'.edges[2]`); every error goes through `Field::Fail`, so it reads `<path>: <problem> (line L, column C)`.
-- `Field::Get(key)`, `Need(key)` return a child field; `Need` throws "needs 'key'" when it is missing.
-- `Field::Value` (internal) rejects an empty value or the wrong YAML kind.
-- `Field::Map(allowed)` checks a map's keys: unknown and duplicate keys are errors.
-- `Field::List`, `Text`, `Number`, `Numbers` read a list, a string, one number or a list of numbers.
-- `Show(v, fixed)` prints a number the way the error messages want it: 15 significant digits, or no decimals when `fixed`.
-- `Section` (internal) returns the `input:` or `output:` map, or an empty one when absent.
-- `Home` (internal) replaces a leading `~` with `$HOME`.
-- `TooManyBins` (internal) throws the "more than 98 bins" error.
+- `ReadConfig(path)` parses and validates the YAML file; an error names the file and the path down to the bad value (`tags[1].edges`), and yaml-cpp's conversion errors add the line.
+- `Show(v)` prints a number the way the error messages want it: 15 significant digits.
+- `OnlyKeys` (internal) checks a node is a map with only the allowed keys, so a typo like `bins:` is an error.
+- `Need` (internal) returns a required child or throws "needs 'key'".
+- `As<T>` (internal) converts a value with yaml-cpp, naming the path; a blank value is an error, not the text "null".
+- `Home` (internal) replaces a leading `~/` with `$HOME/`.
+- `CheckBinCount` (internal) throws the "at most 98 bins" error.
 - `DropRoundingNoise` (internal) rounds an edge to 15 significant digits of the range, so `range` edges equal the same values written as `edges:`.
-- `RangeEdges` (internal) builds the edges of `range: [lo, hi]` + `width`.
-- `CheckEdges` (internal) names the first edge that is not finite or not above the previous one, and checks the bin count.
-- `ReadAxis` (internal) reads one `tags:` entry, named by its `name`, its `field` or its position, into a `TagAxis`.
+- `RangeEdges` (internal) builds the edges of `range: [lo, hi]` + `width`, checking the bin count before building them.
+- `CheckEdges` (internal) names the first edge that is not above the previous one, and checks the bin count.
+- `ReadAxis` (internal) reads one `tags:` entry into a `TagAxis`.
 
 ### `input/EventTagInput` — reading AnalysisTree files
 
@@ -141,7 +138,7 @@ Reading back: `ParseTag` / `Bins` / `DecodeBin` turn a tag into value intervals;
 
 ## Rules worth knowing
 
-- Config: `input.tree` is required; unknown keys, duplicate keys and empty values are errors; tag names must be unique; a tag gives either `edges`, sorted and finite, or `range` + `width` with `width` dividing the range evenly, and giving both is an error.
+- Config: `input.tree` is required; unknown keys and blank values are errors; tag names must be unique; a tag gives either increasing `edges`, or `range` + `width` with `width` dividing the range evenly, and giving both is an error.
 - Edges are checked against each input: whole numbers on int/bool fields.
 - `EventTagTask` must see every event: event cuts on it and runs that skip events are errors.
 - Output files are written as they go: an error in the middle of a file, or a run stopped after N events, leaves that file with the events written so far. Inputs without events get no tag file.
