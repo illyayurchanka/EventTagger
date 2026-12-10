@@ -6,46 +6,13 @@ Tags every event of [AnalysisTree](https://github.com/HeavyIonAnalysis/AnalysisT
 
 ### 1. Prerequisites
 
-| Package | Version | Notes |
-|---|---|---|
-| C++ compiler | C++17 | gcc ≥ 9 or clang ≥ 10 |
-| CMake | ≥ 3.16 | |
-| ROOT | 6, built with C++17 or newer | `root-config --cflags` should show `-std=c++17` or later |
-| yaml-cpp | 0.6 or newer | |
-| AnalysisTree | 2.x | built in step 2 |
-| Python 3 + pytest | | only for the tests; must be the Python ROOT was built for |
+- C++17 compiler, [CMake](https://gitlab.kitware.com/cmake/cmake) ≥ 3.16
+- [ROOT](https://github.com/root-project/root) 6, built with C++17 or newer
+- [yaml-cpp](https://github.com/jbeder/yaml-cpp), e.g. the one built by [cbmanalysistools](https://git.cbm.gsi.de/physics/cbmanalysistools)
+- [AnalysisTree](https://github.com/HeavyIonAnalysis/AnalysisTree), found by default in `../AT/install`
+- Python 3 + pytest, only for the tests
 
-macOS (Homebrew):
-
-```bash
-brew install cmake root yaml-cpp
-```
-
-Linux (Debian/Ubuntu):
-
-```bash
-sudo apt install build-essential cmake git libyaml-cpp-dev
-```
-
-then install ROOT from [root.cern/install](https://root.cern/install/) (binary release, conda or CVMFS), and load it in every new shell:
-
-```bash
-source /path/to/root/bin/thisroot.sh
-```
-
-### 2. AnalysisTree
-
-EventTagger looks for AnalysisTree in `../AT/install`, so build it next to this folder:
-
-```bash
-mkdir eventtagger && cd eventtagger
-git clone https://github.com/HeavyIonAnalysis/AnalysisTree.git AT
-cmake -S AT -B AT/build -DCMAKE_INSTALL_PREFIX=$PWD/AT/install
-cmake --build AT/build -j
-cmake --install AT/build
-```
-
-### 3. EventTagger
+### 2. EventTagger
 
 ```bash
 git clone https://github.com/illyayurchanka/EventTagger.git
@@ -57,13 +24,13 @@ cmake --build build -j
 If cmake can't find a dependency, point it there:
 
 - AnalysisTree somewhere else: `-DAnalysisTree_DIR=/path/to/AT/install/lib/cmake/AnalysisTree`
-- yaml-cpp or ROOT in a non-standard place: `-DCMAKE_PREFIX_PATH=/path/to/yaml-cpp/install`
+- yaml-cpp from cbmanalysistools: `-DCMAKE_PREFIX_PATH=/path/to/cbmanalysistools/build/external/install`
 
 Leave out `-DEVENTTAGGER_TESTS=OFF` once the Python environment from [Tests](#tests) exists.
 
 Options: `-DEVENTTAGGER_BUILD_TASK=OFF` (no `EventTagTask`), `-DEVENTTAGGER_BUILD_APPS=OFF` (library only), `-DEVENTTAGGER_TESTS=OFF`.
 
-### 4. Check
+### 3. Check
 
 ```bash
 build/EventTagCodec --help
@@ -71,7 +38,7 @@ build/EventTagCodec --help
 
 The programs work straight from `build/`. For the ROOT macro, first `source build/evtag_env.sh` (see [Usage](#usage)).
 
-### 5. Install (optional)
+### 4. Install (optional)
 
 To use EventTagger outside the source tree, or from another CMake project:
 
