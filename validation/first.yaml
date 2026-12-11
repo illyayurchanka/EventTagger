@@ -1,6 +1,6 @@
 input:
-  tree: rTree
+  tree: aTree
 output:
   dir: out/first
 tags:
-  - {name: nSTS, branch: RecEventHeader, field: M, range: [0, 500], width: 25}
+  - {name: nSTS, branch: AnaEventHeader, field: M, range: [150, 650], width: 25}
