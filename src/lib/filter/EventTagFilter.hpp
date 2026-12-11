@@ -4,7 +4,7 @@
  * squared distance and Pass(tag) applies the cut without allocating, as the task's TagSelection does per event.
  * A center given as text may write "--" for an axis ("04--03"): that axis takes any bin and adds nothing to the distance.
  * Given one width per axis instead of a distance, the cut is a box: every axis k within widths[k] bins of the center.
- * NearEvents walks one tag file from output/ and yields the events that pass, for the EventTagFilter app.
+ * NearEvents walks one tag file from output/ and yields the entries that pass, with their squared distance.
  */
 #ifndef EVENTTAGGER_EVENTTAGFILTER_HPP
 #define EVENTTAGGER_EVENTTAGFILTER_HPP
