@@ -31,7 +31,7 @@ Reading back: `ParseTag` / `Bins` / `DecodeBin` turn a tag into value intervals;
 | `src/apps/` | the executables `EventTagCodec`, `EventTagFilter`, `EventTagViz`, and their shared `EventTagArgs` command-line helper |
 | `macro/` | `run_evtag.C` runs `EventTagTask` through the `TaskManager` |
 | `tests/` | pytest suites, one `test_<feature>.py` per feature; `support.py` loads the library through PyROOT and writes small AnalysisTree files |
-| `validation/` | end-to-end check of encoder output against the AnalysisTree input on the example data |
+| `validation/` | end-to-end check of encoder output against the AnalysisTree input on CBM day-1 simulation (tutorial in `validation/README.md`) |
 | `cmake/` | the installed CMake package and `evtag_env.sh` |
 
 ## Library (`src/lib/`)
