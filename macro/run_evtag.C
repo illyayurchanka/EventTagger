@@ -28,6 +28,9 @@ int run_evtag(const std::string& yaml_cfg = "config.yaml",
   try {
     std::cout << "EventTagTask: config " << yaml_cfg << ", files " << file_list << " -> " << task->GetOutputDir() << "\n";
     man->Init({file_list}, {cfg.tree});
+    auto* chain = man->GetChain();
+    chain->SetBranchStatus("*", false);
+    for (const auto& axis : cfg.axes) chain->SetBranchStatus((axis.branch + ".*").c_str(), true);
     man->Run(n_events);
   } catch (const std::exception& e) {
     std::cerr << "run_evtag: " << e.what() << "\n";
