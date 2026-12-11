@@ -30,7 +30,7 @@ file(GENERATE OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/paths.json CONTENT "{
   \"root\": \"${ET_ROOT_EXE}\",
   \"source_dir\": \"${PROJECT_SOURCE_DIR}\",
   \"lib_dirs\": [\"${EVENTTAGGER_OUTPUT_DIR}\", \"${AnalysisTree_LIBRARY_DIR}\"],
-  \"include_dirs\": [\"${PROJECT_SOURCE_DIR}/src/lib\", \"${PROJECT_SOURCE_DIR}/src/task\", \"${AnalysisTree_INSTALL_DIR}/include\", \"${YAML_CPP_INCLUDE_DIR}\"]
+  \"include_dirs\": [\"${PROJECT_SOURCE_DIR}/src/lib\", \"${PROJECT_SOURCE_DIR}/src/task\", \"${AnalysisTree_INSTALL_DIR}/include\", \"${AnalysisTree_INSTALL_DIR}/include/AnalysisTree\", \"${YAML_CPP_INCLUDE_DIR}\"]
 }
 ")
 
