@@ -80,8 +80,9 @@ tags:
 Run from the workspace folder (the one holding `EventTagger/` and `config.yaml`):
 
 ```bash
-B=build
+B=$PWD/build
 
+# Move to directory with config.yaml
 # 1. Encode: one tag file per input into output.dir (evtag_out/)
 $B/EventTagCodec encode -i config.yaml
 #   -f other_files.txt / -o other_dir override the config
@@ -110,15 +111,6 @@ source EventTagger/build/evtag_env.sh                 # build tree
 source ~/opt/eventtagger/share/EventTagger/evtag_env.sh  # or after cmake --install
 ```
 
-Tag all files from the config:
-
-```bash
-root -l -b -q 'EventTagger/macro/run_evtag.C("config.yaml")'
-#   EventTagTask: tagged 3000 events into 3 files in evtag_out
-```
-
-`run_evtag.C(yaml_cfg, file_list = "", output_dir = "", n_events = -1)`: empty `file_list` / `output_dir` take `input.filelist` / `output.dir` from the config; `n_events = -1` runs over all events. The macro turns off every branch except the event headers the config's tags read, so tagging reads about 4 µs per event instead of 450 on the example data.
-
 In your own macro, add `EventTagTask` to the `TaskManager` before the tasks that need the tag; they read the current event's tag with `GetTag()` (see [Filtering](#filtering)):
 
 ```cpp
@@ -144,7 +136,7 @@ Select events by their tag, either from the command line or in your own code. Bo
 ### Command line
 
 ```bash
-build/EventTagFilter -i config.yaml -t 040203 -d 1
+$B/EventTagFilter -i config.yaml -t 040203 -d 1
 #   evtag_out/00001.evtag.root  301  040203  0
 #   evtag_out/00001.evtag.root  302  040303  1
 #   ...
