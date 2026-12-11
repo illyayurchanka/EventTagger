@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <stdexcept>
 
 #include "config/EventTagConfig.hpp"
@@ -61,6 +62,19 @@ TagFilter::TagFilter(const std::string& center, double max_distance)
   for (std::size_t k = 0; k < n_axes_; ++k) any_bin_[k] = IsAnyBin(center, k);
 }
 
+TagFilter::TagFilter(const std::string& center, const std::vector<int>& widths) : TagFilter(center, 0.) {
+  if (widths.size() != n_axes_)
+    throw std::runtime_error("TagFilter: " + std::to_string(n_axes_) + " axes, " + std::to_string(widths.size()) +
+                             " widths");
+  for (std::size_t k = 0; k < n_axes_; ++k) {
+    if (widths[k] < 0)
+      throw std::runtime_error("TagFilter: width " + std::to_string(widths[k]) + " of axis " + std::to_string(k) +
+                               ": must be >= 0");
+    widths_[k] = widths[k];
+  }
+  box_ = true;
+}
+
 TagFilter::TagFilter(ULong64_t center, std::size_t n_axes, double max_distance)
     : n_axes_(CheckAxes(n_axes)),
       center_bins_(Bins(center, n_axes)),
@@ -69,9 +83,13 @@ TagFilter::TagFilter(ULong64_t center, std::size_t n_axes, double max_distance)
   center_text_ = PaddedTag(center, n_axes_);
 }
 
-int TagFilter::Distance2(ULong64_t tag) const {
+void TagFilter::CheckAxesOf(ULong64_t tag) const {
   if (tag >= first_tag_with_more_axes_)
     throw std::runtime_error("tag " + std::to_string(tag) + " has more axes than the center '" + center_text_ + "'");
+}
+
+int TagFilter::Distance2(ULong64_t tag) const {
+  CheckAxesOf(tag);
   int sum = 0;
   for (std::size_t k = n_axes_; k-- > 0; tag /= kAxisBase) {
     if (any_bin_[k]) continue;
@@ -81,7 +99,16 @@ int TagFilter::Distance2(ULong64_t tag) const {
   return sum;
 }
 
-bool TagFilter::Pass(ULong64_t tag) const { return Distance2(tag) <= max_distance2_; }
+bool TagFilter::InBox(ULong64_t tag) const {
+  CheckAxesOf(tag);
+  for (std::size_t k = n_axes_; k-- > 0; tag /= kAxisBase) {
+    if (any_bin_[k]) continue;
+    if (std::abs(static_cast<int>(tag % kAxisBase) - center_bins_[k]) > widths_[k]) return false;
+  }
+  return true;
+}
+
+bool TagFilter::Pass(ULong64_t tag) const { return box_ ? InBox(tag) : Distance2(tag) <= max_distance2_; }
 
 NearEvents::NearEvents(const std::string& tag_file, const TagFilter& filter)
     : tag_file_(tag_file), filter_(filter), file_(TFile::Open(tag_file.c_str(), "READ")) {
@@ -97,9 +124,8 @@ bool NearEvents::Next(NearEvent& event) {
   for (; entry_ < entries_; ++entry_) {
     if (tree_->GetEntry(entry_) <= 0)
       throw std::runtime_error("cannot read entry " + std::to_string(entry_) + " of " + tag_file_);
-    const int distance2 = filter_.Distance2(tag_);
-    if (distance2 <= filter_.MaxDistance2()) {
-      event = {entry_++, tag_, distance2};
+    if (filter_.Pass(tag_)) {
+      event = {entry_++, tag_, filter_.Distance2(tag_)};
       return true;
     }
   }
