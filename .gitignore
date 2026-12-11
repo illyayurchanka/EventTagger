@@ -1,7 +1,8 @@
-build/
-Testing/
+build
 .git/
-evtag_out/
 *.root
 .venv/
 __pycache__/
+.cache
+.pytest_cache
+project.md
