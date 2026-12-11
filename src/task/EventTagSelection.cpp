@@ -1,9 +1,11 @@
 #include "EventTagSelection.hpp"
 
+#include <cstddef>
 #include <filesystem>
 #include <stdexcept>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include <TChain.h>
 #include <TFile.h>
@@ -13,12 +15,25 @@
 #include "output/EventTagOutput.hpp"
 
 void AddTagFriend(AnalysisTree::Chain& chain, const std::string& tag_dir) {
+  std::vector<std::string> tag_files;
+  for (const TObject* element : *chain.GetListOfFiles()) tag_files.push_back(TagFilePath(tag_dir, element->GetTitle()));
+  AddTagFriend(chain, tag_files);
+}
+
+void AddTagFriend(AnalysisTree::Chain& chain, const std::vector<std::string>& tag_files) {
+  const TObjArray& inputs = *chain.GetListOfFiles();
+  if (static_cast<std::size_t>(inputs.GetEntries()) != tag_files.size())
+    throw std::runtime_error("AddTagFriend: " + std::to_string(tag_files.size()) + " tag files for " +
+                             std::to_string(inputs.GetEntries()) + " inputs");
   auto* tags = new TChain(kTagTree);
-  for (const TObject* element : *chain.GetListOfFiles()) {
-    const std::string in = element->GetTitle();
-    const std::string tag_file = TagFilePath(tag_dir, in);
+  for (std::size_t i = 0; i < tag_files.size(); ++i) {
+    const std::string in = inputs.At(static_cast<Int_t>(i))->GetTitle();
+    const std::string& tag_file = tag_files[i];
     if (!std::filesystem::exists(tag_file))
       throw std::runtime_error("AddTagFriend: no tag file " + tag_file + " for " + in);
+    if (RunName(tag_file) != RunName(in))
+      throw std::runtime_error("AddTagFriend: tag file " + tag_file + " is not for " + in +
+                               ", list the tag files in the same order as the inputs");
     tags->Add(tag_file.c_str());
   }
   chain.AddFriend(tags, kTagTree);

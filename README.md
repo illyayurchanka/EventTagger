@@ -192,7 +192,18 @@ void my_analysis() {
 }
 ```
 
-`AddTagFriend` throws if an input has no tag file. On each new input file `TagSelection` checks that the tag file is the input's (same run name) and has as many entries, and throws if not. The friend is a plain ROOT friend, so `evTree.evtag` also works in `chain->Draw` and `chain->GetEntries(selection)`.
+How the tag of each event is found:
+
+- **File:** for each input file of the chain, in the chain's order, the tag file with the same run name (the input's name up to its first dot): `00001.analysistree.root` → `evtag_out/00001.evtag.root`. Other files in the folder are ignored.
+- **Event:** entry *i* of the input goes with entry *i* of its tag file. The tag file was written in the input's order, one entry per event; there is no event-ID lookup.
+
+If the tag files aren't all in one folder, pass them as a list instead, one per input in the same order as the inputs:
+
+```cpp
+AddTagFriend(*man->GetChain(), ReadFileList("tags.txt"));
+```
+
+`AddTagFriend` throws if an input has no tag file, if the list has another number of files than the chain has inputs, or if a tag file's run name isn't its input's. On each new input file `TagSelection` checks that the tag file is the input's (same run name) and has as many entries, and throws if not. The friend is a plain ROOT friend, so `evTree.evtag` also works in `chain->Draw` and `chain->GetEntries(selection)`.
 
 With `EventTagTask` in the same `TaskManager`, take the tag from it instead and skip the tag files: `TagSelection(TagFilter("040203", 1.), *tagger)`, with the tagger added before your task.
 

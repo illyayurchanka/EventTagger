@@ -295,6 +295,33 @@ def test_add_tag_friend_makes_evtag_a_branch_of_the_chain(tmp_path):
     assert counts == [1]
 
 
+def tag_friend_from_list(tag_files):
+    return lambda chain: cpp.AddTagFriend(chain, cpp.std.vector["std::string"](tag_files))
+
+
+def test_add_tag_friend_takes_a_list_of_tag_files_from_different_folders(tmp_path):
+    first = write_sample(tmp_path / "first.analysistree.root", 0, 5)
+    second = write_sample(tmp_path / "second.analysistree.root", 5, 3)
+    config = tagger_config(tmp_path, "list", "")
+    tag_files = encode_all(config, [first], tmp_path / "out_a") + encode_all(config, [second], tmp_path / "out_b")
+    assert run_selected(tmp_path, [first, second], tag_friend_from_list(tag_files)) == [4, 5]
+
+
+def test_add_tag_friend_throws_for_a_list_with_another_number_of_tag_files(tmp_path):
+    sample = write_sample(tmp_path / "sample.analysistree.root")
+    tag_files = encode_all(tagger_config(tmp_path, "count", ""), [sample], tmp_path / "out")
+    with raises("AddTagFriend: 2 tag files for 1 inputs"):
+        run_selected(tmp_path, [sample], tag_friend_from_list(tag_files * 2))
+
+
+def test_add_tag_friend_throws_for_a_list_in_another_order_than_the_inputs(tmp_path):
+    first = write_sample(tmp_path / "first.analysistree.root", 0, 4)
+    second = write_sample(tmp_path / "second.analysistree.root", 4, 4)
+    first_tags, second_tags = encode_all(tagger_config(tmp_path, "list_order", ""), [first, second], tmp_path / "out")
+    with raises(f"AddTagFriend: tag file {second_tags} is not for {first}"):
+        run_selected(tmp_path, [first, second], tag_friend_from_list([second_tags, first_tags]))
+
+
 def test_add_tag_friend_throws_for_a_missing_tag_file(tmp_path):
     sample = write_sample(tmp_path / "sample.analysistree.root")
     tag_file = cpp.TagFilePath(str(tmp_path / "out"), sample)
