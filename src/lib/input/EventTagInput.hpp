@@ -1,3 +1,9 @@
+/*
+ * Reading the per-event values from AnalysisTree files: ReadFileList reads the file list, FindTree
+ * opens the tree, ResolveFields looks up each TagAxis's field type and id in the file's Configuration,
+ * TreeHeaders connects one EventHeader per needed branch, and ReadValues returns the current event's
+ * values, one per axis. These values go to Encode in codec/; output/ and the task use this folder.
+ */
 #ifndef EVENTTAGGER_EVENTTAGINPUT_HPP
 #define EVENTTAGGER_EVENTTAGINPUT_HPP
 

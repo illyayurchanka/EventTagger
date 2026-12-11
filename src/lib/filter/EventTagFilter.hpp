@@ -1,3 +1,9 @@
+/*
+ * Selecting events near a tag: the distance between two tags is the Euclidean distance between their
+ * bin indices (TagDistance2 gives its square, WithinDistance applies the cut).
+ * NearEvents scans one tag file from output/ and returns the events within the distance, for the
+ * EventTagFilter app; TagFilter holds one such cut without a config, its Pass(tag) used by the task's TagSelection.
+ */
 #ifndef EVENTTAGGER_EVENTTAGFILTER_HPP
 #define EVENTTAGGER_EVENTTAGFILTER_HPP
 

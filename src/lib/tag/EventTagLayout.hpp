@@ -1,3 +1,9 @@
+/*
+ * Digit layout of a tag, the per-event ULong64_t: 2 decimal digits per axis, first axis in the
+ * most significant digits (bins 7, 4, 1 give 70401, written "070401"), at most kMaxAxes = 9 axes.
+ * AppendBin builds a tag one axis at a time; BinOf and Bins read the bins back.
+ * The base of the library: config/, codec/, format/ and filter/ all build on these constants.
+ */
 #ifndef EVENTTAGGER_EVENTTAGLAYOUT_HPP
 #define EVENTTAGGER_EVENTTAGLAYOUT_HPP
 
