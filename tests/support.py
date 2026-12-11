@@ -27,7 +27,7 @@ for header in ["config/EventTagConfig.hpp", "tag/EventTagLayout.hpp", "format/Ev
 HAS_TASK = bool(PATHS["task_lib"])
 if HAS_TASK:
     assert ROOT.gSystem.Load(PATHS["task_lib"]) >= 0, PATHS["task_lib"]
-    for header in ["EventTagTask.hpp", "AnalysisTree/TaskManager.hpp",
+    for header in ["EventTagTask.hpp", "EventTagSelection.hpp", "AnalysisTree/TaskManager.hpp",
                    "AnalysisTree/Cuts.hpp", "AnalysisTree/SimpleCut.hpp"]:
         assert ROOT.gInterpreter.Declare(f'#include "{header}"'), header
 

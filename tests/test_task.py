@@ -78,6 +78,24 @@ if HAS_TASK:
         def Finish(self):
             pass
 
+    class SelectedEvents(AT.Task):
+        def __init__(self, selection):
+            super().__init__()
+            self.selection = selection
+            self.seen = 0
+            self.passed = []
+
+        def Init(self):
+            pass
+
+        def Exec(self):
+            if self.selection.Pass():
+                self.passed.append(self.seen)
+            self.seen += 1
+
+        def Finish(self):
+            pass
+
 
 @pytest.fixture(autouse=True)
 def clean_task_manager():
@@ -223,3 +241,38 @@ def test_run_from_n_throws(tmp_path):
     task = cpp.EventTagTask(tagger_config(tmp_path, "run_from", tmp_path / "out", X_AXIS))
     with raises(f"entry 0 of {a} was skipped"):
         run_job([task], write_file_list(tmp_path / "files.txt", [a, b]), 1, 3)
+
+
+def b_from_8_to_9(config):
+    return cpp.TagFilter(cpp.ReadConfig(config)).BinRange("b", 8, 9)
+
+
+def test_a_tag_selection_on_tag_files_passes_the_events_whose_tags_pass_the_filter(tmp_path):
+    sample, files = one_sample_file(tmp_path)
+    config = tagger_config(tmp_path, "select_files", "")
+    (tmp_path / "out").mkdir()
+    cpp.EncodeFile(sample, cpp.ReadConfig(config), str(tmp_path / "out"))
+    selected = SelectedEvents(cpp.TagSelection(b_from_8_to_9(config), str(tmp_path / "out")))
+    run_job([selected], files)
+    assert selected.passed == [4, 5, 6]
+
+
+def test_a_tag_selection_on_event_tag_task_passes_the_same_events_as_on_tag_files(tmp_path):
+    sample, files = one_sample_file(tmp_path)
+    config = tagger_config(tmp_path, "select_task", tmp_path / "out")
+    task = cpp.EventTagTask(config)
+    selected = SelectedEvents(cpp.TagSelection(b_from_8_to_9(config), task))
+    run_job([task, selected], files)
+    assert selected.passed == [4, 5, 6]
+
+
+def test_a_tag_selection_on_tag_files_follows_the_chain_into_the_next_file(tmp_path):
+    first = write_sample(tmp_path / "first.analysistree.root", 0, 5)
+    second = write_sample(tmp_path / "second.analysistree.root", 5, 3)
+    config = tagger_config(tmp_path, "select_two", "")
+    (tmp_path / "out").mkdir()
+    for sample in [first, second]:
+        cpp.EncodeFile(sample, cpp.ReadConfig(config), str(tmp_path / "out"))
+    selected = SelectedEvents(cpp.TagSelection(b_from_8_to_9(config), str(tmp_path / "out")))
+    run_job([selected], write_file_list(tmp_path / "files.txt", [first, second]))
+    assert selected.passed == [4, 5, 6]

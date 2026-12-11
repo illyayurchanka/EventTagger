@@ -166,26 +166,45 @@ The `EventTag` library has two classes for this:
 const Config cfg = ReadConfig("config.yaml");
 TagFilter filter = TagFilter(cfg).Near("040203", 1.).BinRange("STS_Mull", 2, 4);
 TagReader tags("evtag_out");
+const bool passed = filter.Pass(tags.Tag("00001.analysistree.root", 42));
 ```
 
-In an `AnalysisTree::Task`, take the tag either from `EventTagTask` running earlier in the same `TaskManager`, or from the tag files:
+In an `AnalysisTree::Task`, use `TagSelection` (`EventTagSelection.hpp`, in `libEventTagTask`). It holds a `TagFilter` and where to take the tag from, and `Pass()` says whether the current event of the `TaskManager` passes:
+
+- `TagSelection(filter, "evtag_out")`: the tag from the tag files in a folder.
+- `TagSelection(filter, tagger)`: the tag from an `EventTagTask` added to the same `TaskManager` before your task.
 
 ```cpp
-void MyTask::Exec() {
-  const ULong64_t tag = tagger_ ? tagger_->GetTag()
-                                : tags_.Tag(chain_->GetFile()->GetName(), chain_->GetTree()->GetReadEntry());
-  if (!filter_.Pass(tag)) return;
-  // ... the event passed
-}
+class MyTask : public AnalysisTree::Task {
+ public:
+  explicit MyTask(TagSelection selection) : selection_(std::move(selection)) {}
+
+  void Init() override {}
+  void Exec() override {
+    if (!selection_.Pass()) return;
+    // ... the event passed
+  }
+  void Finish() override {}
+
+ private:
+  TagSelection selection_;
+};
 ```
 
-`chain_` is `AnalysisTree::TaskManager::GetInstance()->GetChain()`, set in `Init()`.
+The selection is chosen where the task is made:
+
+```cpp
+const Config cfg = ReadConfig("config.yaml");
+auto* task = new MyTask(TagSelection(TagFilter(cfg).Near("040203", 1.), "evtag_out"));
+```
+
+The `TaskManager` still reads every event; `Pass()` only lets `Exec()` skip the ones that fail.
 
 From another CMake project:
 
 ```cmake
 find_package(EventTagger REQUIRED)   # -DEventTagger_DIR=<install>/lib/cmake/EventTagger
-target_link_libraries(my_analysis PRIVATE EventTagger::EventTag)
+target_link_libraries(my_analysis PRIVATE EventTagger::EventTag)   # EventTagger::Task for TagSelection
 ```
 
-In a ROOT macro, `source build/evtag_env.sh` first, then `#include "filter/EventTagFilter.hpp"` and `"reader/EventTagReader.hpp"`, and `R__LOAD_LIBRARY(libEventTagTask)` (it loads `libEventTag` too).
+In a ROOT macro, `source build/evtag_env.sh` first, then `#include "filter/EventTagFilter.hpp"` and `"reader/EventTagReader.hpp"` (or `"EventTagSelection.hpp"`), and `R__LOAD_LIBRARY(libEventTagTask)` (it loads `libEventTag` too).

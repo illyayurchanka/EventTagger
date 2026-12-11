@@ -11,7 +11,7 @@ set(CMAKE_LIBRARY_OUTPUT_DIRECTORY "${EVENTTAGGER_OUTPUT_DIR}")
 ROOT_GENERATE_DICTIONARY(G__EventTagTask EventTagTask.hpp LINKDEF EventTagLinkDef.h NOINSTALL
   OPTIONS -I${CMAKE_CURRENT_SOURCE_DIR} -I${ET_LIB_SRC} -I${AnalysisTree_INSTALL_DIR}/include -I${ET_YAML_INC})
 
-add_library(EventTagTask SHARED EventTagTask.cpp G__EventTagTask.cxx)
+add_library(EventTagTask SHARED EventTagTask.cpp EventTagSelection.cpp G__EventTagTask.cxx)
 add_library(EventTagger::Task ALIAS EventTagTask)
 target_include_directories(EventTagTask PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}>
@@ -29,7 +29,7 @@ install(TARGETS EventTagTask EXPORT EventTaggerTargets
   LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
   ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
   RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
-install(FILES EventTagTask.hpp DESTINATION ${EVENTTAGGER_INSTALL_INCLUDEDIR})
+install(FILES EventTagTask.hpp EventTagSelection.hpp DESTINATION ${EVENTTAGGER_INSTALL_INCLUDEDIR})
 install(FILES ${EVENTTAGGER_OUTPUT_DIR}/libEventTagTask_rdict.pcm ${EVENTTAGGER_OUTPUT_DIR}/libEventTagTask.rootmap
         DESTINATION ${CMAKE_INSTALL_LIBDIR})
 install(FILES ${PROJECT_SOURCE_DIR}/macro/run_evtag.C DESTINATION ${CMAKE_INSTALL_DATADIR}/EventTagger/macro)
