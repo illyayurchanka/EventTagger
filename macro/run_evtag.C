@@ -10,10 +10,12 @@ R__LOAD_LIBRARY(libEventTagTask)
 int run_evtag(const std::string& yaml_cfg = "config.yaml",
               std::string file_list = "",
               std::string output_dir = "",
-              long long n_events = -1) {
+              long long n_events = -1,
+              const std::string& format = "root") {
   EventTagTask* task = nullptr;
   try {
     task = new EventTagTask(yaml_cfg);
+    task->SetFormat(ParseTagFileFormat(format));
   } catch (const std::exception& e) {
     std::cerr << "run_evtag: " << e.what() << "\n";
     return 1;

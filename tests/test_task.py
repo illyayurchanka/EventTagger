@@ -104,6 +104,22 @@ def clean_task_manager():
     AT.TaskManager.GetInstance().ClearTasks()
 
 
+@pytest.mark.parametrize("format, keys", [
+    ("kRoot", ["evTree"]),
+    ("kAnalysisTree", ["Configuration", "evTree"]),
+])
+def test_event_tag_task_writes_the_format_it_is_set_to(tmp_path, format, keys):
+    sample, files = one_sample_file(tmp_path)
+    task = cpp.EventTagTask(tagger_config(tmp_path, "format", tmp_path / "out"))
+    assert task.GetFormat() == cpp.TagFileFormat.kRoot
+    task.SetFormat(getattr(cpp.TagFileFormat, format))
+    run_job([task], files)
+    file = ROOT.TFile.Open(cpp.TagFilePath(str(tmp_path / "out"), sample), "READ")
+    assert sorted(key.GetName() for key in file.GetListOfKeys()) == keys
+    file.Close()
+    assert read_tags(cpp.TagFilePath(str(tmp_path / "out"), sample)) == SAMPLE_TAGS
+
+
 def test_event_tag_task_alone_writes_the_hand_computed_tags(tmp_path):
     sample, files = one_sample_file(tmp_path)
     task = cpp.EventTagTask(tagger_config(tmp_path, "alone", tmp_path / "out"))
@@ -250,7 +266,7 @@ NEAR_090302 = ("090302", 1.5)
 def encode_all(config, samples, out_dir):
     out_dir.mkdir(exist_ok=True)
     for sample in samples:
-        cpp.EncodeFile(sample, cpp.ReadConfig(config), str(out_dir))
+        cpp.EncodeFile(sample, cpp.ReadConfig(config), str(out_dir), cpp.TagFileFormat.kAnalysisTree)
     return [cpp.TagFilePath(str(out_dir), sample) for sample in samples]
 
 
@@ -278,7 +294,9 @@ def test_a_tag_selection_follows_the_chain_into_the_next_file(tmp_path):
 
 def test_a_tag_selection_reads_the_tag_files_event_tag_task_wrote(tmp_path):
     sample, files = one_sample_file(tmp_path)
-    run_job([cpp.EventTagTask(tagger_config(tmp_path, "write", tmp_path / "out"))], files)
+    task = cpp.EventTagTask(tagger_config(tmp_path, "write", tmp_path / "out"))
+    task.SetFormat(cpp.TagFileFormat.kAnalysisTree)
+    run_job([task], files)
     AT.TaskManager.GetInstance().ClearTasks()
     assert run_selected(tmp_path, [sample], [cpp.TagFilePath(str(tmp_path / "out"), sample)]) == [4, 5]
 

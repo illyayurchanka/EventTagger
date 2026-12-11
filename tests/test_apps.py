@@ -101,6 +101,28 @@ def test_encode_writes_the_sample_tags_to_the_tag_file(tmp_path):
     assert read_tags(tag_file) == SAMPLE_TAGS
 
 
+@pytest.mark.parametrize("flag, keys", [
+    ([], ["evTree"]),
+    (["-F", "root"], ["evTree"]),
+    (["-F", "at"], ["Configuration", "evTree"]),
+])
+def test_encode_writes_the_tag_file_format_of_f(tmp_path, flag, keys):
+    config, sample = write_sample_config(tmp_path)
+    assert run(app("EventTagCodec"), "encode", "-i", config, *flag)[0] == 0
+    tag_file = str(cpp.TagFilePath(str(tmp_path / "out"), sample))
+    file = ROOT.TFile.Open(tag_file, "READ")
+    assert sorted(key.GetName() for key in file.GetListOfKeys()) == keys
+    file.Close()
+    assert read_tags(tag_file) == SAMPLE_TAGS
+
+
+def test_encode_rejects_an_unknown_format(tmp_path):
+    config, sample = write_sample_config(tmp_path)
+    code, out = run(app("EventTagCodec"), "encode", "-i", config, "-F", "csv")
+    assert code != 0
+    assert "tag file format 'csv': must be root or at" in out
+
+
 def test_filter_prints_the_events_near_a_tag_and_their_count(tmp_path):
     config, sample = write_sample_config(tmp_path)
     assert run(app("EventTagCodec"), "encode", "-i", config)[0] == 0

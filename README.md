@@ -85,6 +85,7 @@ B=build
 # 1. Encode: one tag file per input into output.dir (evtag_out/)
 $B/EventTagCodec encode -i config.yaml
 #   -f other_files.txt / -o other_dir override the config
+#   -F at: AnalysisTree format, so TaskManager can friend the tag files (default -F root)
 
 # 2. Decode a tag back into value intervals
 $B/EventTagCodec decode -i config.yaml 040201
@@ -117,7 +118,14 @@ root -l -b -q 'EventTagger/macro/run_evtag.C("config.yaml")'
 #   EventTagTask: tagged 3000 events into 3 files in evtag_out
 ```
 
-`run_evtag.C(yaml_cfg, file_list = "", output_dir = "", n_events = -1)`: empty `file_list` / `output_dir` take `input.filelist` / `output.dir` from the config; `n_events = -1` runs over all events.
+`run_evtag.C(yaml_cfg, file_list = "", output_dir = "", n_events = -1, format = "root")`: empty `file_list` / `output_dir` take `input.filelist` / `output.dir` from the config; `n_events = -1` runs over all events; `format` is `root` or `at`, as `-F` of `EventTagCodec encode`. In code: `tagger->SetFormat(TagFileFormat::kAnalysisTree)`.
+
+### Tag file formats
+
+Both formats hold the tree `evTree` with one `ULong64_t` branch `evtag`, one entry per event of the input file.
+
+- `root` (default): only `evTree`. Plain ROOT: `TTree::AddFriend`, RDataFrame, `EventTagFilter`.
+- `at`: also an empty AnalysisTree `Configuration`, which `TaskManager::Init` needs to friend the tag files with the inputs (see [Filtering](#filtering)).
 
 In your own macro, add `EventTagTask` to the `TaskManager` before the tasks that need the tag; they read the current event's tag with `GetTag()` (see [Filtering](#filtering)):
 
@@ -155,24 +163,21 @@ Prints every event whose tag is at most `-d` from `-t`: tag file, entry, tag, sq
 
 ### Library
 
-The `EventTag` library has two classes for this:
-
-- `TagFilter` (`filter/EventTagFilter.hpp`): built from the config, holds any number of cuts, all of which must pass.
-  - `Near(center, d)`: tag within distance `d` of `center`, the same cut as `EventTagFilter`.
-  - `BinRange(axis, lo, hi)`: bin of `axis` (its `name` in the config) in `lo..hi`, inclusive; 0 is underflow, N+1 overflow.
-- `TagReader` (`reader/EventTagReader.hpp`): the tag of entry *i* of an input file, read from the tag files in a folder.
+`TagFilter` (`filter/EventTagFilter.hpp`, in `libEventTag`) needs no config: it compares tags digit by digit.
 
 ```cpp
-const Config cfg = ReadConfig("config.yaml");
-TagFilter filter = TagFilter(cfg).Near("040203", 1.).BinRange("STS_Mull", 2, 4);
-TagReader tags("evtag_out");
-const bool passed = filter.Pass(tags.Tag("00001.analysistree.root", 42));
+const TagFilter filter("040203", 1.);
+filter.Pass(40303);
 ```
 
-In an `AnalysisTree::Task`, use `TagSelection` (`EventTagSelection.hpp`, in `libEventTagTask`). It holds a `TagFilter` and where to take the tag from, and `Pass()` says whether the current event of the `TaskManager` passes:
+`Pass(tag)` is true when `tag` is at most the distance from the center, the same cut as `EventTagFilter`. It throws for a tag with more axes than the center.
 
-- `TagSelection(filter, "evtag_out")`: the tag from the tag files in a folder.
-- `TagSelection(filter, tagger)`: the tag from an `EventTagTask` added to the same `TaskManager` before your task.
+In an `AnalysisTree::Task`, use `TagSelection` (`EventTagSelection.hpp`, in `libEventTagTask`). Write the tag files in the `at` format and give them to the `TaskManager` next to the inputs; it reads them as a friend, so each event's tag is loaded with the event:
+
+```bash
+EventTagCodec encode -i config.yaml -F at
+ls $PWD/evtag_out/*.evtag.root > tags.txt
+```
 
 ```cpp
 class MyTask : public AnalysisTree::Task {
@@ -189,14 +194,19 @@ class MyTask : public AnalysisTree::Task {
  private:
   TagSelection selection_;
 };
+
+void my_analysis() {
+  auto* man = AnalysisTree::TaskManager::GetInstance();
+  man->AddTask(new MyTask(TagSelection(TagFilter("040203", 1.))));
+  man->Init({"files.txt", "tags.txt"}, {"rTree", "evTree"});
+  man->Run(-1);
+  man->Finish();
+}
 ```
 
-The selection is chosen where the task is made:
+`tags.txt` lists the tag files in the same order as `files.txt`. On each new input file `TagSelection` checks that the tag file is the input's (same run name) and has as many entries, and throws if not.
 
-```cpp
-const Config cfg = ReadConfig("config.yaml");
-auto* task = new MyTask(TagSelection(TagFilter(cfg).Near("040203", 1.), "evtag_out"));
-```
+With `EventTagTask` in the same `TaskManager`, take the tag from it instead and skip the tag files: `TagSelection(TagFilter("040203", 1.), *tagger)`, with the tagger added before your task.
 
 The `TaskManager` still reads every event; `Pass()` only lets `Exec()` skip the ones that fail.
 
@@ -207,4 +217,4 @@ find_package(EventTagger REQUIRED)   # -DEventTagger_DIR=<install>/lib/cmake/Eve
 target_link_libraries(my_analysis PRIVATE EventTagger::EventTag)   # EventTagger::Task for TagSelection
 ```
 
-In a ROOT macro, `source build/evtag_env.sh` first, then `#include "filter/EventTagFilter.hpp"` and `"reader/EventTagReader.hpp"` (or `"EventTagSelection.hpp"`), and `R__LOAD_LIBRARY(libEventTagTask)` (it loads `libEventTag` too).
+In a ROOT macro, `source build/evtag_env.sh` first, then `#include "filter/EventTagFilter.hpp"` (or `"EventTagSelection.hpp"`), and `R__LOAD_LIBRARY(libEventTagTask)` (it loads `libEventTag` too).

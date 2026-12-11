@@ -6,7 +6,7 @@ The config lists up to 9 event-header fields (axes), each with bin edges. For ev
 
 **Tag format.** Two decimal digits per axis, first axis in the most significant digits: bins 7, 4, 1 give `70401`, written as text `070401`. For an axis with N bins (N+1 edges `e0..eN`), index 0 is underflow (`value < e0`), `1..N` are the bins (`e(i-1) ≤ value < e(i)`), and N+1 is overflow (`value ≥ eN`, and NaN). At most 98 bins per axis (so N+1 fits in two digits) and 9 axes (18 digits fit in a `ULong64_t`).
 
-**Tag file.** For input `<run>.analysistree.root`, `<output.dir>/<run>.evtag.root` holds one tree `evTree` with one branch `evtag` (`ULong64_t`) and one entry per input event, in the input's order.
+**Tag file.** For input `<run>.analysistree.root`, `<output.dir>/<run>.evtag.root` holds one tree `evTree` with one branch `evtag` (`ULong64_t`) and one entry per input event, in the input's order. In the `at` format (`TagFileFormat::kAnalysisTree`) it also holds an empty AnalysisTree `Configuration`, so `TaskManager::Init` can friend it with the input.
 
 ## Data flow
 
@@ -84,13 +84,16 @@ Reading back: `ParseTag` / `Bins` / `DecodeBin` turn a tag into value intervals;
 
 - `FormatTag(cfg, tag)` writes a tag as zero-padded text with two digits per axis.
 - `ParseTag(cfg, text)` reads such text into a tag, checking the digit count and that no bin is above its axis's overflow bin.
+- `ParseTag(text)` reads it without a config: digits only, two per axis, at most 9 axes.
 
 ### `output/EventTagOutput` — the tag file
 
 - `kTagBranch` is the branch name `evtag`, `kTagTree` the tree name `evTree`.
 - `RunName(input)` returns the input file name up to its first dot (`00001` for `00001.analysistree.root`).
 - `TagFilePath(out_dir, input)` returns `<out_dir>/<run name>.evtag.root`.
-- `EncodeFile(input, cfg, out_dir)` writes `<run>.evtag.root` with one tag per event of the input, and returns the event count.
+- `ParseTagFileFormat(text)` reads `root` or `at` into a `TagFileFormat`.
+- `MakeTagTree(tag, format)` creates the `evTree` tree in the current directory, after an empty `Configuration` for the `at` format.
+- `EncodeFile(input, cfg, out_dir, format = kRoot)` writes `<run>.evtag.root` with one tag per event of the input, and returns the event count.
 
 ### `distance/EventTagDistance` — tags near a tag
 
@@ -109,9 +112,10 @@ Reading back: `ParseTag` / `Bins` / `DecodeBin` turn a tag into value intervals;
 - `Exec()` opens a new tag file when the chain moves to the next input, checks that no event was skipped, and fills the current event's tag.
 - `Finish()` closes the last tag file and prints a summary.
 - `SetOutputDir(path)` overrides `output.dir`.
+- `SetFormat(format)` picks the tag file format, `kRoot` (default) or `kAnalysisTree`.
 - `GetConfig()`, `GetOutputDir()` return the config and output dir.
 - `GetTag()` returns the current event's tag, for tasks that run after it.
-- `OpenFile()` (private) closes the previous tag file, re-resolves the fields from the new file's `Configuration`, and creates its tag file with the `evTree` tree.
+- `OpenFile()` (private) closes the previous tag file, re-resolves the fields from the new file's `Configuration`, and creates its tag file with `MakeTagTree` in the format set by `SetFormat` (default `kRoot`).
 - `CloseFile()` (private) writes the tree and closes the file.
 
 ## Apps (`src/apps/`)

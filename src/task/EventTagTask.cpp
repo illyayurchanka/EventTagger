@@ -52,7 +52,7 @@ void EventTagTask::OpenFile() {
   TDirectory::TContext keep_dir;
   fFile.reset(TFile::Open(out.c_str(), "RECREATE"));
   if (!fFile || fFile->IsZombie()) throw std::runtime_error("EventTagTask: cannot create " + out);
-  fTree = MakeTagTree(fTag);
+  fTree = MakeTagTree(fTag, fFormat);
   ++fWritten;
 }
 
