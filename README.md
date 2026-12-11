@@ -130,27 +130,36 @@ void my_analysis() {
 
 Select events by their tag in your own code. It works on the tag files written by `EventTagCodec encode` or `EventTagTask`, or on the tag of the current event while `EventTagTask` runs.
 
-`TagFilter` (`filter/EventTagFilter.hpp`, in `libEventTag`) needs no config: it compares tags digit by digit.
+`TagFilter` (`filter/EventTagFilter.hpp`, in `libEventTag`) needs no config: it compares tags digit by digit. The center is a tag with two digits per axis, in config order. There are three kinds of cut:
+
+| Cut | Example | Passes |
+|---|---|---|
+| Distance | `TagFilter("040203", 1.)` | Euclidean distance between the bin indices at most 1: the center and its direct neighbours on each axis |
+| Any bin on an axis | `TagFilter("04--03", 0.)` | axis 0 in bin 4 and axis 2 in bin 3, axis 1 any bin |
+| Box | `TagFilter("040203", {1, 0, 2})` | axis 0 in 3..5, axis 1 in bin 2, axis 2 in 1..5 |
 
 ```cpp
-const TagFilter filter("040203", 1.);
-filter.Pass(40303);
+const TagFilter near("040203", 1.);
+near.Pass(40303);                        // true: one bin away on axis 1
+
+const TagFilter axes("04--03", 0.);
+axes.Pass(49903);                        // true: axis 1 is not cut on
+
+const TagFilter box("040203", {1, 0, 2});
+box.Pass(50205);                         // true: every axis within its width
 ```
 
-`Pass(tag)` is true when `tag` is at most the distance from the center, where the distance is the Euclidean distance between the bin indices, so `1.` keeps the tag itself and its direct neighbours on each axis. It throws for a tag with more axes than the center.
+- **Distance:** `Pass(tag)` is true when `tag` is at most the distance from the center.
+- **Any bin:** write `--` for an axis in the center. That axis is not cut on and adds nothing to the distance. It works with both the distance and the box.
+- **Box:** give one width per axis instead of a distance. Every axis must be within its width of the center, |bin − center| ≤ width. The widths need exactly one entry per axis, `--` axes included (their width is ignored), and none may be negative. Widths are symmetric around the center, so a window with no middle bin, like 3..6, needs a cut of your own with `BinOf` (`tag/EventTagLayout.hpp`).
 
-Write `--` for an axis in the center to cut on the other axes only: that axis takes any bin and adds nothing to the distance.
+`Pass` throws for a tag with more axes than the center. `Distance2(tag)` gives the squared distance to the center over the axes that are cut on, for every kind of cut.
 
-```cpp
-const TagFilter filter("04--03", 0.);   // axis 0 in bin 4 and axis 2 in bin 3, axis 1 any bin
-filter.Pass(49903);                      // true
-```
-
-Give one width per axis instead of a distance for a box cut: every axis must be within its width of the center. The widths need one entry per axis; `--` axes still take any bin.
+To list the passing events of one tag file, `NearEvents` walks it and yields each entry that passes with its tag and squared distance:
 
 ```cpp
-const TagFilter box("040203", {1, 0, 2});   // axis 0 in 3..5, axis 1 = 2, axis 2 in 1..5
-box.Pass(50205);                            // true
+NearEvents near("evtag_out/00001.evtag.root", TagFilter("04--03", {1, 0, 0}));
+for (NearEvent e; near.Next(e);) std::cout << e.entry << " " << e.tag << " " << e.distance2 << "\n";
 ```
 
 In an `AnalysisTree::Task`, use `TagSelection` (`EventTagSelection.hpp`, in `libEventTagTask`). After `TaskManager::Init`, `AddTagFriend(chain, tag_dir)` friends the tag files to the chain under `evTree`, one per input file in the chain's order, so each event's tag is loaded with the event:
@@ -195,6 +204,16 @@ AddTagFriend(*man->GetChain(), ReadFileList("tags.txt"));
 `AddTagFriend` throws if an input has no tag file, if the list has another number of files than the chain has inputs, or if a tag file's run name isn't its input's. On each new input file `TagSelection` checks that the tag file is the input's (same run name) and has as many entries, and throws if not. The friend is a plain ROOT friend, so `evTree.evtag` also works in `chain->Draw` and `chain->GetEntries(selection)`. The chain owns the tag chain and deletes it with itself.
 
 With `EventTagTask` in the same `TaskManager`, take the tag from it instead and skip the tag files: `TagSelection(TagFilter("040203", 1.), *tagger)`, with the tagger added before your task.
+
+Any of the three cuts goes into `TagSelection`. To fill several regions in one pass, add one task per region:
+
+```cpp
+man->AddTask(new MyTask(TagSelection(TagFilter("040203", 1.))));          // near the point (4, 2, 3)
+man->AddTask(new MyTask(TagSelection(TagFilter("04----", {0, 0, 0}))));    // axis 0 in bin 4, the rest free
+man->AddTask(new MyTask(TagSelection(TagFilter("----03", {0, 0, 2}))));    // axis 2 in 1..5, the rest free
+```
+
+A task that already has the tag, from `tagger->GetTag()` or its own reading, can call the filter directly: `if (cut.Pass(tag))`.
 
 The `TaskManager` still reads every event; `Pass()` only lets `Exec()` skip the ones that fail.
 
