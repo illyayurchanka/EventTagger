@@ -36,7 +36,7 @@ Options: `-DEVENTTAGGER_BUILD_TASK=OFF` (no `EventTagTask`), `-DEVENTTAGGER_BUIL
 build/EventTagCodec --help
 ```
 
-The programs work straight from `build/`. The ROOT macros need one more step, see [AnalysisTree task](#analysistree-task).
+The programs work straight from `build/`. Your own ROOT macros need one more step, see [AnalysisTree task](#analysistree-task).
 
 ### 4. Install (optional)
 
@@ -46,7 +46,7 @@ To use EventTagger outside the source tree, or from another CMake project:
 cmake --install build --prefix ~/opt/eventtagger
 ```
 
-Programs go to `bin/`, libraries to `lib/`, headers to `include/EventTagger/`, the macros and `evtag_env.sh` to `share/EventTagger/`. Another CMake project can then use `find_package(EventTagger)` with `-DEventTagger_DIR=~/opt/eventtagger/lib/cmake/EventTagger` and link `EventTagger::EventTag`.
+Programs go to `bin/`, libraries to `lib/`, headers to `include/EventTagger/`, `evtag_env.sh` to `share/EventTagger/`. Another CMake project can then use `find_package(EventTagger)` with `-DEventTagger_DIR=~/opt/eventtagger/lib/cmake/EventTagger` and link `EventTagger::EventTag`.
 
 ## Tests
 
@@ -93,10 +93,7 @@ $B/EventTagCodec decode -i config.yaml 040201
 #   SimEventHeader.psi_RP  1.5708 <= psi < 3.1416  (bin 2 of 4)
 #   RecEventHeader.M       0 <= STS_Mull < 50  (bin 1 of 5)
 
-# 3. Events near a tag: see Filtering below
-$B/EventTagFilter -i config.yaml -t 040203 -d 1
-
-# 4. Plots: evtag_viz.pdf / .png in output.dir
+# 3. Plots: evtag_viz.pdf / .png in output.dir
 $B/EventTagViz -i config.yaml
 ```
 
@@ -131,21 +128,7 @@ void my_analysis() {
 
 ## Filtering
 
-Select events by their tag, either from the command line or in your own code. Both work on the tag files written by `EventTagCodec encode` or `EventTagTask`, or on the tag of the current event while `EventTagTask` runs.
-
-### Command line
-
-```bash
-$B/EventTagFilter -i config.yaml -t 040203 -d 1
-#   evtag_out/00001.evtag.root  301  040203  0
-#   evtag_out/00001.evtag.root  302  040303  1
-#   ...
-#   380 events within distance 1 of 040203
-```
-
-Prints every event whose tag is at most `-d` from `-t`: tag file, entry, tag, squared distance. The distance is the Euclidean distance between the bin indices, so `-d 1` keeps the tag itself and its direct neighbours on each axis. The tag files are read from `output.dir`, one per file in `input.filelist`.
-
-### Library
+Select events by their tag in your own code. It works on the tag files written by `EventTagCodec encode` or `EventTagTask`, or on the tag of the current event while `EventTagTask` runs.
 
 `TagFilter` (`filter/EventTagFilter.hpp`, in `libEventTag`) needs no config: it compares tags digit by digit.
 
@@ -154,7 +137,7 @@ const TagFilter filter("040203", 1.);
 filter.Pass(40303);
 ```
 
-`Pass(tag)` is true when `tag` is at most the distance from the center, the same cut as `EventTagFilter`. It throws for a tag with more axes than the center.
+`Pass(tag)` is true when `tag` is at most the distance from the center, where the distance is the Euclidean distance between the bin indices, so `1.` keeps the tag itself and its direct neighbours on each axis. It throws for a tag with more axes than the center.
 
 In an `AnalysisTree::Task`, use `TagSelection` (`EventTagSelection.hpp`, in `libEventTagTask`). After `TaskManager::Init`, `AddTagFriend(chain, tag_dir)` friends the tag files to the chain under `evTree`, one per input file in the chain's order, so each event's tag is loaded with the event:
 
@@ -210,7 +193,7 @@ man->GetChain()->SetBranchStatus("SimParticles*", false);
 man->Run(-1);
 ```
 
-On the example data, reading takes 510 µs per event with every branch, 233 without `SimParticles`, 290 with `ImplicitMT(4)` and 137 with both. Turn off only branches that none of your tasks read, `EventTagTask` included: a task that reads a turned-off branch silently sees stale values. Multithreading only pays off for big events: with just the event headers, as `run_evtag.C` reads them, it makes reading about 6× slower.
+On the example data, reading takes 510 µs per event with every branch, 233 without `SimParticles`, 290 with `ImplicitMT(4)` and 137 with both. Turn off only branches that none of your tasks read, `EventTagTask` included: a task that reads a turned-off branch silently sees stale values. Multithreading only pays off for big events: with just the event headers it makes reading about 6× slower.
 
 From another CMake project:
 

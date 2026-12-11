@@ -41,18 +41,6 @@ std::string Either(const std::string& option, const std::string& config, const s
   return config;
 }
 
-double ParseNumber(const std::string& text, const std::string& what) {
-  std::size_t used = 0;
-  double v = 0;
-  try {
-    v = std::stod(text, &used);
-  } catch (const std::exception&) {
-    used = 0;
-  }
-  if (used == 0 || used != text.size()) throw UsageError(what + " '" + text + "' is not a number");
-  return v;
-}
-
 int RunApp(const std::string& name, const std::string& usage, const std::function<int()>& body) {
   try {
     return body();

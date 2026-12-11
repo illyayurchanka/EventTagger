@@ -12,4 +12,3 @@ endfunction()
 
 et_app(EventTagCodec)
 et_app(EventTagViz EventTagDraw.cpp LIBS ROOT::Hist ROOT::Gpad ROOT::Graf)
-et_app(EventTagFilter)
