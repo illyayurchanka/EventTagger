@@ -25,7 +25,6 @@ void AddTagFriend(AnalysisTree::Chain& chain, const std::vector<std::string>& ta
   if (static_cast<std::size_t>(inputs.GetEntries()) != tag_files.size())
     throw std::runtime_error("AddTagFriend: " + std::to_string(tag_files.size()) + " tag files for " +
                              std::to_string(inputs.GetEntries()) + " inputs");
-  auto* tags = new TChain(kTagTree);
   for (std::size_t i = 0; i < tag_files.size(); ++i) {
     const std::string in = inputs.At(static_cast<Int_t>(i))->GetTitle();
     const std::string& tag_file = tag_files[i];
@@ -34,9 +33,11 @@ void AddTagFriend(AnalysisTree::Chain& chain, const std::vector<std::string>& ta
     if (RunName(tag_file) != RunName(in))
       throw std::runtime_error("AddTagFriend: tag file " + tag_file + " is not for " + in +
                                ", list the tag files in the same order as the inputs");
-    tags->Add(tag_file.c_str());
   }
+  auto* tags = new TChain(kTagTree);
+  for (const std::string& tag_file : tag_files) tags->Add(tag_file.c_str());
   chain.AddFriend(tags, kTagTree);
+  chain.GetUserInfo()->Add(tags);
 }
 
 TagSelection::TagSelection(TagFilter filter) : filter_(std::move(filter)) {}
