@@ -85,7 +85,7 @@ def _typed(field):
     return field if isinstance(field, tuple) else ("float", list(field))
 
 
-def write_tree(path, headers=None, particles=None, tree="rTree", configuration=True):
+def write_tree(path, headers=None, particles=None, tree="rTree", configuration=True, suffix="."):
     branches = [(name, False, fields) for name, fields in (headers or {}).items()]
     branches += [(name, True, fields) for name, fields in (particles or {}).items()]
     sizes = {len(_typed(f)[1]) for _, _, fields in branches for f in fields.values()}
@@ -106,7 +106,7 @@ def write_tree(path, headers=None, particles=None, tree="rTree", configuration=T
         else:
             data = AT.EventHeader(config.GetId())
             data.Init(config)
-        out.Branch(name + ".", data)
+        out.Branch(name + suffix, data)
         conf.AddBranchConfig(config)
         writers.append((config, is_particles, data, fields))
 

@@ -2,20 +2,14 @@
 
 #include <cmath>
 #include <filesystem>
-#include <stdexcept>
 
 #include <TCanvas.h>
-#include <TFile.h>
 #include <TLatex.h>
 #include <TLine.h>
-#include <TTree.h>
-
-#include <AnalysisTree/Configuration.hpp>
 
 #include "input/EventTagInput.hpp"
 
 namespace fs = std::filesystem;
-using AnalysisTree::Configuration;
 
 std::vector<std::unique_ptr<TH1D>> MakeVizHists(const Config& cfg) {
   std::vector<std::unique_ptr<TH1D>> h;
@@ -28,20 +22,14 @@ std::vector<std::unique_ptr<TH1D>> MakeVizHists(const Config& cfg) {
   return h;
 }
 
-long long FillVizHists(const std::string& path, Config& cfg, std::vector<std::unique_ptr<TH1D>>& hists) {
-  TFile in(path.c_str(), "READ");
-  if (in.IsZombie()) throw std::runtime_error("cannot open " + path);
-  auto* conf = in.Get<Configuration>("Configuration");
-  if (!conf) throw std::runtime_error("no Configuration in " + path);
-  TTree* tree = FindTree(in, cfg.tree);
-
-  ResolveFields(cfg, *conf);
-  const TreeHeaders headers(*tree, cfg);
-  const AxisHeaders& h = headers.ByAxis();
-  const Long64_t n = tree->GetEntries();
+long long FillVizHists(const std::string& path, const Config& cfg, std::vector<std::unique_ptr<TH1D>>& hists) {
+  const InputFile in(path, cfg);
+  const AxisHeaders& h = in.Headers();
+  const std::vector<TagAxis>& axes = in.Resolved().axes;
+  const Long64_t n = in.Tree().GetEntries();
   for (Long64_t i = 0; i < n; ++i) {
-    tree->GetEntry(i);
-    for (std::size_t k = 0; k < cfg.axes.size(); ++k) hists[k]->Fill(ReadField(*h[k], cfg.axes[k]));
+    in.Tree().GetEntry(i);
+    for (std::size_t k = 0; k < axes.size(); ++k) hists[k]->Fill(ReadField(*h[k], axes[k]));
   }
   return n;
 }

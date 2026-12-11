@@ -7,8 +7,6 @@
 #include <TFile.h>
 #include <TTree.h>
 
-#include <AnalysisTree/Configuration.hpp>
-
 #include "codec/EventTagCodec.hpp"
 #include "input/EventTagInput.hpp"
 
@@ -24,15 +22,8 @@ std::string TagFilePath(const std::string& out_dir, const std::string& in_path) 
 }
 
 Long64_t EncodeFile(const std::string& in_path, const Config& cfg, const std::string& out_dir) {
-  TFile in(in_path.c_str(), "READ");
-  if (in.IsZombie()) throw std::runtime_error("cannot open " + in_path);
-  auto* in_conf = in.Get<AnalysisTree::Configuration>("Configuration");
-  if (!in_conf) throw std::runtime_error("no Configuration in " + in_path);
-  TTree* tree = FindTree(in, cfg.tree);
-
-  Config resolved = cfg;
-  ResolveFields(resolved, *in_conf);
-  const TreeHeaders headers(*tree, resolved);
+  const InputFile in(in_path, cfg);
+  TTree& tree = in.Tree();
 
   const std::string out_path = TagFilePath(out_dir, in_path);
   TFile out(out_path.c_str(), "RECREATE");
@@ -41,10 +32,10 @@ Long64_t EncodeFile(const std::string& in_path, const Config& cfg, const std::st
   ULong64_t tag = 0;
   tags->Branch(kTagBranch, &tag, "evtag/l");
 
-  const Long64_t n = tree->GetEntries();
+  const Long64_t n = tree.GetEntries();
   for (Long64_t i = 0; i < n; ++i) {
-    if (tree->GetEntry(i) <= 0) throw std::runtime_error("cannot read entry " + std::to_string(i) + " of " + in_path);
-    tag = Encode(resolved, ReadValues(headers.ByAxis(), resolved));
+    if (tree.GetEntry(i) <= 0) throw std::runtime_error("cannot read entry " + std::to_string(i) + " of " + in_path);
+    tag = Encode(in.Resolved(), ReadValues(in.Headers(), in.Resolved()));
     tags->Fill();
   }
   out.Write();

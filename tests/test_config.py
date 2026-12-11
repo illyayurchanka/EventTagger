@@ -244,6 +244,7 @@ def test_input_tree_is_required(tmp_path, input_, message):
 
 @pytest.mark.parametrize("yaml, message", [
     ("input:\n  tree: ~\ntags:\n" + NAMED_TAG, "input.tree: no value"),
+    ("input:\n  tree: \"\"\ntags:\n" + NAMED_TAG, "input.tree: no value"),
     (INPUT + "output:\n  dir:\ntags:\n" + NAMED_TAG, "output.dir: no value"),
     (one_tag("name: x, range: [0, 1], width: "), "tags[0].width: no value"),
 ])

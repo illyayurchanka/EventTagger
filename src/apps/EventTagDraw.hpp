@@ -14,7 +14,7 @@ constexpr double kVizMargin = 0.1;
 
 std::vector<std::unique_ptr<TH1D>> MakeVizHists(const Config& cfg);
 
-long long FillVizHists(const std::string& path, Config& cfg, std::vector<std::unique_ptr<TH1D>>& hists);
+long long FillVizHists(const std::string& path, const Config& cfg, std::vector<std::unique_ptr<TH1D>>& hists);
 
 void DrawVizAxis(const TagAxis& axis, TH1D& h);
 

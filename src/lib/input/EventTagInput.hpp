@@ -1,16 +1,15 @@
 /*
- * Reading the per-event values from AnalysisTree files: ReadFileList reads the file list, FindTree
- * opens the tree, ResolveFields looks up each TagAxis's field type and id in the file's Configuration,
- * TreeHeaders connects one EventHeader per needed branch, and ReadValues returns the current event's
- * values, one per axis. These values go to Encode in codec/; output/ and the task use this folder.
+ * Reading the per-event values from AnalysisTree files: ReadFileList reads the file list, ResolveFields looks
+ * up each TagAxis's field type and id in a file's Configuration, InputFile opens one file, resolves the config
+ * against it and reads only the EventHeader branches the axes need (one header per branch), and ReadValues
+ * returns the current event's values, one per axis. These values go to Encode in codec/; output/, the apps
+ * and the task use this folder.
  */
 #ifndef EVENTTAGGER_EVENTTAGINPUT_HPP
 #define EVENTTAGGER_EVENTTAGINPUT_HPP
 
 #include <array>
-#include <cstddef>
 #include <map>
-#include <memory>
 #include <string>
 #include <vector>
 
@@ -22,13 +21,9 @@
 
 #include "config/EventTagConfig.hpp"
 
-using AxisHeaders = std::array<const AnalysisTree::EventHeader*, kMaxAxes>;
+using AxisHeaders = std::array<AnalysisTree::EventHeader*, kMaxAxes>;
 
 std::vector<std::string> ReadFileList(const std::string& path);
-
-TTree* FindTree(TFile& f, const std::string& name);
-
-std::string TreeBranchName(TTree& t, const std::string& b);
 
 double ReadField(const AnalysisTree::EventHeader& h, const TagAxis& axis);
 
@@ -36,24 +31,20 @@ std::array<double, kMaxAxes> ReadValues(const AxisHeaders& headers, const Config
 
 void ResolveFields(Config& cfg, const AnalysisTree::Configuration& conf);
 
-class TreeHeaders {
+class InputFile {
  public:
-  TreeHeaders(TTree& tree, const Config& cfg);
-  ~TreeHeaders();
-  TreeHeaders(const TreeHeaders&) = delete;
-  TreeHeaders& operator=(const TreeHeaders&) = delete;
+  InputFile(const std::string& path, Config cfg);
 
-  const AxisHeaders& ByAxis() const { return by_axis_; }
+  TTree& Tree() const { return *tree_; }
+  const Config& Resolved() const { return cfg_; }
+  const AxisHeaders& Headers() const { return by_axis_; }
 
  private:
-  struct Slot {
-    std::unique_ptr<AnalysisTree::EventHeader> header;
-    AnalysisTree::EventHeader* address{nullptr};
-  };
-
-  TTree& tree_;
-  std::map<std::string, Slot> slots_;
+  std::map<std::string, AnalysisTree::EventHeader> headers_;
   AxisHeaders by_axis_{};
+  TFile file_;
+  Config cfg_;
+  TTree* tree_{nullptr};
 };
 
 #endif

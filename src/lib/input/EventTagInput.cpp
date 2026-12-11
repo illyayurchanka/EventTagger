@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <fstream>
+#include <memory>
 #include <stdexcept>
 
 #include <TBranch.h>
@@ -18,19 +19,6 @@ std::vector<std::string> ReadFileList(const std::string& path) {
     if (!line.empty()) files.push_back(line);
   }
   return files;
-}
-
-TTree* FindTree(TFile& f, const std::string& name) {
-  if (name.empty()) throw std::runtime_error("config: input.tree is required");
-  auto* tree = f.Get<TTree>(name.c_str());
-  if (!tree) throw std::runtime_error("tree '" + name + "' not found in " + f.GetName());
-  return tree;
-}
-
-std::string TreeBranchName(TTree& t, const std::string& b) {
-  if (t.GetBranch((b + ".").c_str())) return b + ".";
-  if (t.GetBranch(b.c_str())) return b;
-  throw std::runtime_error("branch " + b + " not in tree");
 }
 
 double ReadField(const AnalysisTree::EventHeader& h, const TagAxis& axis) {
@@ -62,21 +50,24 @@ void CheckWholeEdges(const TagAxis& axis) {
   }
 }
 
-void EnableSubBranches(TTree& tree, TBranch& branch) {
-  for (auto* entry : *branch.GetListOfBranches()) {
-    auto* sub = static_cast<TBranch*>(entry);
-    tree.SetBranchStatus(sub->GetName(), true);
-    EnableSubBranches(tree, *sub);
-  }
+TBranch& FindBranch(TTree& t, const std::string& b) {
+  if (auto* dotted = t.GetBranch((b + ".").c_str())) return *dotted;
+  if (auto* plain = t.GetBranch(b.c_str())) return *plain;
+  throw std::runtime_error("branch " + b + " not in tree");
+}
+
+void Enable(TBranch& branch) {
+  branch.SetStatus(true);
+  for (auto* sub : *branch.GetListOfBranches()) Enable(*static_cast<TBranch*>(sub));
 }
 }
 
 void ResolveFields(Config& cfg, const AnalysisTree::Configuration& conf) {
   const auto& branches = conf.GetBranchConfigs();
   for (auto& axis : cfg.axes) {
-    if (std::none_of(branches.begin(), branches.end(), [&](const auto& b) { return b.second.GetName() == axis.branch; }))
-      throw std::runtime_error("tag '" + axis.name + "'.branch: no branch " + axis.branch + " in the file");
-    const auto& bc = conf.GetBranchConfig(axis.branch);
+    const auto it = std::find_if(branches.begin(), branches.end(), [&](const auto& b) { return b.second.GetName() == axis.branch; });
+    if (it == branches.end()) throw std::runtime_error("tag '" + axis.name + "'.branch: no branch " + axis.branch + " in the file");
+    const auto& bc = it->second;
     if (bc.GetType() != AnalysisTree::DetType::kEventHeader)
       throw std::runtime_error("tag '" + axis.name + "'.branch: " + axis.branch + " is not an event header");
     if (!bc.HasField(axis.field))
@@ -87,21 +78,21 @@ void ResolveFields(Config& cfg, const AnalysisTree::Configuration& conf) {
   }
 }
 
-TreeHeaders::TreeHeaders(TTree& tree, const Config& cfg) : tree_(tree) {
-  tree.SetBranchStatus("*", false);
-  for (std::size_t k = 0; k < cfg.axes.size(); ++k) {
-    const std::string& branch = cfg.axes[k].branch;
-    auto [it, added] = slots_.try_emplace(branch);
-    if (added) {
-      const std::string name = TreeBranchName(tree, branch);
-      tree.SetBranchStatus((name + "*").c_str(), true);
-      if (name.back() != '.') EnableSubBranches(tree, *tree.GetBranch(name.c_str()));
-      it->second.header = std::make_unique<AnalysisTree::EventHeader>();
-      it->second.address = it->second.header.get();
-      tree.SetBranchAddress(name.c_str(), &it->second.address);
-    }
-    by_axis_[k] = it->second.header.get();
+InputFile::InputFile(const std::string& path, Config cfg) : file_(path.c_str(), "READ"), cfg_(std::move(cfg)) {
+  if (file_.IsZombie()) throw std::runtime_error("cannot open " + path);
+  const std::unique_ptr<AnalysisTree::Configuration> conf(file_.Get<AnalysisTree::Configuration>("Configuration"));
+  if (!conf) throw std::runtime_error("no Configuration in " + path);
+  tree_ = file_.Get<TTree>(cfg_.tree.c_str());
+  if (!tree_) throw std::runtime_error("tree '" + cfg_.tree + "' not found in " + path);
+  ResolveFields(cfg_, *conf);
+
+  tree_->SetBranchStatus("*", false);
+  for (std::size_t k = 0; k < cfg_.axes.size(); ++k) {
+    auto [it, added] = headers_.try_emplace(cfg_.axes[k].branch);
+    by_axis_[k] = &it->second;
+    if (!added) continue;
+    TBranch& branch = FindBranch(*tree_, it->first);
+    Enable(branch);
+    tree_->SetBranchAddress(branch.GetName(), &by_axis_[k]);
   }
 }
-
-TreeHeaders::~TreeHeaders() { tree_.ResetBranchAddresses(); }
