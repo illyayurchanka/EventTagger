@@ -5,10 +5,10 @@
 #include <stdexcept>
 
 #include "config/EventTagConfig.hpp"
-#include "format/EventTagFormat.hpp"
 #include "output/EventTagOutput.hpp"
 
 namespace {
+constexpr char kAnyBin[] = "--";
 constexpr int kMaxDistance2 = kMaxAxes * static_cast<int>((kAxisBase - 1) * (kAxisBase - 1));
 
 int SquaredLimit(double max_distance) {
@@ -22,26 +22,59 @@ std::size_t CheckAxes(std::size_t n_axes) {
     throw std::runtime_error("TagFilter: " + std::to_string(n_axes) + " axes, needs 1 to " + std::to_string(kMaxAxes));
   return n_axes;
 }
+
+bool IsAnyBin(const std::string& center, std::size_t k) {
+  return center.compare(k * kDigitsPerAxis, kDigitsPerAxis, kAnyBin) == 0;
+}
+
+ULong64_t ParseCenter(const std::string& center) {
+  const std::size_t max_digits = kMaxAxes * kDigitsPerAxis;
+  if (center.empty() || center.size() % kDigitsPerAxis != 0 || center.size() > max_digits)
+    throw std::runtime_error("tag '" + center + "': " + std::to_string(center.size()) + " digits, needs two per axis and " +
+                             std::to_string(kDigitsPerAxis) + " to " + std::to_string(max_digits) + " in all");
+  ULong64_t tag = 0;
+  for (std::size_t k = 0; k < center.size() / kDigitsPerAxis; ++k) {
+    if (IsAnyBin(center, k)) {
+      tag = AppendBin(tag, 0);
+      continue;
+    }
+    const std::string bin = center.substr(k * kDigitsPerAxis, kDigitsPerAxis);
+    for (const char ch : bin)
+      if (ch < '0' || ch > '9')
+        throw std::runtime_error("tag '" + center + "': only digits allowed (two digits per axis, -- for any bin)");
+    tag = AppendBin(tag, std::stoi(bin));
+  }
+  return tag;
+}
+
+std::string PaddedTag(ULong64_t tag, std::size_t n_axes) {
+  std::string text = std::to_string(tag);
+  const std::size_t digits = n_axes * kDigitsPerAxis;
+  if (text.size() < digits) text.insert(0, digits - text.size(), '0');
+  return text;
+}
 }
 
 TagFilter::TagFilter(const std::string& center, double max_distance)
-    : TagFilter(ParseTag(center), center.size() / kDigitsPerAxis, max_distance) {}
+    : TagFilter(ParseCenter(center), center.size() / kDigitsPerAxis, max_distance) {
+  center_text_ = center;
+  for (std::size_t k = 0; k < n_axes_; ++k) any_bin_[k] = IsAnyBin(center, k);
+}
 
 TagFilter::TagFilter(ULong64_t center, std::size_t n_axes, double max_distance)
-    : center_(center),
-      n_axes_(CheckAxes(n_axes)),
+    : n_axes_(CheckAxes(n_axes)),
       center_bins_(Bins(center, n_axes)),
       max_distance2_(SquaredLimit(max_distance)),
-      first_tag_with_more_axes_(Pow10(static_cast<int>(n_axes) * kDigitsPerAxis)) {}
+      first_tag_with_more_axes_(Pow10(static_cast<int>(n_axes) * kDigitsPerAxis)) {
+  center_text_ = PaddedTag(center, n_axes_);
+}
 
 int TagFilter::Distance2(ULong64_t tag) const {
-  if (tag >= first_tag_with_more_axes_) {
-    std::string center = std::to_string(center_);
-    center.insert(0, n_axes_ * kDigitsPerAxis - center.size(), '0');
-    throw std::runtime_error("tag " + std::to_string(tag) + " has more axes than the center '" + center + "'");
-  }
+  if (tag >= first_tag_with_more_axes_)
+    throw std::runtime_error("tag " + std::to_string(tag) + " has more axes than the center '" + center_text_ + "'");
   int sum = 0;
   for (std::size_t k = n_axes_; k-- > 0; tag /= kAxisBase) {
+    if (any_bin_[k]) continue;
     const int d = static_cast<int>(tag % kAxisBase) - center_bins_[k];
     sum += d * d;
   }

@@ -156,6 +156,13 @@ filter.Pass(40303);
 
 `Pass(tag)` is true when `tag` is at most the distance from the center, the same cut as `EventTagFilter`. It throws for a tag with more axes than the center.
 
+Write `--` for an axis in the center to cut on the other axes only: that axis takes any bin and adds nothing to the distance.
+
+```cpp
+const TagFilter filter("04--03", 0.);   // axis 0 in bin 4 and axis 2 in bin 3, axis 1 any bin
+filter.Pass(49903);                      // true
+```
+
 In an `AnalysisTree::Task`, use `TagSelection` (`EventTagSelection.hpp`, in `libEventTagTask`). After `TaskManager::Init`, `AddTagFriend(chain, tag_dir)` friends the tag files to the chain under `evTree`, one per input file in the chain's order, so each event's tag is loaded with the event:
 
 ```cpp
