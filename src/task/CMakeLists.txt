@@ -32,7 +32,6 @@ install(TARGETS EventTagTask EXPORT EventTaggerTargets
 install(FILES EventTagTask.hpp EventTagSelection.hpp DESTINATION ${EVENTTAGGER_INSTALL_INCLUDEDIR})
 install(FILES ${EVENTTAGGER_OUTPUT_DIR}/libEventTagTask_rdict.pcm ${EVENTTAGGER_OUTPUT_DIR}/libEventTagTask.rootmap
         DESTINATION ${CMAKE_INSTALL_LIBDIR})
-install(FILES ${PROJECT_SOURCE_DIR}/macro/run_evtag.C DESTINATION ${CMAKE_INSTALL_DATADIR}/EventTagger/macro)
 
 set(ET_LIB_PATH "${EVENTTAGGER_OUTPUT_DIR}:${AnalysisTree_LIBRARY_DIR}")
 set(ET_INC_PATH "${ET_LIB_SRC}:${CMAKE_CURRENT_SOURCE_DIR}:${AnalysisTree_INSTALL_DIR}/include:${AnalysisTree_INSTALL_DIR}/include/AnalysisTree:${ET_YAML_INC}")
