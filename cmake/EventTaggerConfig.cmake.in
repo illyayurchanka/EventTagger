@@ -1,0 +1,15 @@
+@PACKAGE_INIT@
+
+include(CMakeFindDependencyMacro)
+if(NOT AnalysisTree_DIR)
+  set(AnalysisTree_DIR "@AnalysisTree_DIR@")
+endif()
+find_dependency(ROOT COMPONENTS Core RIO Tree Hist Gpad Graf)
+find_dependency(AnalysisTree)
+
+set(EventTagger_Task_FOUND @EVENTTAGGER_BUILD_TASK@)
+set(EVENTTAGGER_BUILD_TASK @EVENTTAGGER_BUILD_TASK@)
+set(EventTagger_EventTag_FOUND TRUE)
+
+include("${CMAKE_CURRENT_LIST_DIR}/EventTaggerTargets.cmake")
+check_required_components(EventTagger)

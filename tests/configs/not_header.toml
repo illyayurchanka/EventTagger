@@ -1,8 +1,0 @@
-# VtxTracks is a track branch, not an event header
-[input]
-tree = "rTree"
-
-[[tag]]
-branch = "VtxTracks"
-field  = "chi2"
-edges  = [0, 1]

@@ -1,0 +1,43 @@
+#include "output/EventTagOutput.hpp"
+
+#include <filesystem>
+#include <stdexcept>
+#include <string>
+
+#include <TFile.h>
+#include <TTree.h>
+
+#include "codec/EventTagCodec.hpp"
+#include "input/EventTagInput.hpp"
+
+namespace fs = std::filesystem;
+
+std::string RunName(const std::string& in_path) {
+  const std::string name = fs::path(in_path).filename().string();
+  return name.substr(0, name.find('.'));
+}
+
+std::string TagFilePath(const std::string& out_dir, const std::string& in_path) {
+  return (fs::path(out_dir) / (RunName(in_path) + ".evtag.root")).string();
+}
+
+Long64_t EncodeFile(const std::string& in_path, const Config& cfg, const std::string& out_dir) {
+  const InputFile in(in_path, cfg);
+  TTree& tree = in.Tree();
+
+  const std::string out_path = TagFilePath(out_dir, in_path);
+  TFile out(out_path.c_str(), "RECREATE");
+  if (out.IsZombie()) throw std::runtime_error("cannot create " + out_path);
+  auto* tags = new TTree(kTagTree, "event tags");
+  ULong64_t tag = 0;
+  tags->Branch(kTagBranch, &tag, "evtag/l");
+
+  const Long64_t n = tree.GetEntries();
+  for (Long64_t i = 0; i < n; ++i) {
+    if (tree.GetEntry(i) <= 0) throw std::runtime_error("cannot read entry " + std::to_string(i) + " of " + in_path);
+    tag = Encode(in.Resolved(), ReadValues(in.Headers(), in.Resolved()));
+    tags->Fill();
+  }
+  out.Write();
+  return n;
+}

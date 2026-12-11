@@ -1,252 +1,280 @@
 # EventTagger
 
-Three command-line tools for tagging events in [AnalysisTree](https://github.com/HeavyIonAnalysis/AnalysisTree) files:
+Tags every event of [AnalysisTree](https://github.com/HeavyIonAnalysis/AnalysisTree) files with one number built from binned event-header fields. How it works: [project.md](project.md).
 
-| Executable        | What it does                                                                      |
-|-------------------|-----------------------------------------------------------------------------------|
-| `EventTagEncoder` | Bins chosen event-header fields into a tag per event; writes `evtag.*.root` copies and a CSV database |
-| `EventTagDecoder` | Turns tags given on the command line back into value intervals                    |
-| `EventTagViz`     | Plots each tagged field with the bin edges and tag numbers drawn on top           |
+## Installation
 
-All three read the same TOML config, parsed by the shared header `EventTagCommon.hpp`.
+### 1. Prerequisites
 
----
+- C++17 compiler, [CMake](https://gitlab.kitware.com/cmake/cmake) ≥ 3.16
+- [ROOT](https://github.com/root-project/root) 6, built with C++17 or newer
+- yaml-cpp built by [cbmanalysistools](https://git.cbm.gsi.de/physics/cbmanalysistools)
+- [AnalysisTree](https://github.com/HeavyIonAnalysis/AnalysisTree)
+- Python 3 + pytest, only for the tests
 
-## Building
-
-### Requirements
-
-- C++17 compiler, CMake ≥ 3.16
-- ROOT 6, with the components Core, RIO, Tree, Hist, Gpad and Graf. It was tested with ROOT 6.40 from Homebrew.
-- AnalysisTree, installed to `../AT/install`. That's the default; other locations are covered below.
-
-### 1. Install AnalysisTree (once)
+### 2. EventTagger
 
 ```bash
-cd /path/to/eventTagger/AT
-cmake -S . -B build -DCMAKE_INSTALL_PREFIX=$PWD/install
-cmake --build build -j
-cmake --install build
-```
-
-### 2. Build EventTagger
-
-```bash
-cd /path/to/eventTagger/EventTagger
-cmake -S . -B build                       # Release by default
+git clone https://git.cbm.gsi.de/i.yurchanka/eventtagger.git EventTagger
+cd EventTagger
+cmake -S . -B build -DEVENTTAGGER_TESTS=OFF
 cmake --build build -j
 ```
 
-The executables end up in `build/`: `build/EventTagEncoder`, `build/EventTagDecoder` and `build/EventTagViz`.
+If cmake can't find a dependency, point it there:
 
-If AnalysisTree is installed somewhere else, point CMake at its config directory:
+- AnalysisTree somewhere else: `-DAnalysisTree_DIR=/path/to/AT/install/lib/cmake/AnalysisTree`
+- yaml-cpp from cbmanalysistools: `-DCMAKE_PREFIX_PATH=/path/to/cbmanalysistools/build/external/install`
 
-```bash
-cmake -S . -B build -DAnalysisTree_DIR=/my/at/install/lib/cmake/AnalysisTree
-```
+Leave out `-DEVENTTAGGER_TESTS=OFF` once the Python environment from [Tests](#tests) exists.
 
-Other options:
+Options: `-DEVENTTAGGER_BUILD_TASK=OFF` (no `EventTagTask`), `-DEVENTTAGGER_BUILD_APPS=OFF` (library only), `-DEVENTTAGGER_TESTS=OFF`.
 
-| Option                         | Default   | Meaning                       |
-|--------------------------------|-----------|-------------------------------|
-| `-DCMAKE_BUILD_TYPE=Debug`     | `Release` | build type                    |
-| `-DEVENTTAGGER_TESTS=OFF`      | `ON`      | skip building the tests       |
-
-### 3. Run the tests (optional)
+### 3. Check
 
 ```bash
-cmake --build build && (cd build && ctest --output-on-failure)
+build/EventTagCodec --help
 ```
 
-The end-to-end tests use `../example_data/00001/00001.analysistree.root`. If that file is missing, they are skipped with a warning.
+The programs work straight from `build/`. Your own ROOT macros need one more step, see [AnalysisTree task](#analysistree-task).
 
----
+### 4. Install (optional)
 
-## The config file (TOML)
-
-All three tools take `-i config.toml`. Here's an example (`config.toml`):
-
-```toml
-[input]
-filelist = "files.txt"     # list of AnalysisTree files, one per line; -f overrides
-tree     = "rTree"         # required: name of the TTree in each input file
-
-[output]
-dir = "evtag_out"          # output folder; -o overrides; created if missing
-csv = "evtag.db.csv"       # name of the CSV database inside the output folder
-
-[[tag]]                    # uniform bins: range + width
-name   = "b"
-branch = "SimEventHeader"
-field  = "b"
-range  = [0.0, 16.0]
-width  = 2.0               # -> 8 bins: [0,2) [2,4) ... [14,16)
-
-[[tag]]                    # explicit edges
-name   = "psi"
-branch = "SimEventHeader"
-field  = "psi_RP"
-edges  = [0.0, 1.5708, 3.1416, 4.7124, 6.2832]
-
-[[tag]]
-name   = "M"
-branch = "RecEventHeader"
-field  = "M"
-edges  = [0, 50, 100, 200, 400, 1000]
-```
-
-- Each `[[tag]]` block becomes one element of the tag, in the order the blocks appear in the file.
-- `branch` must be an event-header branch, and `field` must be one of its fields. Fields can be float, double, int or bool. To list the available branches and fields, print the file's `Configuration`.
-- `name` is optional and defaults to the field name.
-- Give the binning either as `range = [lo, hi]` plus `width = w`, or as sorted `edges = [e0, ..., eN]`.
-
-### Tag numbering
-
-Each tag element is a bin index, following the ROOT convention:
-
-| Index   | Meaning                                         |
-|---------|-------------------------------------------------|
-| `0`     | underflow: value < e0                           |
-| `1..N`  | bin i: e(i-1) ≤ value < e(i)                    |
-| `N+1`   | overflow: value ≥ eN, and also NaN              |
-
-No event is ever dropped. A full tag is written like `7;4;1`, which means b in bin 7, psi in bin 4 and M in bin 1.
-
-### File list
-
-The file list has one AnalysisTree file path per line. Blank lines are skipped, and anything after `#` is ignored.
-
-```text
-# my files
-/data/run1/00001.analysistree.root
-/data/run1/00002.analysistree.root
-```
-
----
-
-## EventTagEncoder
-
-This tool tags every event in every input file.
-
-```text
-EventTagEncoder -i config.toml [-f files.txt] [-o output_dir]
-```
-
-| Flag | Meaning                                                          |
-|------|------------------------------------------------------------------|
-| `-i` | TOML config (required)                                           |
-| `-f` | file list; overrides `[input] filelist`                          |
-| `-o` | output folder; overrides `[output] dir`; created if missing      |
-
-You need a file list and an output folder, either from these flags or from the config.
-
-### Output
-
-For each input `X.root`, the encoder writes `<output_dir>/evtag.X.root`. This is a full copy of the input, with two extra branches and an updated `Configuration`:
-
-- `EventTag.`: an `AnalysisTree::EventHeader` holding one int field per tag, named `evtag_<name>`.
-- `evtag`: a `std::vector<int>` with all bin indices in config order.
-
-It also writes one CSV database for all input files, `<output_dir>/<csv>`:
-
-```text
-file,entry,evtag,evtag_b,evtag_psi,evtag_M
-evtag.00001.analysistree.root,0,7;4;1,7,4,1
-evtag.00001.analysistree.root,1,7;4;1,7,4,1
-```
-
-### Example
+To use EventTagger outside the source tree, or from another CMake project:
 
 ```bash
-./build/EventTagEncoder -i config.toml -f files.txt -o evtag_out
-# Tagging ../example_data/00001/00001.analysistree.root
-#   1000 events -> evtag_out/evtag.00001.analysistree.root
+cmake --install build --prefix ~/opt/eventtagger
 ```
 
-If `[input] filelist` and `[output] dir` are both set in the config, `./build/EventTagEncoder -i config.toml` is enough.
+Programs go to `bin/`, libraries to `lib/`, headers to `include/EventTagger/`, `evtag_env.sh` to `share/EventTagger/`. Another CMake project can then use `find_package(EventTagger)` with `-DEventTagger_DIR=~/opt/eventtagger/lib/cmake/EventTagger` and link `EventTagger::EventTag`.
 
-> ROOT may print `TStreamerInfo` checksum warnings for the example data. They come from
-> the AnalysisTree version that wrote the file. The tagged event-header fields are read correctly,
-> and the round-trip test (`decode.e2e_roundtrip`) checks that.
+## Tests
 
----
-
-## EventTagDecoder
-
-This tool maps tags back to the value ranges they stand for. Use the same config that the encoder used.
-
-```text
-EventTagDecoder -i config.toml TAG [TAG ...]
-```
-
-| Flag | Meaning                                                          |
-|------|------------------------------------------------------------------|
-| `-i` | TOML config (required)                                           |
-| `-h` | help                                                             |
-
-A TAG has one index per `[[tag]]` block, separated by `;`, `,` or spaces (put it in quotes if it contains `;` or spaces), for example `7,4,1`, `"7;4;1"` or `"7 4 1"`. You can copy a tag straight from the `evtag` column of the encoder's CSV database.
-
-### Decoding tags on the command line
+The tests are Python (pytest) and call the C++ library through PyROOT, so they need the Python that ROOT was built for, plus pytest. Make that environment once, before configuring:
 
 ```bash
-./build/EventTagDecoder -i config.toml 7,4,1 "0;1;6"
-```
-```text
-tag 7,4,1
-  SimEventHeader.b       12 <= b < 14  (bin 7 of 8)
-  SimEventHeader.psi_RP  4.7124 <= psi < 6.2832  (bin 4 of 4)
-  RecEventHeader.M       0 <= M < 50  (bin 1 of 5)
-tag 0;1;6
-  SimEventHeader.b       b < 0  (underflow)
-  SimEventHeader.psi_RP  0 <= psi < 1.5708  (bin 1 of 4)
-  RecEventHeader.M       M >= 1000  (overflow or NaN)
+uv venv --system-site-packages --python $(which python3) .venv
+uv pip install pytest
 ```
 
-The decoder stops with an error if a tag has the wrong number of indices or an index is out of range.
+Without a `.venv`, cmake uses `python3`; it stops with a hint if that Python can't import ROOT and pytest. If uv answers "Broken Python installation" (Homebrew Python on macOS 26.2 links an old system `libexpat`), put `DYLD_LIBRARY_PATH=/opt/homebrew/opt/expat/lib` in front of both uv commands.
 
----
+Then run them all with `ctest --test-dir build --output-on-failure`, or one file with `cd tests && ../.venv/bin/python -m pytest test_config.py`. To use another Python, pass `-DEVENTTAGGER_PYTHON=/path/to/python` to cmake.
 
-## EventTagViz
+## Config
 
-This tool shows how a config's binning splits the actual data. Use it to check or tune bin edges before encoding.
-
-```text
-EventTagViz -i config.toml [-f files.txt] [-o output_dir]
+```yaml
+input:
+  filelist: files.txt          # one AnalysisTree file per line
+  tree: rTree
+output:
+  dir: evtag_out
+tags:
+  - {name: b,        branch: SimEventHeader, field: b,      range: [0.0, 16.0], width: 2.0}
+  - {name: psi,      branch: SimEventHeader, field: psi_RP, edges: [0.0, 1.5708, 3.1416, 4.7124, 6.2832]}
+  - {name: STS_Mull, branch: RecEventHeader, field: M,      edges: [0, 50, 100, 200, 400, 1000]}
 ```
 
-The flags are the same as for `EventTagEncoder`.
+## Usage
 
-For each `[[tag]]`, it draws one pad containing:
-- a 200-bin histogram of the raw field values from all input files
-- a dashed line at every bin edge
-- the tag number written in each section: `0` to the left, `1..N` between the edges, `N+1` to the right
+### ROOT
 
-The plot's x axis extends 10% beyond the outermost edges, so the underflow and overflow regions are visible. All pads go on one canvas, saved as `<output_dir>/evtag_viz.pdf` and `<output_dir>/evtag_viz.png`.
+Run from the workspace folder (the one holding `EventTagger/` and `config.yaml`):
 
 ```bash
-./build/EventTagViz -i config.toml -f files.txt -o evtag_out
-# Reading ../example_data/00001/00001.analysistree.root
-#   1000 events
-# ... evtag_viz.pdf has been created
-# ... evtag_viz.png has been created
+B=$PWD/build
+
+# Move to directory with config.yaml
+# 1. Encode: one tag file per input into output.dir (evtag_out/)
+$B/EventTagCodec encode -i config.yaml
+#   -f other_files.txt / -o other_dir override the config
+
+# 2. Decode a tag back into value intervals
+$B/EventTagCodec decode -i config.yaml 040201
+#   SimEventHeader.b       6 <= b < 8  (bin 4 of 8)
+#   SimEventHeader.psi_RP  1.5708 <= psi < 3.1416  (bin 2 of 4)
+#   RecEventHeader.M       0 <= STS_Mull < 50  (bin 1 of 5)
+
+# 3. Plots: evtag_viz.pdf / .png in output.dir
+$B/EventTagViz -i config.yaml
 ```
 
----
+### AT::Task
 
-## Typical workflow
+`EventTagTask` is an `AnalysisTree::Task` that writes the same tag files as `EventTagCodec encode`, but inside the AnalysisTree `TaskManager`, so tagging can run in the same pass as other tasks. It is built by default (`-DEVENTTAGGER_BUILD_TASK=ON`).
+
+ROOT needs the EventTagger and AnalysisTree libraries and headers on its paths. Load them once per shell:
 
 ```bash
-./build/EventTagViz     -i config.toml -f files.txt -o evtag_out   # 1. check the binning, adjust config.toml
-./build/EventTagEncoder -i config.toml -f files.txt -o evtag_out   # 2. tag the events
-./build/EventTagDecoder -i config.toml 7,4,1                        # 3. decode a tag
+source EventTagger/build/evtag_env.sh                 # build tree
+source ~/opt/eventtagger/share/EventTagger/evtag_env.sh  # or after cmake --install
 ```
 
-## Using the shared code
+In your own macro, add `EventTagTask` to the `TaskManager` before the tasks that need the tag; they read the current event's tag with `GetTag()` (see [Filtering](#filtering)):
 
-If you write your own code, `EventTagCommon.hpp` gives you the logic all three tools use:
-- `ReadConfig`: reads the config
-- `Tag::Bin`: value → index
-- `FormatTag` and `ParseTag`: convert between a tag and its `"7;4;1"` text form
-- `CsvHeader`: the CSV database header line
-- `TagDistance(a, b)`: Euclidean distance between two tags, in bin units
-- the AnalysisTree input helpers (`ReadFileList`, `FindTree`, …)
+```cpp
+#include "EventTagTask.hpp"
+#include <AnalysisTree/TaskManager.hpp>
+
+R__LOAD_LIBRARY(libEventTagTask)
+
+void my_analysis() {
+  auto* tagger = new EventTagTask("config.yaml");
+  auto* man = AnalysisTree::TaskManager::GetInstance();
+  man->AddTask(tagger);
+  man->Init({tagger->GetConfig().filelist}, {tagger->GetConfig().tree});
+  man->Run(-1);
+  man->Finish();
+}
+```
+
+## Filtering
+
+Select events by their tag in your own code. It works on the tag files written by `EventTagCodec encode` or `EventTagTask`, or on the tag of the current event while `EventTagTask` runs.
+
+### ROOT
+
+`TagFilter` (`filter/EventTagFilter.hpp`, in `libEventTag`) needs no config: it compares tags digit by digit. The center is a tag with two digits per axis, in config order. There are three kinds of cut:
+
+| Cut | Example | Passes |
+|---|---|---|
+| Distance | `TagFilter("040203", 1.)` | Euclidean distance between the bin indices at most 1: the center and its direct neighbours on each axis |
+| Any bin on an axis | `TagFilter("04--03", 0.)` | axis 0 in bin 4 and axis 2 in bin 3, axis 1 any bin |
+| Box | `TagFilter("040203", {1, 0, 2})` | axis 0 in 3..5, axis 1 in bin 2, axis 2 in 1..5 |
+
+```cpp
+const TagFilter near("040203", 1.);
+near.Pass(40303);                        // true: one bin away on axis 1
+
+const TagFilter axes("04--03", 0.);
+axes.Pass(49903);                        // true: axis 1 is not cut on
+
+const TagFilter box("040203", {1, 0, 2});
+box.Pass(50205);                         // true: every axis within its width
+```
+
+- **Distance:** `Pass(tag)` is true when `tag` is at most the distance from the center.
+- **Any bin:** write `--` for an axis in the center. That axis is not cut on and adds nothing to the distance. It works with both the distance and the box.
+- **Box:** give one width per axis instead of a distance. Every axis must be within its width of the center, |bin − center| ≤ width. The widths need exactly one entry per axis, `--` axes included (their width is ignored), and none may be negative. Widths are symmetric around the center, so a window with no middle bin, like 3..6, needs a cut of your own with `BinOf` (`tag/EventTagLayout.hpp`).
+
+`Pass` throws for a tag with more axes than the center. `Distance2(tag)` gives the squared distance to the center over the axes that are cut on, for every kind of cut.
+
+To list the passing events of one tag file, `NearEvents` walks it and yields each entry that passes with its tag and squared distance:
+
+```cpp
+NearEvents near("evtag_out/00001.evtag.root", TagFilter("04--03", {1, 0, 0}));
+for (NearEvent e; near.Next(e);) std::cout << e.entry << " " << e.tag << " " << e.distance2 << "\n";
+```
+
+### AT::Task
+
+In an `AnalysisTree::Task`, use `TagSelection` (`EventTagSelection.hpp`, in `libEventTagTask`). After `TaskManager::Init`, `AddTagFriend(chain, tag_dir)` friends the tag files to the chain under `evTree`, one per input file in the chain's order, so each event's tag is loaded with the event:
+
+```cpp
+class MyTask : public AnalysisTree::Task {
+ public:
+  explicit MyTask(TagSelection selection) : selection_(std::move(selection)) {}
+
+  void Init() override {}
+  void Exec() override {
+    if (!selection_.Pass()) return;
+    // ... the event passed
+  }
+  void Finish() override {}
+
+ private:
+  TagSelection selection_;
+};
+
+void my_analysis() {
+  auto* man = AnalysisTree::TaskManager::GetInstance();
+  man->AddTask(new MyTask(TagSelection(TagFilter("040203", 1.))));
+  man->Init({"files.txt"}, {"rTree"});
+  AddTagFriend(*man->GetChain(), "evtag_out");
+  man->Run(-1);
+  man->Finish();
+}
+```
+
+How the tag of each event is found:
+
+- **File:** for each input file of the chain, in the chain's order, the tag file with the same run name (the input's name up to its first dot): `00001.analysistree.root` → `evtag_out/00001.evtag.root`. Other files in the folder are ignored.
+- **Event:** entry *i* of the input goes with entry *i* of its tag file. The tag file was written in the input's order, one entry per event; there is no event-ID lookup.
+
+If the tag files aren't all in one folder, pass them as a list instead, one per input in the same order as the inputs:
+
+```cpp
+AddTagFriend(*man->GetChain(), ReadFileList("tags.txt"));
+```
+
+`AddTagFriend` throws if an input has no tag file, if the list has another number of files than the chain has inputs, or if a tag file's run name isn't its input's. On each new input file `TagSelection` checks that the tag file is the input's (same run name) and has as many entries, and throws if not. The friend is a plain ROOT friend, so `evTree.evtag` also works in `chain->Draw` and `chain->GetEntries(selection)`. The chain owns the tag chain and deletes it with itself.
+
+With `EventTagTask` in the same `TaskManager`, take the tag from it instead and skip the tag files: `TagSelection(TagFilter("040203", 1.), *tagger)`, with the tagger added before your task.
+
+Any of the three cuts goes into `TagSelection`. To fill several regions in one pass, add one task per region:
+
+```cpp
+man->AddTask(new MyTask(TagSelection(TagFilter("040203", 1.))));          // near the point (4, 2, 3)
+man->AddTask(new MyTask(TagSelection(TagFilter("04----", {0, 0, 0}))));    // axis 0 in bin 4, the rest free
+man->AddTask(new MyTask(TagSelection(TagFilter("----03", {0, 0, 2}))));    // axis 2 in 1..5, the rest free
+```
+
+A task that already has the tag, from `tagger->GetTag()` or its own reading, can call the filter directly: `if (cut.Pass(tag))`.
+
+The `TaskManager` still reads every event; `Pass()` only lets `Exec()` skip the ones that fail.
+
+
+#### Multiple Filters
+
+If you want complex condition you can pass multiple conditions in yours task
+
+```cpp
+class MyMultiTask : public AnalysisTree::Task {
+ public:
+  MyMultiTask(std::vector<TagFilter> filters)
+      : selections_(std::move(filters)) {}
+
+  void Exec() override {
+    bool pass = true;
+    for (TagSelection& s : selections_)
+      pass = (pass || s.Pass());
+    if (pass) ++passed_;
+  }
+
+ private:
+  std::vector<TagSelection> selections_;   // moved from the filters
+};
+```
+
+And than just pass multiple filters:
+```cpp
+man->AddTask(new MyMultiTask({
+                    TagFilter("040203", 1.), 
+                    TagFilter("04----", {0, 0, 0}), 
+                    TagFilter("----03", {0, 0, 2})}
+));
+```
+
+#### Optimization
+
+To read faster in your own macro, turn off the branches no task uses, after `TaskManager::Init` (the `TaskManager` reads every branch by default, and `SimParticles` alone is most of the data), and turn on ROOT's implicit multithreading before it, since `Init` creates the chain:
+
+```cpp
+ROOT::EnableImplicitMT(4);
+man->Init({"files.txt"}, {"rTree"});
+man->GetChain()->SetBranchStatus("SimParticles*", false);
+man->Run(-1);
+```
+
+On the example data, reading takes 510 µs per event with every branch, 233 without `SimParticles`, 290 with `ImplicitMT(4)` and 137 with both. Turn off only branches that none of your tasks read, `EventTagTask` included: a task that reads a turned-off branch silently sees stale values. Multithreading only pays off for big events: with just the event headers it makes reading about 6× slower.
+
+
+## Integration
+From another CMake project:
+
+```cmake
+find_package(EventTagger REQUIRED)   # -DEventTagger_DIR=<install>/lib/cmake/EventTagger
+target_link_libraries(my_analysis PRIVATE EventTagger::EventTag)   # EventTagger::Task for TagSelection
+```
+
+In a ROOT macro, `source build/evtag_env.sh` first, then `#include "filter/EventTagFilter.hpp"` (or `"EventTagSelection.hpp"`), and `R__LOAD_LIBRARY(libEventTagTask)` (it loads `libEventTag` too).

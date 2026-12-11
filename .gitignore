@@ -1,2 +1,13 @@
-build/
-Testing/
+build
+.git/
+*.root
+.venv/
+__pycache__/
+.cache
+.pytest_cache
+project.md
+example/*
+!example/README.md
+!example/results/
+example/results/*
+!example/results/*.png

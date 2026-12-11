@@ -1,5 +1,0 @@
-# minimal config without [input] tree
-[[tag]]
-branch = "Hdr"
-field  = "x"
-edges  = [0, 1]
