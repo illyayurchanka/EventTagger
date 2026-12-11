@@ -77,6 +77,8 @@ tags:
 
 ## Usage
 
+### ROOT
+
 Run from the workspace folder (the one holding `EventTagger/` and `config.yaml`):
 
 ```bash
@@ -97,7 +99,7 @@ $B/EventTagCodec decode -i config.yaml 040201
 $B/EventTagViz -i config.yaml
 ```
 
-## AnalysisTree task
+### AT::Task
 
 `EventTagTask` is an `AnalysisTree::Task` that writes the same tag files as `EventTagCodec encode`, but inside the AnalysisTree `TaskManager`, so tagging can run in the same pass as other tasks. It is built by default (`-DEVENTTAGGER_BUILD_TASK=ON`).
 
@@ -130,6 +132,8 @@ void my_analysis() {
 
 Select events by their tag in your own code. It works on the tag files written by `EventTagCodec encode` or `EventTagTask`, or on the tag of the current event while `EventTagTask` runs.
 
+### ROOT
+
 `TagFilter` (`filter/EventTagFilter.hpp`, in `libEventTag`) needs no config: it compares tags digit by digit. The center is a tag with two digits per axis, in config order. There are three kinds of cut:
 
 | Cut | Example | Passes |
@@ -161,6 +165,8 @@ To list the passing events of one tag file, `NearEvents` walks it and yields eac
 NearEvents near("evtag_out/00001.evtag.root", TagFilter("04--03", {1, 0, 0}));
 for (NearEvent e; near.Next(e);) std::cout << e.entry << " " << e.tag << " " << e.distance2 << "\n";
 ```
+
+### AT::Task
 
 In an `AnalysisTree::Task`, use `TagSelection` (`EventTagSelection.hpp`, in `libEventTagTask`). After `TaskManager::Init`, `AddTagFriend(chain, tag_dir)` friends the tag files to the chain under `evTree`, one per input file in the chain's order, so each event's tag is loaded with the event:
 
@@ -217,6 +223,40 @@ A task that already has the tag, from `tagger->GetTag()` or its own reading, can
 
 The `TaskManager` still reads every event; `Pass()` only lets `Exec()` skip the ones that fail.
 
+
+#### Multiple Filters
+
+If you want complex condition you can pass multiple conditions in yours task
+
+```cpp
+class MyMultiTask : public AnalysisTree::Task {
+ public:
+  MyMultiTask(std::vector<TagFilter> filters)
+      : selections_(std::move(filters)) {}
+
+  void Exec() override {
+    bool pass = true;
+    for (TagSelection& s : selections_)
+      pass = (pass || s.Pass());
+    if (pass) ++passed_;
+  }
+
+ private:
+  std::vector<TagSelection> selections_;   // moved from the filters
+};
+```
+
+And than just pass multiple filters:
+```cpp
+man->AddTask(new MyMultiTask({
+                    TagFilter("040203", 1.), 
+                    TagFilter("04----", {0, 0, 0}), 
+                    TagFilter("----03", {0, 0, 2})}
+));
+```
+
+#### Optimization
+
 To read faster in your own macro, turn off the branches no task uses, after `TaskManager::Init` (the `TaskManager` reads every branch by default, and `SimParticles` alone is most of the data), and turn on ROOT's implicit multithreading before it, since `Init` creates the chain:
 
 ```cpp
@@ -228,6 +268,8 @@ man->Run(-1);
 
 On the example data, reading takes 510 µs per event with every branch, 233 without `SimParticles`, 290 with `ImplicitMT(4)` and 137 with both. Turn off only branches that none of your tasks read, `EventTagTask` included: a task that reads a turned-off branch silently sees stale values. Multithreading only pays off for big events: with just the event headers it makes reading about 6× slower.
 
+
+## Integration
 From another CMake project:
 
 ```cmake
