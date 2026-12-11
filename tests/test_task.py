@@ -295,6 +295,18 @@ def test_add_tag_friend_makes_evtag_a_branch_of_the_chain(tmp_path):
     assert counts == [1]
 
 
+def test_the_chain_owns_the_tag_chain_add_tag_friend_gives_it(tmp_path):
+    sample = write_sample(tmp_path / "sample.analysistree.root")
+    encode_all(tagger_config(tmp_path, "own", ""), [sample], tmp_path / "out")
+    datasets = ROOT.gROOT.GetListOfDataSets()
+    chain = AT.Chain(sample, "rTree")
+    with_chain = datasets.GetSize()
+    cpp.AddTagFriend(chain, str(tmp_path / "out"))
+    assert datasets.GetSize() == with_chain + 1
+    del chain
+    assert datasets.GetSize() == with_chain - 1
+
+
 def tag_friend_from_list(tag_files):
     return lambda chain: cpp.AddTagFriend(chain, cpp.std.vector["std::string"](tag_files))
 
