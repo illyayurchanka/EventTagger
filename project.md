@@ -95,12 +95,11 @@ Reading back: `ParseTag` / `Bins` / `DecodeBin` turn a tag into value intervals;
 
 ### `filter/EventTagFilter` — tags near a tag
 
-- `TagDistance2(a, b)` returns the squared Euclidean distance between two tags in bin indices.
-- `WithinDistance(tag, center, max_distance)` is true when the squared distance is at most `max_distance²`.
-- `CheckDistance(max_distance)` rejects a negative or non-finite distance, printing the number as the config reader does.
+- `TagFilter(center, max_distance)` holds one cut without a config, the center given as text; `TagFilter(center, n_axes, max_distance)` takes it as a number, e.g. from `ParseTag(cfg, text)`. Both reject a negative or non-finite distance, printing the number as the config reader does.
+- The constructor splits the center into its bins and turns the distance into an integer limit on the squared distance, so each call is integer arithmetic only and never allocates.
+- `Distance2(tag)` returns the squared Euclidean distance to the center in bin indices; `Pass(tag)` is true when it is at most `max_distance²`. Both throw for a tag with more axes than the center.
 - `NearEvent` holds one found event: entry number, tag and squared distance.
-- `NearEvents(tag_file, center, max_distance)` returns the events of a tag file within `max_distance` of `center`, in file order.
-- `TagFilter(center, max_distance)` holds one such cut without a config; `Pass(tag)` applies it and throws for a tag with more axes than `center`.
+- `NearEvents(tag_file, filter)` walks a tag file; each `Next(event)` fills the next event that passes the filter, in file order, and returns false at the end. Nothing is collected, so a scan doesn't allocate per event.
 
 ## Task (`src/task/EventTagTask`)
 
@@ -146,4 +145,4 @@ Reading back: `ParseTag` / `Bins` / `DecodeBin` turn a tag into value intervals;
 - Output files are written as they go: an error in the middle of a file, or a run stopped after N events, leaves that file with the events written so far. Inputs without events get no tag file.
 - Input file names must be unique run names: two inputs with the same run name write the same tag file.
 - `run_evtag.C` hands the file list to the `TaskManager` as it is, so it follows AnalysisTree's rules (no comments or blank lines).
-- `NearEvents` doesn't check the file's tags against the config; only the tag given by the user is checked (`ParseTag`).
+- `NearEvents` checks only that the file's tags have no more axes than the center; a bin above an axis's overflow bin is caught only when `EventTagFilter` prints the tag (`FormatTag`).

@@ -1,20 +1,39 @@
 /*
  * Selecting events near a tag: the distance between two tags is the Euclidean distance between their
- * bin indices (TagDistance2 gives its square, WithinDistance applies the cut).
- * NearEvents scans one tag file from output/ and returns the events within the distance, for the
- * EventTagFilter app; TagFilter holds one such cut without a config, its Pass(tag) used by the task's TagSelection.
+ * bin indices. TagFilter holds one cut, a center tag and a maximum distance; Distance2(tag) gives the
+ * squared distance and Pass(tag) applies the cut without allocating, as the task's TagSelection does per event.
+ * NearEvents walks one tag file from output/ and yields the events that pass, for the EventTagFilter app.
  */
 #ifndef EVENTTAGGER_EVENTTAGFILTER_HPP
 #define EVENTTAGGER_EVENTTAGFILTER_HPP
 
+#include <array>
+#include <cstddef>
+#include <memory>
 #include <string>
-#include <vector>
 
 #include <RtypesCore.h>
+#include <TFile.h>
+#include <TTree.h>
 
-int TagDistance2(ULong64_t a, ULong64_t b);
-bool WithinDistance(ULong64_t tag, ULong64_t center, double max_distance);
-void CheckDistance(double max_distance);
+#include "tag/EventTagLayout.hpp"
+
+class TagFilter {
+ public:
+  TagFilter(const std::string& center, double max_distance);
+  TagFilter(ULong64_t center, std::size_t n_axes, double max_distance);
+
+  int Distance2(ULong64_t tag) const;
+  bool Pass(ULong64_t tag) const;
+  int MaxDistance2() const { return max_distance2_; }
+
+ private:
+  ULong64_t center_{0};
+  std::size_t n_axes_{0};
+  std::array<int, kMaxAxes> center_bins_{};
+  int max_distance2_{0};
+  ULong64_t first_tag_with_more_axes_{0};
+};
 
 struct NearEvent {
   Long64_t entry{0};
@@ -22,19 +41,22 @@ struct NearEvent {
   int distance2{0};
 };
 
-std::vector<NearEvent> NearEvents(const std::string& tag_file, ULong64_t center, double max_distance);
-
-class TagFilter {
+class NearEvents {
  public:
-  TagFilter(const std::string& center, double max_distance);
+  NearEvents(const std::string& tag_file, const TagFilter& filter);
+  NearEvents(const NearEvents&) = delete;
+  NearEvents& operator=(const NearEvents&) = delete;
 
-  bool Pass(ULong64_t tag) const;
+  bool Next(NearEvent& event);
 
  private:
-  std::string center_text_;
-  ULong64_t center_{0};
-  double max_distance_{0};
-  ULong64_t first_tag_with_more_axes_{0};
+  std::string tag_file_;
+  TagFilter filter_;
+  ULong64_t tag_{0};
+  std::unique_ptr<TFile> file_;
+  TTree* tree_{nullptr};
+  Long64_t entry_{0};
+  Long64_t entries_{0};
 };
 
 #endif

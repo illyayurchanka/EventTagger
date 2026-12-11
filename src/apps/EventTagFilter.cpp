@@ -24,14 +24,15 @@ int main(int argc, char** argv) {
     const std::string tag_text = args.Need('t');
     const ULong64_t center = ParseTag(cfg, tag_text);
     const double max_distance = ParseNumber(args.Need('d'), "distance");
-    CheckDistance(max_distance);
+    const TagFilter filter(center, cfg.axes.size(), max_distance);
     const std::string list = Either("", cfg.filelist, "input.filelist in config");
     const std::string out_dir = Either("", cfg.output_dir, "output.dir in config");
 
     long long passing = 0;
     for (const auto& in : ReadFileList(list)) {
       const std::string tag_file = TagFilePath(out_dir, in);
-      for (const NearEvent& e : NearEvents(tag_file, center, max_distance)) {
+      NearEvents near(tag_file, filter);
+      for (NearEvent e; near.Next(e);) {
         std::cout << tag_file << "  " << e.entry << "  " << FormatTag(cfg, e.tag) << "  " << e.distance2 << "\n";
         ++passing;
       }

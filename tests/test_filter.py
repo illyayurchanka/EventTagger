@@ -42,7 +42,7 @@ def test_a_bad_center_or_distance_throws(center, distance, message):
         cpp.TagFilter(center, distance)
 
 
-@pytest.mark.parametrize("a, b, distance2", [
+@pytest.mark.parametrize("tag, center, distance2", [
     (10203, 10203, 0),
     (10203, 10303, 1),
     (10203, 20304, 3),
@@ -51,17 +51,63 @@ def test_a_bad_center_or_distance_throws(center, distance, message):
     (0, 10000, 1),
     (999999, 0, 3 * 99 * 99),
 ])
-def test_tag_distance2_is_the_squared_euclidean_distance_between_the_bin_indices(a, b, distance2):
-    assert cpp.TagDistance2(a, b) == distance2
+def test_distance2_is_the_squared_euclidean_distance_between_the_bin_indices(tag, center, distance2):
+    assert cpp.TagFilter(center, 3, 0.).Distance2(tag) == distance2
 
 
-def test_near_events_keeps_the_entries_within_the_distance_in_file_order(tmp_path):
+@pytest.mark.parametrize("tag, center, distance, passes", [
+    (10203, 10203, 0., True),
+    (10203, 10303, 0., False),
+    (10203, 30205, 2.9, True),
+    (10203, 30205, 2.8, False),
+])
+def test_pass_compares_the_squared_distance_with_the_squared_limit(tag, center, distance, passes):
+    assert cpp.TagFilter(center, 3, distance).Pass(tag) == passes
+
+
+def test_a_distance_beyond_the_largest_possible_passes_every_tag():
+    cut = cpp.TagFilter("99" * 9, 1e300)
+    assert cut.Pass(0)
+    assert cut.MaxDistance2() == 9 * 99 * 99
+
+
+@pytest.mark.parametrize("center, n_axes, message", [
+    (10203, 0, "TagFilter: 0 axes, needs 1 to 9"),
+    (10203, 10, "TagFilter: 10 axes, needs 1 to 9"),
+    (1010203, 3, "tag 1010203 has more than 3 axes"),
+])
+def test_a_center_that_does_not_fit_its_axes_throws(center, n_axes, message):
+    with raises(message):
+        cpp.TagFilter(center, n_axes, 1.)
+
+
+@pytest.mark.parametrize("distance", [0., 1.5])
+def test_a_filter_accepts_zero_and_positive_distances(distance):
+    cpp.TagFilter("010203", distance)
+
+
+@pytest.mark.parametrize("distance, message", [
+    (-1., "distance -1: must be a number >= 0"),
+    (math.inf, "distance inf: must be a number >= 0"),
+    (NAN, "distance nan: must be a number >= 0"),
+])
+def test_a_filter_rejects_negative_and_non_finite_distances(distance, message):
+    with raises(message):
+        cpp.TagFilter("010203", distance)
+
+
+def near_events(path, center, distance):
+    near = cpp.NearEvents(path, cpp.TagFilter(center, 3, distance))
+    event = cpp.NearEvent()
+    events = []
+    while near.Next(event):
+        events.append((event.entry, event.tag, event.distance2))
+    return events
+
+
+def test_near_events_yields_the_entries_within_the_distance_in_file_order(tmp_path):
     path = write_tags(tmp_path / "evtag.sample.root", [10203, 10303, 20304, 30205, 10203, 10202])
-    near = cpp.NearEvents(path, 10203, 1.)
-    assert [event.entry for event in near] == [0, 1, 4, 5]
-    assert near[0].distance2 == 0
-    assert near[1].tag == 10303
-    assert near[1].distance2 == 1
+    assert near_events(path, 10203, 1.) == [(0, 10203, 0), (1, 10303, 1), (4, 10203, 0), (5, 10202, 1)]
 
 
 @pytest.mark.parametrize("distance, count", [
@@ -73,40 +119,21 @@ def test_near_events_keeps_the_entries_within_the_distance_in_file_order(tmp_pat
 ])
 def test_near_events_count_grows_with_the_distance(tmp_path, distance, count):
     path = write_tags(tmp_path / "evtag.sample.root", [10203, 10303, 20304, 30205, 10203, 10202])
-    assert len(cpp.NearEvents(path, 10203, distance)) == count
+    assert len(near_events(path, 10203, distance)) == count
+
+
+def test_near_events_rejects_a_tag_with_more_axes_than_the_center(tmp_path):
+    path = write_tags(tmp_path / "evtag.sample.root", [10203, 1010203])
+    with raises("tag 1010203 has more axes than the center '010203'"):
+        near_events(path, 10203, 1.)
 
 
 def test_near_events_reports_a_missing_file(tmp_path):
     with raises("cannot open"):
-        cpp.NearEvents(str(tmp_path / "none.root"), 10203, 1.)
+        near_events(str(tmp_path / "none.root"), 10203, 1.)
 
 
 def test_near_events_reports_a_file_without_the_tag_tree(tmp_path):
     sample = write_sample(tmp_path / "input.root")
     with raises("no tree 'evTree'"):
-        cpp.NearEvents(sample, 10203, 1.)
-
-
-@pytest.mark.parametrize("tag, center, distance, within", [
-    (10203, 10203, 0., True),
-    (10203, 10303, 0., False),
-    (10203, 30205, 2.9, True),
-    (10203, 30205, 2.8, False),
-])
-def test_within_distance_compares_the_squared_distance_with_the_squared_limit(tag, center, distance, within):
-    assert cpp.WithinDistance(tag, center, distance) == within
-
-
-@pytest.mark.parametrize("distance", [0., 1.5])
-def test_check_distance_accepts_zero_and_positive_distances(distance):
-    cpp.CheckDistance(distance)
-
-
-@pytest.mark.parametrize("distance, message", [
-    (-1., "distance -1: must be a number >= 0"),
-    (math.inf, "distance inf: must be a number >= 0"),
-    (NAN, "distance nan: must be a number >= 0"),
-])
-def test_check_distance_rejects_negative_and_non_finite_distances(distance, message):
-    with raises(message):
-        cpp.CheckDistance(distance)
+        near_events(sample, 10203, 1.)
