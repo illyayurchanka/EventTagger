@@ -18,11 +18,9 @@ namespace fs = std::filesystem;
 namespace {
 
 std::string Usage(const std::string& prog) {
-  return "Usage: " + prog + " encode -i config.yaml [-f files.txt] [-o output_dir] [-F root|at]\n"
+  return "Usage: " + prog + " encode -i config.yaml [-f files.txt] [-o output_dir]\n"
          "       " + prog + " decode -i config.yaml TAG [TAG ...]\n"
          "  encode: -f / -o override input.filelist / output.dir in the config\n"
-         "          -F at also writes an empty AnalysisTree Configuration, so TaskManager can friend the tag files\n"
-         "          (default root: the evTree tree only)\n"
          "  decode: TAG is two digits per bin index, in config order, e.g. 070401 (= 7, 4, 1)\n";
 }
 
@@ -31,13 +29,11 @@ int RunEncode(const Args& args) {
   const Config cfg = ReadConfig(args.Need('i'));
   const std::string list = Either(args.Get('f'), cfg.filelist, "file list (-f or input.filelist in config)");
   const std::string out_dir = Either(args.Get('o'), cfg.output_dir, "output dir (-o or output.dir in config)");
-  const std::string format_text = args.Get('F');
-  const TagFileFormat format = format_text.empty() ? TagFileFormat::kRoot : ParseTagFileFormat(format_text);
   const auto files = ReadFileList(list);
   fs::create_directories(out_dir);
   for (const auto& f : files) {
     std::cout << "Tagging " << f << "\n";
-    const Long64_t events = EncodeFile(f, cfg, out_dir, format);
+    const Long64_t events = EncodeFile(f, cfg, out_dir);
     std::cout << "  " << events << " events -> " << TagFilePath(out_dir, f) << "\n";
   }
   return 0;
@@ -75,7 +71,7 @@ int main(int argc, char** argv) {
     return 1;
   }
   return RunApp("EventTagCodec " + mode, usage, [&] {
-    const Args args(argc, argv, 2, encode ? "ifoF" : "i");
+    const Args args(argc, argv, 2, encode ? "ifo" : "i");
     if (args.Help()) {
       std::cout << usage;
       return 0;

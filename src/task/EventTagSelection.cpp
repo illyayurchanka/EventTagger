@@ -1,14 +1,28 @@
 #include "EventTagSelection.hpp"
 
+#include <filesystem>
 #include <stdexcept>
 #include <string>
 #include <utility>
 
+#include <TChain.h>
 #include <TFile.h>
 
 #include <AnalysisTree/TaskManager.hpp>
 
 #include "output/EventTagOutput.hpp"
+
+void AddTagFriend(AnalysisTree::Chain& chain, const std::string& tag_dir) {
+  auto* tags = new TChain(kTagTree);
+  for (const TObject* element : *chain.GetListOfFiles()) {
+    const std::string in = element->GetTitle();
+    const std::string tag_file = TagFilePath(tag_dir, in);
+    if (!std::filesystem::exists(tag_file))
+      throw std::runtime_error("AddTagFriend: no tag file " + tag_file + " for " + in);
+    tags->Add(tag_file.c_str());
+  }
+  chain.AddFriend(tags, kTagTree);
+}
 
 TagSelection::TagSelection(TagFilter filter) : filter_(std::move(filter)) {}
 
@@ -28,7 +42,7 @@ void TagSelection::FollowFile() {
   tags_ = chain->GetFriend(kTagTree);
   if (!tags_)
     throw std::runtime_error(std::string("TagSelection: no friend tree '") + kTagTree +
-                             "', give the tag files to the TaskManager: Init({files, tags}, {tree, \"" + kTagTree + "\"})");
+                             "', call AddTagFriend(*TaskManager::GetInstance()->GetChain(), tag_dir) after TaskManager::Init");
   const std::string in = chain->GetFile()->GetName();
   const std::string tag_file = tags_->GetCurrentFile()->GetName();
   if (RunName(tag_file) != RunName(in))

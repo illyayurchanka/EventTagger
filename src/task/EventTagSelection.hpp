@@ -1,12 +1,18 @@
 #ifndef EVENTTAGGER_EVENTTAGSELECTION_HPP
 #define EVENTTAGGER_EVENTTAGSELECTION_HPP
 
+#include <string>
+
 #include <RtypesCore.h>
 #include <TLeaf.h>
 #include <TTree.h>
 
+#include <AnalysisTree/Chain.hpp>
+
 #include "EventTagTask.hpp"
 #include "filter/EventTagFilter.hpp"
+
+void AddTagFriend(AnalysisTree::Chain& chain, const std::string& tag_dir);
 
 class TagSelection {
  public:

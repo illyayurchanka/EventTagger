@@ -85,7 +85,6 @@ B=build
 # 1. Encode: one tag file per input into output.dir (evtag_out/)
 $B/EventTagCodec encode -i config.yaml
 #   -f other_files.txt / -o other_dir override the config
-#   -F at: AnalysisTree format, so TaskManager can friend the tag files (default -F root)
 
 # 2. Decode a tag back into value intervals
 $B/EventTagCodec decode -i config.yaml 040201
@@ -118,14 +117,7 @@ root -l -b -q 'EventTagger/macro/run_evtag.C("config.yaml")'
 #   EventTagTask: tagged 3000 events into 3 files in evtag_out
 ```
 
-`run_evtag.C(yaml_cfg, file_list = "", output_dir = "", n_events = -1, format = "root")`: empty `file_list` / `output_dir` take `input.filelist` / `output.dir` from the config; `n_events = -1` runs over all events; `format` is `root` or `at`, as `-F` of `EventTagCodec encode`. In code: `tagger->SetFormat(TagFileFormat::kAnalysisTree)`.
-
-### Tag file formats
-
-Both formats hold the tree `evTree` with one `ULong64_t` branch `evtag`, one entry per event of the input file.
-
-- `root` (default): only `evTree`. Plain ROOT: `TTree::AddFriend`, RDataFrame, `EventTagFilter`.
-- `at`: also an empty AnalysisTree `Configuration`, which `TaskManager::Init` needs to friend the tag files with the inputs (see [Filtering](#filtering)).
+`run_evtag.C(yaml_cfg, file_list = "", output_dir = "", n_events = -1)`: empty `file_list` / `output_dir` take `input.filelist` / `output.dir` from the config; `n_events = -1` runs over all events.
 
 In your own macro, add `EventTagTask` to the `TaskManager` before the tasks that need the tag; they read the current event's tag with `GetTag()` (see [Filtering](#filtering)):
 
@@ -172,12 +164,7 @@ filter.Pass(40303);
 
 `Pass(tag)` is true when `tag` is at most the distance from the center, the same cut as `EventTagFilter`. It throws for a tag with more axes than the center.
 
-In an `AnalysisTree::Task`, use `TagSelection` (`EventTagSelection.hpp`, in `libEventTagTask`). Write the tag files in the `at` format and give them to the `TaskManager` next to the inputs; it reads them as a friend, so each event's tag is loaded with the event:
-
-```bash
-EventTagCodec encode -i config.yaml -F at
-ls $PWD/evtag_out/*.evtag.root > tags.txt
-```
+In an `AnalysisTree::Task`, use `TagSelection` (`EventTagSelection.hpp`, in `libEventTagTask`). After `TaskManager::Init`, `AddTagFriend(chain, tag_dir)` friends the tag files to the chain under `evTree`, one per input file in the chain's order, so each event's tag is loaded with the event:
 
 ```cpp
 class MyTask : public AnalysisTree::Task {
@@ -198,13 +185,14 @@ class MyTask : public AnalysisTree::Task {
 void my_analysis() {
   auto* man = AnalysisTree::TaskManager::GetInstance();
   man->AddTask(new MyTask(TagSelection(TagFilter("040203", 1.))));
-  man->Init({"files.txt", "tags.txt"}, {"rTree", "evTree"});
+  man->Init({"files.txt"}, {"rTree"});
+  AddTagFriend(*man->GetChain(), "evtag_out");
   man->Run(-1);
   man->Finish();
 }
 ```
 
-`tags.txt` lists the tag files in the same order as `files.txt`. On each new input file `TagSelection` checks that the tag file is the input's (same run name) and has as many entries, and throws if not.
+`AddTagFriend` throws if an input has no tag file. On each new input file `TagSelection` checks that the tag file is the input's (same run name) and has as many entries, and throws if not. The friend is a plain ROOT friend, so `evTree.evtag` also works in `chain->Draw` and `chain->GetEntries(selection)`.
 
 With `EventTagTask` in the same `TaskManager`, take the tag from it instead and skip the tag files: `TagSelection(TagFilter("040203", 1.), *tagger)`, with the tagger added before your task.
 

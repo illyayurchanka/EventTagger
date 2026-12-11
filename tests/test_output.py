@@ -70,49 +70,15 @@ def test_tag_file_path_is_the_input_run_name_with_evtag_root_inside_the_output_f
     assert cpp.TagFilePath(out_dir, in_path) == tag_file
 
 
-def keys_of(path):
-    file = ROOT.TFile.Open(path, "READ")
-    assert file and not file.IsZombie()
-    keys = {key.GetName(): key.GetClassName() for key in file.GetListOfKeys()}
-    file.Close()
-    return keys
-
-
-def test_the_root_format_tag_file_holds_only_the_tree_evtree(tmp_path):
-    sample = write_sample(tmp_path / "sample.analysistree.root")
-    cpp.EncodeFile(sample, read_config(tmp_path, AXES), str(tmp_path))
-    assert keys_of(cpp.TagFilePath(str(tmp_path), sample)) == {cpp.kTagTree: "TTree"}
-
-
-def test_the_analysistree_format_tag_file_also_holds_an_empty_configuration(tmp_path):
-    sample = write_sample(tmp_path / "sample.analysistree.root")
-    (tmp_path / "root").mkdir()
-    (tmp_path / "at").mkdir()
-    cpp.EncodeFile(sample, read_config(tmp_path, AXES), str(tmp_path / "root"))
-    cpp.EncodeFile(sample, read_config(tmp_path, AXES), str(tmp_path / "at"), cpp.TagFileFormat.kAnalysisTree)
-    tag_file = cpp.TagFilePath(str(tmp_path / "at"), sample)
-    assert keys_of(tag_file) == {"Configuration": "AnalysisTree::Configuration", cpp.kTagTree: "TTree"}
-    file = ROOT.TFile.Open(tag_file, "READ")
-    assert file.Get("Configuration").GetBranchConfigs().size() == 0
-    file.Close()
-    assert read_tags(tag_file) == read_tags(cpp.TagFilePath(str(tmp_path / "root"), sample))
-
-
-@pytest.mark.parametrize("text, format", [("root", "kRoot"), ("at", "kAnalysisTree")])
-def test_parse_tag_file_format_reads_root_and_at(text, format):
-    assert cpp.ParseTagFileFormat(text) == getattr(cpp.TagFileFormat, format)
-
-
-def test_parse_tag_file_format_rejects_anything_else():
-    with raises("tag file format 'AT': must be root or at"):
-        cpp.ParseTagFileFormat("AT")
-
-
 def test_the_tag_file_holds_one_tree_evtree_with_one_ulong64_branch_evtag(tmp_path):
     sample = write_sample(tmp_path / "sample.analysistree.root")
     cpp.EncodeFile(sample, read_config(tmp_path, AXES), str(tmp_path))
     file = ROOT.TFile.Open(cpp.TagFilePath(str(tmp_path), sample), "READ")
     assert file and not file.IsZombie()
+    keys = list(file.GetListOfKeys())
+    assert len(keys) == 1
+    assert keys[0].GetClassName() == "TTree"
+    assert keys[0].GetName() == cpp.kTagTree
     tree = file.Get(cpp.kTagTree)
     assert tree
     assert tree.GetListOfBranches().GetEntries() == 1

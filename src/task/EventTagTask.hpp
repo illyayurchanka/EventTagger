@@ -13,7 +13,6 @@
 
 #include "config/EventTagConfig.hpp"
 #include "input/EventTagInput.hpp"
-#include "output/EventTagOutput.hpp"
 
 class EventTagTask : public AnalysisTree::Task {
  public:
@@ -24,11 +23,9 @@ class EventTagTask : public AnalysisTree::Task {
   void Finish() override;
 
   void SetOutputDir(const std::string& path) { fOutputDir = path; }
-  void SetFormat(TagFileFormat format) { fFormat = format; }
 
   const Config& GetConfig() const { return fCfg; }
   const std::string& GetOutputDir() const { return fOutputDir; }
-  TagFileFormat GetFormat() const { return fFormat; }
   ULong64_t GetTag() const { return fTag; }
 
  private:
@@ -37,7 +34,6 @@ class EventTagTask : public AnalysisTree::Task {
 
   Config fCfg;  //!
   std::string fOutputDir;  //!
-  TagFileFormat fFormat{TagFileFormat::kRoot};  //!
 
   AnalysisTree::Chain* fChain{nullptr};  //!
   AxisHeaders fHeaders{};  //!
