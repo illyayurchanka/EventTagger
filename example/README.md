@@ -1,6 +1,6 @@
 # EventTagger example: tagging CBM day-1 events
 
-In this tutorial you tag 3000 simulated CBM events by impact parameter, STS multiplicity and reaction-plane angle, check in ROOT that every tag matches the values it was made from, and select events by tag. You use only what EventTagger and ROOT already provide: `EventTagCodec`, `run_evtag.C`, `EventTagViz`, `EventTagFilter` and ROOT friend trees. It takes about ten minutes; each command runs in a few seconds.
+In this tutorial you tag 3000 simulated CBM events by impact parameter, STS multiplicity and reaction-plane angle, check in ROOT that every tag matches the values it was made from, and select events by tag. You use only what EventTagger and ROOT already provide: `EventTagCodec`, `EventTagViz` and ROOT friend trees. It takes about ten minutes; each command runs in a few seconds.
 
 Everything you create while following along (data, config, tag files) stays out of git. Only this README and the plots in [`results/`](results) are tracked; [Results](#8-results) shows what you should get.
 
@@ -132,31 +132,6 @@ Tagging data/00003.analysistree.root
 
 Each input `<run>.analysistree.root` gets a tag file `out/<run>.evtag.root`: tree `evTree`, branch `evtag`, one entry per event in the input's order. ROOT prints streamer warnings while reading these files; they are harmless, see [Troubleshooting](#9-troubleshooting).
 
-The same tags come out of the AnalysisTree task, through the macro that ships with EventTagger:
-
-```bash
-root -l -b -q '../macro/run_evtag.C("config.yaml", "files.txt", "out_task")'
-```
-
-```
-EventTagTask: tagged 3000 events into 3 files in out_task
-```
-
-Friend one set of tag files to the other to compare them event by event:
-
-```bash
-root -l -b -q -e 'TChain codec("evTree"); codec.Add("out/*.evtag.root");
-  TChain task("evTree");  task.Add("out_task/*.evtag.root");
-  codec.AddFriend(&task, "task");
-  printf("codec != task: %lld of %lld\n", codec.GetEntries("evtag != task.evtag"), codec.GetEntries());'
-```
-
-```
-codec != task: 0 of 3000
-```
-
-Use the codec for tagging alone; use the task when the tagging should run inside your own AnalysisTree job.
-
 ## 5. Read tags back and look at the bins
 
 `decode` turns a tag back into value ranges:
@@ -243,21 +218,14 @@ Three things to know when you write such expressions:
 
 ## 7. Select events by tag
 
-`EventTagFilter` lists the events whose tag is at most a distance from a given tag, counted in bins (the distance between two tags is the Euclidean distance of their bin numbers):
+Two tags are near when their bin numbers are close: the distance between them is the Euclidean distance of their bin numbers. In the ROOT session of step 6, count the events at most distance 1 from `050803`:
 
-```bash
-../build/EventTagFilter -i config.yaml -t 050803 -d 1
+```cpp
+at.GetEntries("pow(int(evtag / 10000) - 5, 2) + pow(evtag / 100 % 100 - 8, 2) + pow(evtag % 100 - 3, 2) <= 1")  // 95
+at.GetEntries("evtag == 50803")                                                                                // 22
 ```
 
-```
-out/00001.evtag.root  38  050903  1
-out/00001.evtag.root  50  050703  1
-out/00001.evtag.root  53  060803  1
-...
-95 events within distance 1 of 050803
-```
-
-Each line is the tag file, the entry, the tag and the squared distance. With `-d 0` you get only the tag itself, 22 events; in the ROOT session of step 6, `at.GetEntries("evtag == 50803")` counts the same 22.
+The first gives 95 events, the tag itself and its direct neighbours on each axis; the second only the tag itself, 22. With `<= 4` (distance 2) you get 338.
 
 In your own AnalysisTree task, select events the same way with `TagSelection` and `AddTagFriend`, described in the [main README](../README.md#filtering).
 
@@ -267,8 +235,7 @@ On runs 00001–00003 (3000 events) you should get:
 
 | Check | Result |
 |-------|--------|
-| events tagged, codec and task | 3000 in 3 files, about 1 s for the codec, 3.7 µs per event for the task |
-| codec tags != task tags | 0 |
+| events tagged | 3000 in 3 files, about 1 s |
 | b, nSTS, phiRP bin != bin from the value | 0, 0, 0 |
 | events in underflow or overflow | 0 |
 | events near `050803` at distance 0, 1, 2 | 22, 95, 338 |

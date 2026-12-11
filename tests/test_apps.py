@@ -22,7 +22,6 @@ def write_sample_config(folder):
 @pytest.mark.parametrize("name, arguments, usage", [
     ("EventTagCodec", ["--help"], "encode -i config.yaml [-f files.txt] [-o output_dir]"),
     ("EventTagCodec", ["encode", "-h"], "encode -i config.yaml [-f files.txt] [-o output_dir]"),
-    ("EventTagFilter", ["-h"], "-i config.yaml -t TAG -d DISTANCE"),
     ("EventTagViz", ["--help"], "-i config.yaml [-f files.txt] [-o output_dir]"),
 ])
 def test_help_prints_the_usage_and_succeeds(tmp_path, name, arguments, usage):
@@ -47,8 +46,6 @@ def test_codec_without_a_mode_prints_only_the_usage_and_fails(tmp_path):
     ("EventTagCodec", ["encode", "-i", "x.yaml", "extra"], "EventTagCodec encode: unexpected argument extra"),
     ("EventTagCodec", ["encode", "-i", "x.yaml"], "EventTagCodec encode: no file list (-f or input.filelist in config)"),
     ("EventTagCodec", ["decode", "-i", "x.yaml"], "EventTagCodec decode: no TAG given"),
-    ("EventTagFilter", ["-i", "x.yaml", "-t", "02", "-d", "abc"], "EventTagFilter: distance 'abc' is not a number"),
-    ("EventTagFilter", ["-i", "x.yaml", "-t", "02", "-d", "1"], "EventTagFilter: no input.filelist in config"),
     ("EventTagViz", ["--out", "x"], "EventTagViz: unknown option --out"),
 ])
 def test_usage_errors_print_the_message_and_the_usage_and_fail(tmp_path, name, arguments, message):
@@ -60,8 +57,6 @@ def test_usage_errors_print_the_message_and_the_usage_and_fail(tmp_path, name, a
 @pytest.mark.parametrize("name, arguments, message", [
     ("EventTagCodec", ["decode", "-i", "x.yaml", "2"], "EventTagCodec decode: tag '2'"),
     ("EventTagCodec", ["encode", "-i", "missing.yaml"], "EventTagCodec encode: config missing.yaml"),
-    ("EventTagFilter", ["-i", "x.yaml", "-t", "02", "-d", "-1"], "EventTagFilter: distance -1"),
-    ("EventTagFilter", ["-i", "x.yaml", "-t", "02", "-d", "-1"], "must be a number >= 0"),
 ])
 def test_other_errors_print_the_message_without_the_usage_and_fail(tmp_path, name, arguments, message):
     code, out = run_in(tmp_path, name, *arguments)
@@ -99,19 +94,6 @@ def test_encode_writes_the_sample_tags_to_the_tag_file(tmp_path):
     tag_file = str(cpp.TagFilePath(out_dir, sample))
     assert f"Tagging {sample}\n  8 events -> {tag_file}\n" in out
     assert read_tags(tag_file) == SAMPLE_TAGS
-
-
-def test_filter_prints_the_events_near_a_tag_and_their_count(tmp_path):
-    config, sample = write_sample_config(tmp_path)
-    assert run(app("EventTagCodec"), "encode", "-i", config)[0] == 0
-    tag_file = str(cpp.TagFilePath(str(tmp_path / "out"), sample))
-    code, out = run(app("EventTagFilter"), "-i", config, "-t", "010201", "-d", "1.5")
-    assert code == 0
-    assert out == (f"{tag_file}  0  000101  2\n"
-                   f"{tag_file}  1  010102  2\n"
-                   f"{tag_file}  2  010201  0\n"
-                   f"{tag_file}  3  020202  2\n"
-                   "4 events within distance 1.5 of 010201\n")
 
 
 def test_viz_draws_the_sample_to_pdf_and_png(tmp_path):

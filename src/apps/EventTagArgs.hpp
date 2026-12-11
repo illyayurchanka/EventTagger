@@ -28,7 +28,6 @@ class Args {
 };
 
 std::string Either(const std::string& option, const std::string& config, const std::string& what);
-double ParseNumber(const std::string& text, const std::string& what);
 
 int RunApp(const std::string& name, const std::string& usage, const std::function<int()>& body);
 
