@@ -193,17 +193,21 @@ def app(name):
     return str(pathlib.Path(PATHS["apps_dir"]) / name)
 
 
-def run(*command, cwd=None):
-    done = subprocess.run([str(c) for c in command], cwd=cwd, capture_output=True, text=True)
-    return done.returncode, done.stdout + done.stderr
-
-
-def run_root(expression, cwd=None):
+def root_env():
     env = dict(os.environ)
     lib_path = ":".join(PATHS["lib_dirs"])
     for var in ("DYLD_LIBRARY_PATH", "LD_LIBRARY_PATH"):
         env[var] = lib_path + (":" + env[var] if env.get(var) else "")
     env["ROOT_INCLUDE_PATH"] = ":".join(PATHS["include_dirs"])
-    done = subprocess.run([PATHS["root"], "-l", "-b", "-q", expression], cwd=cwd, env=env,
+    return env
+
+
+def run(*command, cwd=None):
+    done = subprocess.run([str(c) for c in command], cwd=cwd, env=root_env(), capture_output=True, text=True)
+    return done.returncode, done.stdout + done.stderr
+
+
+def run_root(expression, cwd=None):
+    done = subprocess.run([PATHS["root"], "-l", "-b", "-q", expression], cwd=cwd, env=root_env(),
                           capture_output=True, text=True)
     return done.returncode, done.stdout + done.stderr
