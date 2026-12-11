@@ -93,13 +93,14 @@ Reading back: `ParseTag` / `Bins` / `DecodeBin` turn a tag into value intervals;
 - `TagFilePath(out_dir, input)` returns `<out_dir>/<run name>.evtag.root`.
 - `EncodeFile(input, cfg, out_dir)` writes `<run>.evtag.root` with one tag per event of the input, and returns the event count.
 
-### `distance/EventTagDistance` — tags near a tag
+### `filter/EventTagFilter` — tags near a tag
 
 - `TagDistance2(a, b)` returns the squared Euclidean distance between two tags in bin indices.
 - `WithinDistance(tag, center, max_distance)` is true when the squared distance is at most `max_distance²`.
 - `CheckDistance(max_distance)` rejects a negative or non-finite distance, printing the number as the config reader does.
 - `NearEvent` holds one found event: entry number, tag and squared distance.
 - `NearEvents(tag_file, center, max_distance)` returns the events of a tag file within `max_distance` of `center`, in file order.
+- `TagFilter(center, max_distance)` holds one such cut without a config; `Pass(tag)` applies it and throws for a tag with more axes than `center`.
 
 ## Task (`src/task/EventTagTask`)
 

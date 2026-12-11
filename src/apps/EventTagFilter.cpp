@@ -2,8 +2,8 @@
 #include <string>
 
 #include "config/EventTagConfig.hpp"
-#include "distance/EventTagDistance.hpp"
 #include "EventTagArgs.hpp"
+#include "filter/EventTagFilter.hpp"
 #include "format/EventTagFormat.hpp"
 #include "input/EventTagInput.hpp"
 #include "output/EventTagOutput.hpp"
