@@ -117,7 +117,7 @@ root -l -b -q 'EventTagger/macro/run_evtag.C("config.yaml")'
 #   EventTagTask: tagged 3000 events into 3 files in evtag_out
 ```
 
-`run_evtag.C(yaml_cfg, file_list = "", output_dir = "", n_events = -1)`: empty `file_list` / `output_dir` take `input.filelist` / `output.dir` from the config; `n_events = -1` runs over all events.
+`run_evtag.C(yaml_cfg, file_list = "", output_dir = "", n_events = -1)`: empty `file_list` / `output_dir` take `input.filelist` / `output.dir` from the config; `n_events = -1` runs over all events. The macro turns off every branch except the event headers the config's tags read, so tagging reads about 4 µs per event instead of 450 on the example data.
 
 In your own macro, add `EventTagTask` to the `TaskManager` before the tasks that need the tag; they read the current event's tag with `GetTag()` (see [Filtering](#filtering)):
 
@@ -208,6 +208,17 @@ AddTagFriend(*man->GetChain(), ReadFileList("tags.txt"));
 With `EventTagTask` in the same `TaskManager`, take the tag from it instead and skip the tag files: `TagSelection(TagFilter("040203", 1.), *tagger)`, with the tagger added before your task.
 
 The `TaskManager` still reads every event; `Pass()` only lets `Exec()` skip the ones that fail.
+
+To read faster in your own macro, turn off the branches no task uses, after `TaskManager::Init` (the `TaskManager` reads every branch by default, and `SimParticles` alone is most of the data), and turn on ROOT's implicit multithreading before it, since `Init` creates the chain:
+
+```cpp
+ROOT::EnableImplicitMT(4);
+man->Init({"files.txt"}, {"rTree"});
+man->GetChain()->SetBranchStatus("SimParticles*", false);
+man->Run(-1);
+```
+
+On the example data, reading takes 510 µs per event with every branch, 233 without `SimParticles`, 290 with `ImplicitMT(4)` and 137 with both. Turn off only branches that none of your tasks read, `EventTagTask` included: a task that reads a turned-off branch silently sees stale values. Multithreading only pays off for big events: with just the event headers, as `run_evtag.C` reads them, it makes reading about 6× slower.
 
 From another CMake project:
 
