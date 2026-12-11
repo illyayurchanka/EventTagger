@@ -42,6 +42,103 @@ def test_a_bad_center_or_distance_throws(center, distance, message):
         cpp.TagFilter(center, distance)
 
 
+@pytest.mark.parametrize("tag, passes", [
+    (10203, True),
+    (19903, True),
+    (10003, True),
+    (10204, False),
+    (29903, False),
+])
+def test_a_wildcard_axis_takes_any_bin(tag, passes):
+    assert cpp.TagFilter("01--03", 0.).Pass(tag) == passes
+
+
+@pytest.mark.parametrize("tag, distance2", [
+    (10203, 0),
+    (19903, 0),
+    (29904, 2),
+    (39905, 8),
+])
+def test_a_wildcard_axis_adds_nothing_to_the_distance(tag, distance2):
+    assert cpp.TagFilter("01--03", 0.).Distance2(tag) == distance2
+
+
+def test_a_center_of_only_wildcards_passes_every_tag():
+    cut = cpp.TagFilter("------", 0.)
+    assert cut.Pass(0)
+    assert cut.Pass(999999)
+
+
+def test_a_wildcard_center_is_shown_as_written():
+    with raises("tag 1010203 has more axes than the center '01--03'"):
+        cpp.TagFilter("01--03", 1.).Pass(1010203)
+
+
+@pytest.mark.parametrize("center", ["0-0203", "-10203", "01--0-", "01---3"])
+def test_a_wildcard_must_fill_a_whole_axis(center):
+    with raises("only digits allowed (two digits per axis, -- for any bin)"):
+        cpp.TagFilter(center, 1.)
+
+
+def test_near_events_with_a_wildcard_center(tmp_path):
+    path = write_tags(tmp_path / "evtag.sample.root", [10203, 19903, 10204, 20303])
+    near = cpp.NearEvents(path, cpp.TagFilter("01--03", 0.))
+    event = cpp.NearEvent()
+    entries = []
+    while near.Next(event):
+        entries.append((event.entry, event.distance2))
+    assert entries == [(0, 0), (1, 0)]
+
+
+@pytest.mark.parametrize("tag, passes", [
+    (40203, True),
+    (30201, True),
+    (50205, True),
+    (40206, False),
+    (60203, False),
+    (40303, False),
+])
+def test_a_box_keeps_each_axis_within_its_width_of_the_center(tag, passes):
+    assert cpp.TagFilter("040203", [1, 0, 2]).Pass(tag) == passes
+
+
+def test_a_box_of_zero_widths_passes_only_the_center():
+    cut = cpp.TagFilter("040203", [0, 0, 0])
+    assert cut.Pass(40203)
+    assert not cut.Pass(40204)
+
+
+def test_a_box_ignores_wildcard_axes():
+    cut = cpp.TagFilter("04--03", [1, 0, 0])
+    assert cut.Pass(39903)
+    assert not cut.Pass(39904)
+
+
+def test_a_box_rejects_a_tag_with_more_axes_than_the_center():
+    with raises("tag 1010203 has more axes than the center '010203'"):
+        cpp.TagFilter("010203", [1, 1, 1]).Pass(1010203)
+
+
+@pytest.mark.parametrize("widths, message", [
+    ([1, 1], "TagFilter: 3 axes, 2 widths"),
+    ([1, 1, 1, 1], "TagFilter: 3 axes, 4 widths"),
+    ([1, -1, 1], "TagFilter: width -1 of axis 1: must be >= 0"),
+])
+def test_a_box_needs_one_non_negative_width_per_axis(widths, message):
+    with raises(message):
+        cpp.TagFilter("010203", widths)
+
+
+def test_near_events_with_a_box_yields_the_events_inside_and_their_distance(tmp_path):
+    path = write_tags(tmp_path / "evtag.sample.root", [40203, 50205, 40303, 60203])
+    near = cpp.NearEvents(path, cpp.TagFilter("040203", [1, 0, 2]))
+    event = cpp.NearEvent()
+    entries = []
+    while near.Next(event):
+        entries.append((event.entry, event.distance2))
+    assert entries == [(0, 0), (1, 5)]
+
+
 @pytest.mark.parametrize("tag, center, distance2", [
     (10203, 10203, 0),
     (10203, 10303, 1),
