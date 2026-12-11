@@ -1,4 +1,3 @@
-import array
 import math
 import os
 import struct
@@ -86,13 +85,9 @@ def test_resolve_fields_sets_type_and_field_id_of_every_axis(tmp_path):
     file.Close()
 
 
-def test_tree_headers_shares_one_header_between_axes_on_the_same_branch(tmp_path):
-    path = sample_file(tmp_path)
-    config = sample_config(tmp_path, FOUR_AXES)
-    resolve(config, path)
-    file = ROOT.TFile.Open(path, "READ")
-    headers = cpp.TreeHeaders(cpp.FindTree(file, config.tree), config)
-    sim, sim_again, rec, rec_again = [address(headers.ByAxis()[k]) for k in range(4)]
+def test_input_file_shares_one_header_between_axes_on_the_same_branch(tmp_path):
+    file = cpp.InputFile(sample_file(tmp_path), sample_config(tmp_path, FOUR_AXES))
+    sim, sim_again, rec, rec_again = [address(file.Headers()[k]) for k in range(4)]
     assert sim != 0
     assert rec != 0
     assert sim == sim_again
@@ -100,25 +95,17 @@ def test_tree_headers_shares_one_header_between_axes_on_the_same_branch(tmp_path
     assert sim != rec
 
 
-def test_tree_branch_name_finds_dotted_and_plain_branches():
-    tree = ROOT.TTree("t", "t")
-    plain = array.array("i", [0])
-    dotted = array.array("i", [0])
-    tree.Branch("Plain", plain, "Plain/I")
-    tree.Branch("Dotted.", dotted, "Dotted/I")
-    assert cpp.TreeBranchName(tree, "Plain") == "Plain"
-    assert cpp.TreeBranchName(tree, "Dotted") == "Dotted."
-    with raises("branch Nope not in tree"):
-        cpp.TreeBranchName(tree, "Nope")
+def test_input_file_reads_only_the_branches_it_tags(tmp_path):
+    path = write_tree(tmp_path / "plain.analysistree.root", headers={"A": {"x": floats(0.5)}, "B": {"x": floats(0.5)}},
+                      suffix="")
+    file = cpp.InputFile(path, sample_config(tmp_path, "  - {name: x, branch: A, field: x, edges: [0, 1]}\n"))
+    assert file.Tree().GetBranchStatus("A")
+    assert not file.Tree().GetBranchStatus("B")
 
 
 def test_read_values_returns_every_field_type_per_event(tmp_path):
-    path = sample_file(tmp_path)
-    config = sample_config(tmp_path, FOUR_AXES)
-    resolve(config, path)
-    file = ROOT.TFile.Open(path, "READ")
-    tree = cpp.FindTree(file, config.tree)
-    headers = cpp.TreeHeaders(tree, config)
+    file = cpp.InputFile(sample_file(tmp_path), sample_config(tmp_path, FOUR_AXES))
+    tree = file.Tree()
     b = SAMPLE_HEADERS["SimEventHeader"]["b"][1]
     psi = SAMPLE_HEADERS["SimEventHeader"]["psi"][1]
     multiplicity = SAMPLE_HEADERS["RecEventHeader"]["M"][1]
@@ -126,7 +113,7 @@ def test_read_values_returns_every_field_type_per_event(tmp_path):
     assert tree.GetEntries() == len(b)
     for event in range(tree.GetEntries()):
         tree.GetEntry(event)
-        values = cpp.ReadValues(headers.ByAxis(), config)
+        values = cpp.ReadValues(file.Headers(), file.Resolved())
         if math.isnan(b[event]):
             assert math.isnan(values[0]), event
         else:
@@ -152,22 +139,11 @@ def test_resolve_fields_rejects_a_bad_axis(tmp_path, tags, messages):
         assert message in str(error.value)
 
 
-def test_tree_headers_rejects_a_branch_missing_from_the_tree(tmp_path):
-    path = sample_file(tmp_path)
-    config = sample_config(tmp_path, "  - {name: x, branch: Nope, field: b, edges: [0, 1]}\n")
-    file = ROOT.TFile.Open(path, "READ")
-    tree = cpp.FindTree(file, config.tree)
-    with raises("branch Nope not in tree"):
-        cpp.TreeHeaders(tree, config)
-
-
-def test_find_tree_rejects_a_missing_tree_and_an_empty_name(tmp_path):
-    file = ROOT.TFile.Open(sample_file(tmp_path), "READ")
-    assert cpp.FindTree(file, "rTree")
-    with raises("tree 'nope' not found"):
-        cpp.FindTree(file, "nope")
-    with raises("input.tree is required"):
-        cpp.FindTree(file, "")
+def test_input_file_rejects_a_configured_branch_missing_from_the_tree(tmp_path):
+    path = write_header_file(tmp_path / "other.analysistree.root", "Other", [0.5], [0])
+    config = sample_config(tmp_path, "  - {name: x, branch: Hdr, field: x, edges: [0, 1]}\n")
+    with raises("branch Hdr not in tree"):
+        cpp.InputFile(path, config)
 
 
 def test_read_file_list_rejects_a_missing_file(tmp_path):

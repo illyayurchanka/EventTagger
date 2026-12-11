@@ -64,14 +64,13 @@ Reading back: `ParseTag` / `Bins` / `DecodeBin` turn a tag into value intervals;
 ### `input/EventTagInput` — reading AnalysisTree files
 
 - `ReadFileList(path)` reads a file list, skipping blank lines and `#` comments.
-- `FindTree(file, name)` returns the named tree from a file or throws.
-- `TreeBranchName(tree, branch)` returns the branch's name in the tree, with or without the trailing dot.
 - `ResolveFields(cfg, conf)` looks up each axis's branch and field in the file's `Configuration`, stores their type and id, and rejects fractional edges on int/bool fields.
 - `CheckWholeEdges` (internal) throws, naming `tag 'x'.edges`, if an int or bool field has an edge that isn't a whole number.
 - `ReadField(header, axis)` reads one field value from an event header as a `double`.
 - `ReadValues(headers, cfg)` reads the values of all axes for the current event.
-- `TreeHeaders(tree, cfg)` connects one `EventHeader` per needed branch to a tree, enables only those branches, and gives the header of each axis (`ByAxis`); it owns the headers in a map keyed by branch name and releases them on destruction.
-- `EnableSubBranches` (internal) turns on every branch below a branch, so nested fields are read too.
+- `InputFile(path, cfg)` opens one AnalysisTree file, checks its `Configuration` and tree, resolves a copy of the config against it (`Resolved`), and connects one `EventHeader` per needed branch (`Headers`, one per axis); only those branches are read. The headers outlive the file, so the tree lets go of them first.
+- `FindBranch` (internal) finds a branch in the tree, with or without the trailing dot.
+- `Enable` (internal) turns on a branch and every branch below it, so nested fields are read and same-named sub-branches of other branches stay off.
 
 ### `codec/EventTagCodec` — values ⇄ tag
 

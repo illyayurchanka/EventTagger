@@ -113,6 +113,7 @@ Config ReadConfig(const std::string& path) {
 
     Config c;
     c.tree = As<std::string>(Need(in, "tree", "input"), "input.tree");
+    if (c.tree.empty()) Fail("input.tree", "no value");
     if (in["filelist"]) c.filelist = Home(As<std::string>(in["filelist"], "input.filelist"));
     if (const YAML::Node out = root["output"]) {
       OnlyKeys(out, "output", {"dir"});
