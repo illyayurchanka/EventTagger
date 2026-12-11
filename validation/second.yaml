@@ -1,7 +1,0 @@
-input:
-  tree: aTree
-output:
-  dir: out/second
-tags:
-  - {name: phiRP, branch: SimEventHeader, field: psi_RP, range: [0, 6.283185307179586], width: 0.20943951023931953}
-  - {name: nSTS,  branch: AnaEventHeader, field: M,      range: [150, 650], width: 25}

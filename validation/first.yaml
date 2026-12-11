@@ -1,6 +1,0 @@
-input:
-  tree: aTree
-output:
-  dir: out/first
-tags:
-  - {name: nSTS, branch: AnaEventHeader, field: M, range: [150, 650], width: 25}
