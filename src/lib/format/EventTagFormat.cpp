@@ -38,3 +38,13 @@ ULong64_t ParseTag(const Config& cfg, const std::string& text) {
   }
   return tag;
 }
+
+ULong64_t ParseTag(const std::string& text) {
+  const std::size_t max_digits = kMaxAxes * kDigitsPerAxis;
+  if (text.empty() || text.size() % kDigitsPerAxis != 0 || text.size() > max_digits)
+    throw std::runtime_error("tag '" + text + "': " + std::to_string(text.size()) + " digits, needs two per axis and " +
+                             std::to_string(kDigitsPerAxis) + " to " + std::to_string(max_digits) + " in all");
+  for (const char ch : text)
+    if (ch < '0' || ch > '9') throw std::runtime_error("tag '" + text + "': only digits allowed (two digits per axis)");
+  return std::stoull(text);
+}

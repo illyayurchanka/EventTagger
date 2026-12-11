@@ -70,15 +70,14 @@ def test_tag_file_path_is_the_input_run_name_with_evtag_root_inside_the_output_f
     assert cpp.TagFilePath(out_dir, in_path) == tag_file
 
 
-def test_the_tag_file_holds_one_tree_evtree_with_one_ulong64_branch_evtag(tmp_path):
+def test_the_tag_file_holds_an_empty_configuration_and_one_tree_evtree_with_one_ulong64_branch_evtag(tmp_path):
     sample = write_sample(tmp_path / "sample.analysistree.root")
     cpp.EncodeFile(sample, read_config(tmp_path, AXES), str(tmp_path))
     file = ROOT.TFile.Open(cpp.TagFilePath(str(tmp_path), sample), "READ")
     assert file and not file.IsZombie()
-    keys = list(file.GetListOfKeys())
-    assert len(keys) == 1
-    assert keys[0].GetClassName() == "TTree"
-    assert keys[0].GetName() == cpp.kTagTree
+    keys = {key.GetName(): key.GetClassName() for key in file.GetListOfKeys()}
+    assert keys == {"Configuration": "AnalysisTree::Configuration", cpp.kTagTree: "TTree"}
+    assert file.Get("Configuration").GetBranchConfigs().size() == 0
     tree = file.Get(cpp.kTagTree)
     assert tree
     assert tree.GetListOfBranches().GetEntries() == 1

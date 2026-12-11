@@ -1,28 +1,29 @@
 #ifndef EVENTTAGGER_EVENTTAGSELECTION_HPP
 #define EVENTTAGGER_EVENTTAGSELECTION_HPP
 
-#include <optional>
-#include <string>
-
 #include <RtypesCore.h>
+#include <TLeaf.h>
+#include <TTree.h>
 
 #include "EventTagTask.hpp"
 #include "filter/EventTagFilter.hpp"
-#include "reader/EventTagReader.hpp"
 
 class TagSelection {
  public:
-  TagSelection(TagFilter filter, std::string tag_dir);
+  explicit TagSelection(TagFilter filter);
   TagSelection(TagFilter filter, const EventTagTask& tagger);
 
   bool Pass();
 
  private:
   ULong64_t CurrentTag();
+  void FollowFile();
 
   TagFilter filter_;
   const EventTagTask* tagger_{nullptr};
-  std::optional<TagReader> reader_;
+  TTree* tags_{nullptr};
+  TLeaf* leaf_{nullptr};
+  Int_t tree_number_{-1};
 };
 
 #endif

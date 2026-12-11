@@ -27,14 +27,15 @@ def files_in(folder):
     return len(os.listdir(folder))
 
 
-def run_job(tasks, file_list, first=0, count=-1):
+def run_job(tasks, file_list, first=0, count=-1, trees=("rTree",)):
     manager = AT.TaskManager.GetInstance()
     manager.SetOwnsTasks(False)
     manager.ClearTasks()
     for task in tasks:
         manager.AddTask(task)
     try:
-        manager.Init([file_list], ["rTree"])
+        file_lists = [file_list] if isinstance(file_list, str) else list(file_list)
+        manager.Init(file_lists, list(trees))
         if first == 0:
             manager.Run(count)
         else:
@@ -243,36 +244,73 @@ def test_run_from_n_throws(tmp_path):
         run_job([task], write_file_list(tmp_path / "files.txt", [a, b]), 1, 3)
 
 
-def b_from_8_to_9(config):
-    return cpp.TagFilter(cpp.ReadConfig(config)).BinRange("b", 8, 9)
+NEAR_090302 = ("090302", 1.5)
 
 
-def test_a_tag_selection_on_tag_files_passes_the_events_whose_tags_pass_the_filter(tmp_path):
-    sample, files = one_sample_file(tmp_path)
-    config = tagger_config(tmp_path, "select_files", "")
-    (tmp_path / "out").mkdir()
-    cpp.EncodeFile(sample, cpp.ReadConfig(config), str(tmp_path / "out"))
-    selected = SelectedEvents(cpp.TagSelection(b_from_8_to_9(config), str(tmp_path / "out")))
-    run_job([selected], files)
-    assert selected.passed == [4, 5, 6]
+def encode_all(config, samples, out_dir):
+    out_dir.mkdir(exist_ok=True)
+    for sample in samples:
+        cpp.EncodeFile(sample, cpp.ReadConfig(config), str(out_dir))
+    return [cpp.TagFilePath(str(out_dir), sample) for sample in samples]
 
 
-def test_a_tag_selection_on_event_tag_task_passes_the_same_events_as_on_tag_files(tmp_path):
-    sample, files = one_sample_file(tmp_path)
-    config = tagger_config(tmp_path, "select_task", tmp_path / "out")
-    task = cpp.EventTagTask(config)
-    selected = SelectedEvents(cpp.TagSelection(b_from_8_to_9(config), task))
-    run_job([task, selected], files)
-    assert selected.passed == [4, 5, 6]
+def run_selected(tmp_path, samples, tag_files):
+    selected = SelectedEvents(cpp.TagSelection(cpp.TagFilter(*NEAR_090302)))
+    files = write_file_list(tmp_path / "files.txt", samples)
+    tags = write_file_list(tmp_path / "tags.txt", tag_files)
+    run_job([selected], [files, tags], trees=("rTree", cpp.kTagTree))
+    return selected.passed
 
 
-def test_a_tag_selection_on_tag_files_follows_the_chain_into_the_next_file(tmp_path):
+def test_a_tag_selection_passes_the_events_whose_friended_tags_pass_the_filter(tmp_path):
+    sample = write_sample(tmp_path / "sample.analysistree.root")
+    config = tagger_config(tmp_path, "select", "")
+    assert run_selected(tmp_path, [sample], encode_all(config, [sample], tmp_path / "out")) == [4, 5]
+
+
+def test_a_tag_selection_follows_the_chain_into_the_next_file(tmp_path):
     first = write_sample(tmp_path / "first.analysistree.root", 0, 5)
     second = write_sample(tmp_path / "second.analysistree.root", 5, 3)
     config = tagger_config(tmp_path, "select_two", "")
-    (tmp_path / "out").mkdir()
-    for sample in [first, second]:
-        cpp.EncodeFile(sample, cpp.ReadConfig(config), str(tmp_path / "out"))
-    selected = SelectedEvents(cpp.TagSelection(b_from_8_to_9(config), str(tmp_path / "out")))
-    run_job([selected], write_file_list(tmp_path / "files.txt", [first, second]))
-    assert selected.passed == [4, 5, 6]
+    tag_files = encode_all(config, [first, second], tmp_path / "out")
+    assert run_selected(tmp_path, [first, second], tag_files) == [4, 5]
+
+
+def test_a_tag_selection_reads_the_tag_files_event_tag_task_wrote(tmp_path):
+    sample, files = one_sample_file(tmp_path)
+    run_job([cpp.EventTagTask(tagger_config(tmp_path, "write", tmp_path / "out"))], files)
+    AT.TaskManager.GetInstance().ClearTasks()
+    assert run_selected(tmp_path, [sample], [cpp.TagFilePath(str(tmp_path / "out"), sample)]) == [4, 5]
+
+
+def test_a_tag_selection_on_event_tag_task_passes_the_same_events(tmp_path):
+    sample, files = one_sample_file(tmp_path)
+    task = cpp.EventTagTask(tagger_config(tmp_path, "select_task", tmp_path / "out"))
+    selected = SelectedEvents(cpp.TagSelection(cpp.TagFilter(*NEAR_090302), task))
+    run_job([task, selected], files)
+    assert selected.passed == [4, 5]
+
+
+def test_a_tag_selection_throws_when_the_tag_files_are_in_another_order(tmp_path):
+    first = write_sample(tmp_path / "first.analysistree.root", 0, 4)
+    second = write_sample(tmp_path / "second.analysistree.root", 4, 4)
+    config = tagger_config(tmp_path, "order", "")
+    first_tags, second_tags = encode_all(config, [first, second], tmp_path / "out")
+    with raises(f"{first} is read with the tag file {second_tags}"):
+        run_selected(tmp_path, [first, second], [second_tags, first_tags])
+
+
+def test_a_tag_selection_throws_when_a_tag_file_has_another_number_of_events(tmp_path):
+    sample = write_sample(tmp_path / "sample.analysistree.root")
+    (tmp_path / "shorter").mkdir()
+    shorter = write_sample(tmp_path / "shorter" / "sample.analysistree.root", 0, 5)
+    [tag_file] = encode_all(tagger_config(tmp_path, "short", ""), [shorter], tmp_path / "out")
+    with raises(f"{sample} has 8 events, its tag file {tag_file} has 5"):
+        run_selected(tmp_path, [sample], [tag_file])
+
+
+def test_a_tag_selection_without_the_friend_tree_says_how_to_add_it(tmp_path):
+    sample, files = one_sample_file(tmp_path)
+    selected = SelectedEvents(cpp.TagSelection(cpp.TagFilter(*NEAR_090302)))
+    with raises("no friend tree 'evTree'"):
+        run_job([selected], files)

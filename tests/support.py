@@ -20,7 +20,7 @@ assert ROOT.gSystem.Load(PATHS["lib"]) >= 0, PATHS["lib"]
 for header in ["config/EventTagConfig.hpp", "tag/EventTagLayout.hpp", "format/EventTagFormat.hpp",
                "codec/EventTagCodec.hpp", "input/EventTagInput.hpp", "output/EventTagOutput.hpp",
                "distance/EventTagDistance.hpp", "filter/EventTagFilter.hpp",
-               "reader/EventTagReader.hpp", "AnalysisTree/Configuration.hpp",
+               "AnalysisTree/Configuration.hpp",
                "AnalysisTree/EventHeader.hpp", "AnalysisTree/Detector.hpp"]:
     assert ROOT.gInterpreter.Declare(f'#include "{header}"'), header
 
