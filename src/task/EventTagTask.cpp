@@ -62,6 +62,7 @@ void EventTagTask::CloseFile() {
   TDirectory::TContext keep_dir;
   fFile->cd();
   fTree->Write();
+  WriteReadMe(*fFile, fCfg);
   fFile.reset();
   fTree = nullptr;
 }

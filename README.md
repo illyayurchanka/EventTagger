@@ -75,6 +75,41 @@ tags:
   - {name: STS_Mull, branch: RecEventHeader, field: M,      edges: [0, 50, 100, 200, 400, 1000]}
 ```
 
+### Tag layout
+
+The tag is packed in **decimal digits, not bits**: every entry of `tags:` takes 2 decimal digits (bin 00–99: 0 underflow, 1..N bins, N+1 overflow or NaN), and **the first entry is in the most significant digits (MSB-first), the last in the two lowest digits**. For `n` entries, entry `k` (counting from 0, top to bottom) is
+
+```
+bin_k = tag / 100^(n-1-k) % 100        (integer division)
+tag   = bin_0 * 100^(n-1) + ... + bin_(n-1)
+```
+
+For the config above (`n = 3`), the tag `040201`:
+
+```
+written with leading zeros    0 4   0 2   0 1
+                              ---   ---   ---
+field                         b     psi   STS_Mull     (tags[0], tags[1], tags[2])
+digits                        5-4   3-2   1-0          (digit 0 = units)
+bin                           4     2     1
+meaning                       6 <= b < 8,  1.5708 <= psi < 3.1416,  0 <= STS_Mull < 50
+stored ULong64_t              40201
+```
+
+Read one field with a division and a modulo, not a shift and a mask: `b = 40201 / 10000 % 100 = 4`, `psi = 40201 / 100 % 100 = 2`, `STS_Mull = 40201 % 100 = 1`. The binary form of the same tag, `1001110100001001`, has no field boundaries. In C++ use `BinOf(tag, n_axes, k)` or `Bins(tag, n_axes)` from `tag/EventTagLayout.hpp`; in a `TTree::Draw` cut, e.g. `evtag/100%100 == 2` selects `psi` bin 2. At most 9 entries fit into a `ULong64_t` this way.
+
+Every `<run>.evtag.root` also holds this rule and one line per entry of `tags:` as a `TMacro` named `ReadMe`, next to `evTree`:
+
+```
+$ root -l run.evtag.root
+root [1] ReadMe->Print()
+evtag: one ULong64_t per event, 2 decimal digits per axis, first axis in the most significant digits
+bin 0 = underflow, 1..N = bins, N+1 = overflow or NaN
+b: SimEventHeader.b from 0 to 16, 8 bins, edges 0 2 4 6 8 10 12 14 16, bin = evtag/10000%100
+psi: SimEventHeader.psi_RP from 0 to 6.2832, 4 bins, edges 0 1.5708 3.1416 4.7124 6.2832, bin = evtag/100%100
+STS_Mull: RecEventHeader.M from 0 to 1000, 5 bins, edges 0 50 100 200 400 1000, bin = evtag%100
+```
+
 ## Usage
 
 ### ROOT

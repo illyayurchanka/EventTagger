@@ -168,6 +168,16 @@ def read_branch(path, tree, branch):
     return values
 
 
+def read_readme(path):
+    file = ROOT.TFile.Open(str(path), "READ")
+    assert file and not file.IsZombie(), f"cannot open {path}"
+    readme = file.Get(cpp.kReadMe)
+    assert readme, f"no {cpp.kReadMe} in {path}"
+    lines = [str(line.GetName()) for line in readme.GetListOfLines()]
+    file.Close()
+    return lines
+
+
 def write_branch(path, tree, branch, leaf, values):
     file = ROOT.TFile.Open(str(path), "RECREATE")
     t = ROOT.TTree(tree, tree)
