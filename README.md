@@ -105,9 +105,11 @@ $ root -l run.evtag.root
 root [1] ReadMe->Print()
 evtag: one ULong64_t per event, 2 decimal digits per axis, first axis in the most significant digits
 bin 0 = underflow, 1..N = bins, N+1 = overflow or NaN
-b: SimEventHeader.b from 0 to 16, 8 bins, edges 0 2 4 6 8 10 12 14 16, bin = evtag/10000%100
-psi: SimEventHeader.psi_RP from 0 to 6.2832, 4 bins, edges 0 1.5708 3.1416 4.7124 6.2832, bin = evtag/100%100
-STS_Mull: RecEventHeader.M from 0 to 1000, 5 bins, edges 0 50 100 200 400 1000, bin = evtag%100
+
+axis      branch.field           from      to  bins  bin =            edges
+b         SimEventHeader.b          0      16     8  evtag/10000%100  0 2 4 6 8 10 12 14 16
+psi       SimEventHeader.psi_RP     0  6.2832     4  evtag/100%100    0 1.5708 3.1416 4.7124 6.2832
+STS_Mull  RecEventHeader.M          0    1000     5  evtag%100        0 50 100 200 400 1000
 ```
 
 ## Usage

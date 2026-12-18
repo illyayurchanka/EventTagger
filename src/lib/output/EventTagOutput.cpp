@@ -1,6 +1,10 @@
 #include "output/EventTagOutput.hpp"
 
+#include <algorithm>
+#include <array>
 #include <filesystem>
+#include <iomanip>
+#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -26,19 +30,33 @@ std::string TagFilePath(const std::string& out_dir, const std::string& in_path) 
 }
 
 std::vector<std::string> ReadMeLines(const Config& cfg) {
-  std::vector<std::string> lines = {
-      "evtag: one ULong64_t per event, 2 decimal digits per axis, first axis in the most significant digits",
-      "bin 0 = underflow, 1..N = bins, N+1 = overflow or NaN"};
+  using Row = std::array<std::string, 7>;
+  const std::array<bool, 7> right = {false, false, true, true, true, false, false};
+  std::vector<Row> rows = {{"axis", "branch.field", "from", "to", "bins", "bin =", "edges"}};
   const int n = static_cast<int>(cfg.axes.size());
   for (int k = 0; k < n; ++k) {
     const TagAxis& a = cfg.axes[k];
     std::string edges;
-    for (double e : a.edges) edges += " " + Show(e);
+    for (double e : a.edges) edges += (edges.empty() ? "" : " ") + Show(e);
     const ULong64_t divisor = Pow10(kDigitsPerAxis * (n - 1 - k));
-    const std::string bin = divisor == 1 ? "evtag%100" : "evtag/" + std::to_string(divisor) + "%100";
-    lines.push_back(a.name + ": " + a.branch + "." + a.field + " from " + Show(a.edges.front()) + " to " +
-                    Show(a.edges.back()) + ", " + std::to_string(a.edges.size() - 1) + " bins, edges" + edges +
-                    ", bin = " + bin);
+    rows.push_back({a.name, a.branch + "." + a.field, Show(a.edges.front()), Show(a.edges.back()),
+                    std::to_string(a.edges.size() - 1),
+                    divisor == 1 ? "evtag%100" : "evtag/" + std::to_string(divisor) + "%100", edges});
+  }
+
+  std::array<std::size_t, 7> width{};
+  for (const Row& row : rows)
+    for (std::size_t c = 0; c < row.size(); ++c) width[c] = std::max(width[c], row[c].size());
+
+  std::vector<std::string> lines = {
+      "evtag: one ULong64_t per event, 2 decimal digits per axis, first axis in the most significant digits",
+      "bin 0 = underflow, 1..N = bins, N+1 = overflow or NaN", ""};
+  for (const Row& row : rows) {
+    std::ostringstream line;
+    for (std::size_t c = 0; c + 1 < row.size(); ++c)
+      line << (right[c] ? std::right : std::left) << std::setw(static_cast<int>(width[c])) << row[c] << "  ";
+    line << row.back();
+    lines.push_back(line.str());
   }
   return lines;
 }

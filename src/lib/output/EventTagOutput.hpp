@@ -1,8 +1,9 @@
 /*
  * The tag file: for input <run>.analysistree.root, <output dir>/<run>.evtag.root holds tree evTree
  * (kTagTree) with branch evtag (kTagBranch), one tag per input event in the input's order, ready to friend,
- * and TMacro ReadMe (kReadMe): the tag layout and one line per TagAxis (branch.field, range, bins, edges, how to
- * cut out its bin), so root -l <run>.evtag.root and ReadMe->Print() explain the tags (ReadMeLines, WriteReadMe).
+ * and TMacro ReadMe (kReadMe): the tag layout and an aligned table, one row per TagAxis (branch.field, range,
+ * bins, how to cut out its bin, edges), so ReadMe->Print() in root -l <run>.evtag.root explains the tags
+ * (ReadMeLines, WriteReadMe).
  * EncodeFile runs the whole pipeline for one input (input/ to read values, codec/ to encode) and
  * returns the event count; RunName and TagFilePath give the file names that filter/ and the task use too.
  */

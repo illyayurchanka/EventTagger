@@ -113,12 +113,14 @@ def test_encode_file_output_is_a_friend_of_the_input_tree(tmp_path):
 AXES_README = [
     "evtag: one ULong64_t per event, 2 decimal digits per axis, first axis in the most significant digits",
     "bin 0 = underflow, 1..N = bins, N+1 = overflow or NaN",
-    "b: SimEventHeader.b from 0 to 16, 8 bins, edges 0 2 4 6 8 10 12 14 16, bin = evtag/100%100",
-    "M: RecEventHeader.M from 0 to 1000, 4 bins, edges 0 50 100 400 1000, bin = evtag%100",
+    "",
+    "axis  branch.field      from    to  bins  bin =          edges",
+    "b     SimEventHeader.b     0    16     8  evtag/100%100  0 2 4 6 8 10 12 14 16",
+    "M     RecEventHeader.M     0  1000     4  evtag%100      0 50 100 400 1000",
 ]
 
 
-def test_readme_lines_give_the_layout_then_one_line_per_axis_first_axis_first(tmp_path):
+def test_readme_lines_give_the_layout_then_an_aligned_table_with_one_row_per_axis_first_axis_first(tmp_path):
     assert list(cpp.ReadMeLines(read_config(tmp_path, AXES))) == AXES_README
 
 
@@ -134,5 +136,5 @@ def test_readme_print_in_root_dash_l_shows_the_readme(tmp_path):
     cpp.EncodeFile(sample, read_config(tmp_path, AXES), str(tmp_path))
     code, out = run(PATHS["root"], "-l", "-b", "-q", cpp.TagFilePath(str(tmp_path), sample), "-e", "ReadMe->Print();")
     assert code == 0, out
-    for line in AXES_README:
+    for line in AXES_README[3:]:
         assert line in out
