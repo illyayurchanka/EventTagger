@@ -173,7 +173,8 @@ def read_readme(path):
     assert file and not file.IsZombie(), f"cannot open {path}"
     readme = file.Get(cpp.kReadMe)
     assert readme, f"no {cpp.kReadMe} in {path}"
-    lines = [str(line.GetName()) for line in readme.GetListOfLines()]
+    stored = readme.GetListOfLines()
+    lines = [str(stored.At(i).GetName()) for i in range(stored.GetSize())]
     file.Close()
     return lines
 
