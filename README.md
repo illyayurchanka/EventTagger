@@ -98,6 +98,27 @@ stored ULong64_t              40201
 
 Read one field with a division and a modulo, not a shift and a mask: `b = 40201 / 10000 % 100 = 4`, `psi = 40201 / 100 % 100 = 2`, `STS_Mull = 40201 % 100 = 1`. The binary form of the same tag, `1001110100001001`, has no field boundaries. In C++ use `BinOf(tag, n_axes, k)` or `Bins(tag, n_axes)` from `tag/EventTagLayout.hpp`; in a `TTree::Draw` cut, e.g. `evtag/100%100 == 2` selects `psi` bin 2. At most 9 entries fit into a `ULong64_t` this way.
 
+#### Underflow and overflow
+
+The edges `e_0 < e_1 < ... < e_N` of an entry make `N` bins, each closed on the left and open on the right: bin `i` holds `e_(i-1) <= x < e_i`. Every event gets a bin, also when its value is outside the edges:
+
+| bin | holds |
+|---|---|
+| `0` (underflow) | `x < e_0` |
+| `1 .. N` | `e_(i-1) <= x < e_i` |
+| `N+1` (overflow) | `x >= e_N`, so the last edge itself too, and `NaN` |
+
+For the config above:
+
+```
+field      bins   underflow (bin 0)   overflow (bin N+1)
+b          8      b < 0               9: b >= 16 or NaN
+psi        4      psi < 0             5: psi >= 6.2832 or NaN
+STS_Mull   5      STS_Mull < 0        6: STS_Mull >= 1000 or NaN
+```
+
+No event is dropped for being out of range. To keep only values inside the edges, cut the two outer bins away, e.g. `evtag/10000%100 >= 1 && evtag/10000%100 <= 8` keeps `0 <= b < 16`.
+
 Every `<run>.evtag.root` also holds this rule and one line per entry of `tags:` as a `TMacro` named `ReadMe`, next to `evTree`:
 
 ```
