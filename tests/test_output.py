@@ -70,15 +70,13 @@ def test_tag_file_path_is_the_input_run_name_with_evtag_root_inside_the_output_f
     assert cpp.TagFilePath(out_dir, in_path) == tag_file
 
 
-def test_the_tag_file_holds_one_tree_evtree_with_one_ulong64_branch_evtag(tmp_path):
+def test_the_tag_file_holds_tree_evtree_with_one_ulong64_branch_evtag_and_tmacro_readme(tmp_path):
     sample = write_sample(tmp_path / "sample.analysistree.root")
     cpp.EncodeFile(sample, read_config(tmp_path, AXES), str(tmp_path))
     file = ROOT.TFile.Open(cpp.TagFilePath(str(tmp_path), sample), "READ")
     assert file and not file.IsZombie()
-    keys = list(file.GetListOfKeys())
-    assert len(keys) == 1
-    assert keys[0].GetClassName() == "TTree"
-    assert keys[0].GetName() == cpp.kTagTree
+    keys = {key.GetName(): key.GetClassName() for key in file.GetListOfKeys()}
+    assert keys == {cpp.kTagTree: "TTree", cpp.kReadMe: "TMacro"}
     tree = file.Get(cpp.kTagTree)
     assert tree
     assert tree.GetListOfBranches().GetEntries() == 1
@@ -110,3 +108,33 @@ def test_encode_file_output_is_a_friend_of_the_input_tree(tmp_path):
         b = getattr(event, "SimEventHeader.").GetField["float"](b_id)
         assert cpp.BinOf(event.evtag, config.axes.size(), 0) == b_axis.Bin(b)
     file.Close()
+
+
+AXES_README = [
+    "evtag: one ULong64_t per event, 2 decimal digits per axis, first axis in the most significant digits",
+    "bin 0 = underflow, 1..N = bins, N+1 = overflow or NaN",
+    "",
+    "axis  branch.field      from    to  bins  bin =          edges",
+    "b     SimEventHeader.b     0    16     8  evtag/100%100  0 2 4 6 8 10 12 14 16",
+    "M     RecEventHeader.M     0  1000     4  evtag%100      0 50 100 400 1000",
+]
+
+
+def test_readme_lines_give_the_layout_then_an_aligned_table_with_one_row_per_axis_first_axis_first(tmp_path):
+    assert list(cpp.ReadMeLines(read_config(tmp_path, AXES))) == AXES_README
+
+
+def test_the_readme_in_the_tag_file_holds_the_readme_lines(tmp_path):
+    sample = write_sample(tmp_path / "sample.analysistree.root")
+    cpp.EncodeFile(sample, read_config(tmp_path, AXES), str(tmp_path))
+    assert read_readme(cpp.TagFilePath(str(tmp_path), sample)) == AXES_README
+
+
+@needs_root
+def test_readme_print_in_root_dash_l_shows_the_readme(tmp_path):
+    sample = write_sample(tmp_path / "sample.analysistree.root")
+    cpp.EncodeFile(sample, read_config(tmp_path, AXES), str(tmp_path))
+    code, out = run(PATHS["root"], "-l", "-b", "-q", cpp.TagFilePath(str(tmp_path), sample), "-e", "ReadMe->Print();")
+    assert code == 0, out
+    for line in AXES_README[3:]:
+        assert line in out

@@ -75,6 +75,64 @@ tags:
   - {name: STS_Mull, branch: RecEventHeader, field: M,      edges: [0, 50, 100, 200, 400, 1000]}
 ```
 
+### Tag layout
+
+The tag is packed in **decimal digits, not bits**: every entry of `tags:` takes 2 decimal digits (bin 00–99: 0 underflow, 1..N bins, N+1 overflow or NaN), and **the first entry is in the most significant digits (MSB-first), the last in the two lowest digits**. For `n` entries, entry `k` (counting from 0, top to bottom) is
+
+```
+bin_k = tag / 100^(n-1-k) % 100        (integer division)
+tag   = bin_0 * 100^(n-1) + ... + bin_(n-1)
+```
+
+For the config above (`n = 3`), the tag `040201`:
+
+```
+written with leading zeros    0 4   0 2   0 1
+                              ---   ---   ---
+field                         b     psi   STS_Mull     (tags[0], tags[1], tags[2])
+digits                        5-4   3-2   1-0          (digit 0 = units)
+bin                           4     2     1
+meaning                       6 <= b < 8,  1.5708 <= psi < 3.1416,  0 <= STS_Mull < 50
+stored ULong64_t              40201
+```
+
+Read one field with a division and a modulo, not a shift and a mask: `b = 40201 / 10000 % 100 = 4`, `psi = 40201 / 100 % 100 = 2`, `STS_Mull = 40201 % 100 = 1`. The binary form of the same tag, `1001110100001001`, has no field boundaries. In C++ use `BinOf(tag, n_axes, k)` or `Bins(tag, n_axes)` from `tag/EventTagLayout.hpp`; in a `TTree::Draw` cut, e.g. `evtag/100%100 == 2` selects `psi` bin 2. At most 9 entries fit into a `ULong64_t` this way.
+
+#### Underflow and overflow
+
+The edges `e_0 < e_1 < ... < e_N` of an entry make `N` bins, each closed on the left and open on the right: bin `i` holds `e_(i-1) <= x < e_i`. Every event gets a bin, also when its value is outside the edges:
+
+| bin | holds |
+|---|---|
+| `0` (underflow) | `x < e_0` |
+| `1 .. N` | `e_(i-1) <= x < e_i` |
+| `N+1` (overflow) | `x >= e_N`, so the last edge itself too, and `NaN` |
+
+For the config above:
+
+```
+field      bins   underflow (bin 0)   overflow (bin N+1)
+b          8      b < 0               9: b >= 16 or NaN
+psi        4      psi < 0             5: psi >= 6.2832 or NaN
+STS_Mull   5      STS_Mull < 0        6: STS_Mull >= 1000 or NaN
+```
+
+No event is dropped for being out of range. To keep only values inside the edges, cut the two outer bins away, e.g. `evtag/10000%100 >= 1 && evtag/10000%100 <= 8` keeps `0 <= b < 16`.
+
+Every `<run>.evtag.root` also holds this rule and one line per entry of `tags:` as a `TMacro` named `ReadMe`, next to `evTree`:
+
+```
+$ root -l run.evtag.root
+root [1] ReadMe->Print()
+evtag: one ULong64_t per event, 2 decimal digits per axis, first axis in the most significant digits
+bin 0 = underflow, 1..N = bins, N+1 = overflow or NaN
+
+axis      branch.field           from      to  bins  bin =            edges
+b         SimEventHeader.b          0      16     8  evtag/10000%100  0 2 4 6 8 10 12 14 16
+psi       SimEventHeader.psi_RP     0  6.2832     4  evtag/100%100    0 1.5708 3.1416 4.7124 6.2832
+STS_Mull  RecEventHeader.M          0    1000     5  evtag%100        0 50 100 200 400 1000
+```
+
 ## Usage
 
 ### ROOT

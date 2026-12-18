@@ -113,6 +113,13 @@ def test_event_tag_task_alone_writes_the_hand_computed_tags(tmp_path):
     assert task.GetTag() == SAMPLE_TAGS[-1]
 
 
+def test_event_tag_task_writes_the_readme_lines_into_each_tag_file(tmp_path):
+    sample, files = one_sample_file(tmp_path)
+    task = cpp.EventTagTask(tagger_config(tmp_path, "readme", tmp_path / "out"))
+    run_job([task], files)
+    assert read_readme(cpp.TagFilePath(str(tmp_path / "out"), sample)) == list(cpp.ReadMeLines(task.GetConfig()))
+
+
 def test_a_consumer_after_event_tag_task_sees_the_current_tag_and_sim_particles(tmp_path):
     sample, files = one_sample_file(tmp_path)
     task = cpp.EventTagTask(tagger_config(tmp_path, "after", tmp_path / "out"))
