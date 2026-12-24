@@ -245,7 +245,7 @@ for (NearEvent e; near.Next(e);) std::cout << e.entry << " " << e.tag << " " << 
 
 One bin means something different on each axis, so a distance cut divides the bin difference on each axis by the axis's norm: distance² = Σ ((bin − center) / norm)². A larger norm makes an axis count less.
 
-The norm comes from the tag files, where it is stored from the config when they are encoded. `NearEvents` and `TagSelection` read it by themselves, so there is nothing to pass. Tag files from before norms existed count as all ones. To use other numbers, give them to the filter, one per axis in config order; they win over the tag file:
+The norm comes from the tag files, where it is stored from the config when they are encoded. `NearEvents` and `TagSelection` read it by themselves, so there is nothing to pass. To use other numbers, give them to the filter, one per axis in config order; they win over the tag file:
 
 ```cpp
 const TagFilter own_norm("040203", 1., {2, 1, 1});

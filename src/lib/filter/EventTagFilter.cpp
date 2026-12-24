@@ -94,7 +94,7 @@ TagFilter::TagFilter(ULong64_t center, std::size_t n_axes, double max_distance, 
 }
 
 void TagFilter::SetDefaultNorm(const std::vector<double>& norm) {
-  if (!own_norm_) SetNorm(norm.empty() ? std::vector<double>(n_axes_, 1.) : norm);
+  if (!own_norm_) SetNorm(norm);
 }
 
 void TagFilter::SetNorm(const std::vector<double>& norm) {

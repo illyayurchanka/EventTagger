@@ -1,7 +1,7 @@
 /*
  * Selecting events near a tag: the distance between two tags is the Euclidean distance between their
  * bin indices, each axis divided by its norm (a larger norm makes an axis count less).
- * A norm given to the constructor always holds. Otherwise SetDefaultNorm sets it (all ones until then, or if empty):
+ * A norm given to the constructor always holds. Otherwise SetDefaultNorm sets it (all ones until then):
  * NearEvents and the task's TagSelection pass it the norm of the tag file they read.
  * TagFilter holds one cut, a center tag and a maximum distance; Distance2(tag) gives the squared distance
  * and Pass(tag) applies the cut without allocating, as the task's TagSelection does per event.

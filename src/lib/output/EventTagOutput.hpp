@@ -5,7 +5,7 @@
  * bins, how to cut out its bin, edges), then the norm of every axis, so ReadMe->Print()
  * in root -l <run>.evtag.root explains the tags (ReadMeLines, WriteReadMe).
  * The norms are also stored as the std::vector<double> norm (kNorm), one per axis in config order, which the
- * filter reads by default (Norms, WriteNorms, ReadNorms: empty for a tag file without norms).
+ * filter reads by default (Norms, WriteNorms, ReadNorms).
  * EncodeFile runs the whole pipeline for one input (input/ to read values, codec/ to encode) and
  * returns the event count; RunName and TagFilePath give the file names that filter/ and the task use too.
  */

@@ -340,11 +340,3 @@ def test_near_events_throws_when_the_tag_file_has_another_number_of_axes(tmp_pat
     cpp.EncodeFile(sample, read_config(tmp_path, NORMED_AXES), str(tmp_path))
     with raises("TagFilter: 3 axes, 2 norms"):
         cpp.NearEvents(cpp.TagFilePath(str(tmp_path), sample), cpp.TagFilter("000202", 1.))
-
-
-def test_an_empty_default_norm_puts_every_axis_back_to_one():
-    cut = cpp.TagFilter("0202", 1.)
-    cut.SetDefaultNorm([2., 1.])
-    assert cut.Distance2(402) == 1.
-    cut.SetDefaultNorm(cpp.std.vector["double"]())
-    assert cut.Distance2(402) == 4.

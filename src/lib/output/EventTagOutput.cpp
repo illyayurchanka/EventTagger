@@ -86,7 +86,9 @@ void WriteNorms(TDirectory& dir, const Config& cfg) {
 
 std::vector<double> ReadNorms(TDirectory& tag_file) {
   const std::unique_ptr<std::vector<double>> norms(tag_file.Get<std::vector<double>>(kNorm));
-  return norms ? *norms : std::vector<double>{};
+  if (!norms)
+    throw std::runtime_error("no " + std::string(kNorm) + " in " + tag_file.GetName() + ", encode it again");
+  return *norms;
 }
 
 Long64_t EncodeFile(const std::string& in_path, const Config& cfg, const std::string& out_dir) {

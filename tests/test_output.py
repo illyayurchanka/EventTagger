@@ -160,8 +160,10 @@ def test_norms_do_not_change_the_tags(tmp_path):
     assert tags[0] == tags[1]
 
 
-def test_a_tag_file_without_norms_gives_an_empty_list(tmp_path):
-    assert read_norms(write_tags(tmp_path / "old.evtag.root", [101])) == []
+def test_read_norms_throws_on_a_file_without_norms(tmp_path):
+    path = write_branch(tmp_path / "bare.evtag.root", cpp.kTagTree, cpp.kTagBranch, "Q", [101])
+    with raises(f"no norm in {path}, encode it again"):
+        read_norms(path)
 
 
 @needs_root

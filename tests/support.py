@@ -192,8 +192,12 @@ def write_branch(path, tree, branch, leaf, values):
     return str(path)
 
 
-def write_tags(path, tags):
-    return write_branch(path, cpp.kTagTree, cpp.kTagBranch, "Q", tags)
+def write_tags(path, tags, norms=(1., 1., 1.)):
+    write_branch(path, cpp.kTagTree, cpp.kTagBranch, "Q", tags)
+    file = ROOT.TFile.Open(str(path), "UPDATE")
+    file.WriteObject(cpp.std.vector["double"](norms), cpp.kNorm)
+    file.Close()
+    return str(path)
 
 
 def read_tags(path):
