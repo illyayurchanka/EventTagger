@@ -1,7 +1,8 @@
 /*
  * Selecting events near a tag: the distance between two tags is the Euclidean distance between their
- * bin indices. TagFilter holds one cut, a center tag and a maximum distance; Distance2(tag) gives the
- * squared distance and Pass(tag) applies the cut without allocating, as the task's TagSelection does per event.
+ * bin indices, each axis divided by its norm (1 unless given; a larger norm makes an axis count less).
+ * TagFilter holds one cut, a center tag and a maximum distance; Distance2(tag) gives the squared distance
+ * and Pass(tag) applies the cut without allocating, as the task's TagSelection does per event.
  * A center given as text may write "--" for an axis ("04--03"): that axis takes any bin and adds nothing to the distance.
  * Given one width per axis instead of a distance, the cut is a box: every axis k within widths[k] bins of the center.
  * NearEvents walks one tag file from output/ and yields the entries that pass, with their squared distance.
@@ -24,12 +25,13 @@
 class TagFilter {
  public:
   TagFilter(const std::string& center, double max_distance);
+  TagFilter(const std::string& center, double max_distance, const std::vector<double>& norm);
   TagFilter(const std::string& center, const std::vector<int>& widths);
   TagFilter(ULong64_t center, std::size_t n_axes, double max_distance);
+  TagFilter(ULong64_t center, std::size_t n_axes, double max_distance, const std::vector<double>& norm);
 
-  int Distance2(ULong64_t tag) const;
+  double Distance2(ULong64_t tag) const;
   bool Pass(ULong64_t tag) const;
-  int MaxDistance2() const { return max_distance2_; }
 
  private:
   void CheckAxesOf(ULong64_t tag) const;
@@ -39,16 +41,17 @@ class TagFilter {
   std::size_t n_axes_{0};
   std::array<int, kMaxAxes> center_bins_{};
   std::array<bool, kMaxAxes> any_bin_{};
+  std::array<double, kMaxAxes> norm_{};
   std::array<int, kMaxAxes> widths_{};
   bool box_{false};
-  int max_distance2_{0};
+  double max_distance2_{0};
   ULong64_t first_tag_with_more_axes_{0};
 };
 
 struct NearEvent {
   Long64_t entry{0};
   ULong64_t tag{0};
-  int distance2{0};
+  double distance2{0};
 };
 
 class NearEvents {

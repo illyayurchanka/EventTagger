@@ -212,10 +212,25 @@ box.Pass(50205);                         // true: every axis within its width
 ```
 
 - **Distance:** `Pass(tag)` is true when `tag` is at most the distance from the center.
+- **Norm:** a distance cut can weigh the axes, see below. Without a norm every axis counts as 1.
 - **Any bin:** write `--` for an axis in the center. That axis is not cut on and adds nothing to the distance. It works with both the distance and the box.
 - **Box:** give one width per axis instead of a distance. Every axis must be within its width of the center, |bin − center| ≤ width. The widths need exactly one entry per axis, `--` axes included (their width is ignored), and none may be negative. Widths are symmetric around the center, so a window with no middle bin, like 3..6, needs a cut of your own with `BinOf` (`tag/EventTagLayout.hpp`).
 
 `Pass` throws for a tag with more axes than the center. `Distance2(tag)` gives the squared distance to the center over the axes that are cut on, for every kind of cut.
+
+#### Normalised distance
+
+One bin means something different on each axis. To weigh the axes, give a distance cut one norm per axis, in config order: either the norms stored in a tag file, or your own numbers.
+
+```cpp
+const TagFilter from_file("040203", 1., ReadNorms("evtag_out/00001.evtag.root"));   // output/EventTagOutput.hpp
+
+const TagFilter by_hand("040203", 1., {2, 1, 1});
+by_hand.Pass(60203);                     // true: two bins away on axis 0, distance 2 / 2 = 1
+by_hand.Pass(40403);                     // false: two bins away on axis 1, distance 2
+```
+
+The bin difference on each axis is divided by the axis's norm: distance² = Σ ((bin − center) / norm)². A larger norm makes an axis count less. The norm needs exactly one value per axis, `--` axes included (their norm is ignored), and each must be a finite number above 0. `Distance2` and `NearEvents` then give the normalised squared distance. The box takes no norm: its widths are always in bins.
 
 To list the passing events of one tag file, `NearEvents` walks it and yields each entry that passes with its tag and squared distance:
 

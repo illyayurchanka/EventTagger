@@ -94,10 +94,10 @@ Reading back: `ParseTag` / `Bins` / `DecodeBin` turn a tag into value intervals;
 
 ### `filter/EventTagFilter` — tags near a tag
 
-- `TagFilter(center, max_distance)` holds one cut without a config, the center given as text; `TagFilter(center, n_axes, max_distance)` takes it as a number, e.g. from `ParseTag(cfg, text)`. Both reject a negative or non-finite distance, printing the number as the config reader does.
-- The constructor splits the center into its bins and turns the distance into an integer limit on the squared distance, so each call is integer arithmetic only and never allocates.
-- `Distance2(tag)` returns the squared Euclidean distance to the center in bin indices; `Pass(tag)` is true when it is at most `max_distance²`. Both throw for a tag with more axes than the center.
-- `NearEvent` holds one found event: entry number, tag and squared distance.
+- `TagFilter(center, max_distance)` holds one cut without a config, the center given as text; `TagFilter(center, n_axes, max_distance)` takes it as a number, e.g. from `ParseTag(cfg, text)`. Both reject a negative or non-finite distance, printing the number as the config reader does, and both take an optional last argument `norm`, one finite value > 0 per axis (all ones when left out).
+- The constructor splits the center into its bins and squares the distance, so each call only sums over the axes and never allocates.
+- `Distance2(tag)` returns the squared Euclidean distance to the center in bin indices, each axis's difference divided by its norm; `Pass(tag)` is true when it is at most `max_distance²`. Both throw for a tag with more axes than the center.
+- `NearEvent` holds one found event: entry number, tag and squared distance (a `double`, fractional with a norm).
 - `NearEvents(tag_file, filter)` walks a tag file; each `Next(event)` fills the next event that passes the filter, in file order, and returns false at the end. Nothing is collected, so a scan doesn't allocate per event.
 
 ## Task (`src/task/EventTagTask`)

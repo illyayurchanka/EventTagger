@@ -1,6 +1,5 @@
 #include "filter/EventTagFilter.hpp"
 
-#include <algorithm>
 #include <cmath>
 #include <cstdlib>
 #include <stdexcept>
@@ -10,12 +9,11 @@
 
 namespace {
 constexpr char kAnyBin[] = "--";
-constexpr int kMaxDistance2 = kMaxAxes * static_cast<int>((kAxisBase - 1) * (kAxisBase - 1));
 
-int SquaredLimit(double max_distance) {
+double SquaredLimit(double max_distance) {
   if (!std::isfinite(max_distance) || max_distance < 0)
     throw std::runtime_error("distance " + Show(max_distance) + ": must be a number >= 0");
-  return static_cast<int>(std::min(std::floor(max_distance * max_distance), static_cast<double>(kMaxDistance2)));
+  return max_distance * max_distance;
 }
 
 std::size_t CheckAxes(std::size_t n_axes) {
@@ -57,7 +55,10 @@ std::string PaddedTag(ULong64_t tag, std::size_t n_axes) {
 }
 
 TagFilter::TagFilter(const std::string& center, double max_distance)
-    : TagFilter(ParseCenter(center), center.size() / kDigitsPerAxis, max_distance) {
+    : TagFilter(center, max_distance, std::vector<double>(center.size() / kDigitsPerAxis, 1.)) {}
+
+TagFilter::TagFilter(const std::string& center, double max_distance, const std::vector<double>& norm)
+    : TagFilter(ParseCenter(center), center.size() / kDigitsPerAxis, max_distance, norm) {
   center_text_ = center;
   for (std::size_t k = 0; k < n_axes_; ++k) any_bin_[k] = IsAnyBin(center, k);
 }
@@ -76,11 +77,23 @@ TagFilter::TagFilter(const std::string& center, const std::vector<int>& widths) 
 }
 
 TagFilter::TagFilter(ULong64_t center, std::size_t n_axes, double max_distance)
+    : TagFilter(center, n_axes, max_distance, std::vector<double>(CheckAxes(n_axes), 1.)) {}
+
+TagFilter::TagFilter(ULong64_t center, std::size_t n_axes, double max_distance, const std::vector<double>& norm)
     : n_axes_(CheckAxes(n_axes)),
       center_bins_(Bins(center, n_axes)),
       max_distance2_(SquaredLimit(max_distance)),
       first_tag_with_more_axes_(Pow10(static_cast<int>(n_axes) * kDigitsPerAxis)) {
   center_text_ = PaddedTag(center, n_axes_);
+  if (norm.size() != n_axes_)
+    throw std::runtime_error("TagFilter: " + std::to_string(n_axes_) + " axes, " + std::to_string(norm.size()) +
+                             " norms");
+  for (std::size_t k = 0; k < n_axes_; ++k) {
+    if (!std::isfinite(norm[k]) || norm[k] <= 0)
+      throw std::runtime_error("TagFilter: norm " + Show(norm[k]) + " of axis " + std::to_string(k) +
+                               ": must be a number > 0");
+    norm_[k] = norm[k];
+  }
 }
 
 void TagFilter::CheckAxesOf(ULong64_t tag) const {
@@ -88,12 +101,12 @@ void TagFilter::CheckAxesOf(ULong64_t tag) const {
     throw std::runtime_error("tag " + std::to_string(tag) + " has more axes than the center '" + center_text_ + "'");
 }
 
-int TagFilter::Distance2(ULong64_t tag) const {
+double TagFilter::Distance2(ULong64_t tag) const {
   CheckAxesOf(tag);
-  int sum = 0;
+  double sum = 0;
   for (std::size_t k = n_axes_; k-- > 0; tag /= kAxisBase) {
     if (any_bin_[k]) continue;
-    const int d = static_cast<int>(tag % kAxisBase) - center_bins_[k];
+    const double d = (static_cast<int>(tag % kAxisBase) - center_bins_[k]) / norm_[k];
     sum += d * d;
   }
   return sum;
