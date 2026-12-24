@@ -308,3 +308,26 @@ def test_near_events_reports_a_file_without_the_tag_tree(tmp_path):
     sample = write_sample(tmp_path / "input.root")
     with raises("no tree 'evTree'"):
         near_events(sample, 10203, 1.)
+
+
+def test_norms_from_the_config_reach_the_filter_through_the_tag_file(tmp_path):
+    sample = write_sample(tmp_path / "sample.analysistree.root")
+    config = read_config(tmp_path, """
+input: {tree: rTree}
+tags:
+  - {name: b, branch: SimEventHeader, field: b, range: [0, 16], bins: 8, norm: 2}
+  - {name: M, branch: RecEventHeader, field: M, edges: [0, 50, 100, 400, 1000]}
+""")
+    cpp.EncodeFile(sample, config, str(tmp_path))
+    path = cpp.TagFilePath(str(tmp_path), sample)
+
+    def entries(cut):
+        near = cpp.NearEvents(path, cut)
+        event = cpp.NearEvent()
+        found = []
+        while near.Next(event):
+            found.append((event.tag, event.distance2))
+        return found
+
+    assert entries(cpp.TagFilter("0202", 0.5)) == [(202, 0.)]
+    assert entries(cpp.TagFilter("0202", 0.5, cpp.ReadNorms(path))) == [(102, 0.25), (202, 0.)]

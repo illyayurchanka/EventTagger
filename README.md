@@ -234,6 +234,13 @@ box.Pass(50205);                         // true: every axis within its width
 
 `Pass` throws for a tag with more axes than the center. `Distance2(tag)` gives the squared distance to the center over the axes that are cut on, for every kind of cut.
 
+To list the passing events of one tag file, `NearEvents` walks it and yields each entry that passes with its tag and squared distance:
+
+```cpp
+NearEvents near("evtag_out/00001.evtag.root", TagFilter("04--03", {1, 0, 0}));
+for (NearEvent e; near.Next(e);) std::cout << e.entry << " " << e.tag << " " << e.distance2 << "\n";
+```
+
 #### Normalised distance
 
 One bin means something different on each axis. To weigh the axes, give a distance cut one norm per axis, in config order: either the norms stored in a tag file, or your own numbers.
@@ -247,13 +254,6 @@ by_hand.Pass(40403);                     // false: two bins away on axis 1, dist
 ```
 
 The bin difference on each axis is divided by the axis's norm: distance² = Σ ((bin − center) / norm)². A larger norm makes an axis count less. The norm needs exactly one value per axis, `--` axes included (their norm is ignored), and each must be a finite number above 0. `Distance2` and `NearEvents` then give the normalised squared distance. The box takes no norm: its widths are always in bins.
-
-To list the passing events of one tag file, `NearEvents` walks it and yields each entry that passes with its tag and squared distance:
-
-```cpp
-NearEvents near("evtag_out/00001.evtag.root", TagFilter("04--03", {1, 0, 0}));
-for (NearEvent e; near.Next(e);) std::cout << e.entry << " " << e.tag << " " << e.distance2 << "\n";
-```
 
 ### AT::Task
 
