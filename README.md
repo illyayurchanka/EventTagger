@@ -75,6 +75,18 @@ tags:
   - {name: STS_Mull, branch: RecEventHeader, field: M,      edges: [0, 50, 100, 200, 400, 1000]}
 ```
 
+Each entry of `tags:` gives its bins in one of three ways:
+
+| Keys | Example | Bins |
+|---|---|---|
+| `edges` | `edges: [0, 50, 100, 400]` | as written |
+| `range` + `width` | `range: [0, 16], width: 2` | 2 wide each; the width must divide the range evenly |
+| `range` + `n_bins` | `range: [0, 16], n_bins: 8` | 8 equal ones |
+
+At most 98 bins fit in one entry.
+
+`norm` is an optional number > 0 per entry, 1 by default, e.g. `norm: 2`. The filter divides the entry's bin difference by it, so a larger norm makes the axis count less in the distance. It changes neither the bins nor the tags, but it is stored in the tag files, where the filter finds it: after changing it, encode again.
+
 ### Tag layout
 
 The tag is packed in **decimal digits, not bits**: every entry of `tags:` takes 2 decimal digits (bin 00–99: 0 underflow, 1..N bins, N+1 overflow or NaN), and **the first entry is in the most significant digits (MSB-first), the last in the two lowest digits**. For `n` entries, entry `k` (counting from 0, top to bottom) is
@@ -119,7 +131,7 @@ STS_Mull   5      STS_Mull < 0        6: STS_Mull >= 1000 or NaN
 
 No event is dropped for being out of range. To keep only values inside the edges, cut the two outer bins away, e.g. `evtag/10000%100 >= 1 && evtag/10000%100 <= 8` keeps `0 <= b < 16`.
 
-Every `<run>.evtag.root` also holds this rule and one line per entry of `tags:` as a `TMacro` named `ReadMe`, next to `evTree`:
+Every `<run>.evtag.root` also holds this rule and one line per entry of `tags:`, and the norms, as a `TMacro` named `ReadMe`, next to `evTree`:
 
 ```
 $ root -l run.evtag.root
@@ -131,7 +143,11 @@ axis      branch.field           from      to  bins  bin =            edges
 b         SimEventHeader.b          0      16     8  evtag/10000%100  0 2 4 6 8 10 12 14 16
 psi       SimEventHeader.psi_RP     0  6.2832     4  evtag/100%100    0 1.5708 3.1416 4.7124 6.2832
 STS_Mull  RecEventHeader.M          0    1000     5  evtag%100        0 50 100 200 400 1000
+
+norm per axis: 1 1 1
 ```
+
+The norms are also stored as numbers, in the `std::vector<double>` named `norm`. The filter reads that one, not the text.
 
 ## Usage
 
@@ -212,6 +228,7 @@ box.Pass(50205);                         // true: every axis within its width
 ```
 
 - **Distance:** `Pass(tag)` is true when `tag` is at most the distance from the center.
+- **Norm:** a distance cut can weigh the axes, see [Normalised distance](#normalised-distance).
 - **Any bin:** write `--` for an axis in the center. That axis is not cut on and adds nothing to the distance. It works with both the distance and the box.
 - **Box:** give one width per axis instead of a distance. Every axis must be within its width of the center, |bin − center| ≤ width. The widths need exactly one entry per axis, `--` axes included (their width is ignored), and none may be negative. Widths are symmetric around the center, so a window with no middle bin, like 3..6, needs a cut of your own with `BinOf` (`tag/EventTagLayout.hpp`).
 
@@ -223,6 +240,20 @@ To list the passing events of one tag file, `NearEvents` walks it and yields eac
 NearEvents near("evtag_out/00001.evtag.root", TagFilter("04--03", {1, 0, 0}));
 for (NearEvent e; near.Next(e);) std::cout << e.entry << " " << e.tag << " " << e.distance2 << "\n";
 ```
+
+#### Normalised distance
+
+One bin means something different on each axis, so a distance cut divides the bin difference on each axis by the axis's norm: distance² = Σ ((bin − center) / norm)². A larger norm makes an axis count less.
+
+The norm comes from the tag files, where it is stored from the config when they are encoded. `NearEvents` and `TagSelection` read it by themselves, so there is nothing to pass. To use other numbers, give them to the filter, one per axis in config order; they win over the tag file:
+
+```cpp
+const TagFilter own_norm("040203", 1., {2, 1, 1});
+own_norm.Pass(60203);                    // true: two bins away on axis 0, distance 2 / 2 = 1
+own_norm.Pass(40403);                    // false: two bins away on axis 1, distance 2
+```
+
+The norm needs exactly one value per axis, `--` axes included (their norm is ignored), and each must be a finite number above 0. `Distance2` and `NearEvents` give the normalised squared distance. The box takes no norm: its widths are always in bins. Encode all files you read together with the same config, or the same cut means something different in each.
 
 ### AT::Task
 
@@ -277,7 +308,7 @@ man->AddTask(new MyTask(TagSelection(TagFilter("04----", {0, 0, 0}))));    // ax
 man->AddTask(new MyTask(TagSelection(TagFilter("----03", {0, 0, 2}))));    // axis 2 in 1..5, the rest free
 ```
 
-A task that already has the tag, from `tagger->GetTag()` or its own reading, can call the filter directly: `if (cut.Pass(tag))`.
+A task that already has the tag, from `tagger->GetTag()` or its own reading, can call the filter directly: `if (cut.Pass(tag))`. Such a filter reads no tag file, so its norm is all ones unless you give it one; `TagSelection` takes care of that for you.
 
 The `TaskManager` still reads every event; `Pass()` only lets `Exec()` skip the ones that fail.
 

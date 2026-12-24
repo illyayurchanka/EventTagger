@@ -6,7 +6,7 @@ The config lists up to 9 event-header fields (axes), each with bin edges. For ev
 
 **Tag format.** Two decimal digits per axis, first axis in the most significant digits: bins 7, 4, 1 give `70401`, written as text `070401`. For an axis with N bins (N+1 edges `e0..eN`), index 0 is underflow (`value < e0`), `1..N` are the bins (`e(i-1) ≤ value < e(i)`), and N+1 is overflow (`value ≥ eN`, and NaN). At most 98 bins per axis (so N+1 fits in two digits) and 9 axes (18 digits fit in a `ULong64_t`).
 
-**Tag file.** For input `<run>.analysistree.root`, `<output.dir>/<run>.evtag.root` holds one tree `evTree` with one branch `evtag` (`ULong64_t`) and one entry per input event, in the input's order.
+**Tag file.** For input `<run>.analysistree.root`, `<output.dir>/<run>.evtag.root` holds one tree `evTree` with one branch `evtag` (`ULong64_t`) and one entry per input event, in the input's order. Next to it, the `TMacro` `ReadMe` explains the tag layout, lists the axes and their norms, and the `std::vector<double>` `norm` holds the norms for the filter.
 
 ## Data flow
 
@@ -46,7 +46,7 @@ Reading back: `ParseTag` / `Bins` / `DecodeBin` turn a tag into value intervals;
 
 ### `config/EventTagConfig` — the YAML config
 
-- `TagAxis` holds one axis: name, branch, field, edges, and the field's type and id once resolved.
+- `TagAxis` holds one axis: name, branch, field, edges, norm (what the filter divides the axis's bin difference by; 1 by default), and the field's type and id once resolved.
 - `TagAxis::Bin(x)` returns the bin index of `x` (0 underflow, N+1 overflow or NaN), comparing the value with the edges as `double` for every field type.
 - `Config` holds the tree name, file list, output dir and the axes.
 - `ReadConfig(path)` parses and validates the YAML file; an error names the file and the path down to the bad value (`tags[1].edges`), and yaml-cpp's conversion errors add the line.
@@ -57,7 +57,8 @@ Reading back: `ParseTag` / `Bins` / `DecodeBin` turn a tag into value intervals;
 - `Home` (internal) replaces a leading `~/` with `$HOME/`.
 - `CheckBinCount` (internal) throws the "at most 98 bins" error.
 - `DropRoundingNoise` (internal) rounds an edge to 15 significant digits of the range, so `range` edges equal the same values written as `edges:`.
-- `RangeEdges` (internal) builds the edges of `range: [lo, hi]` + `width`, checking the bin count before building them.
+- `EvenEdges` (internal) builds evenly spaced edges, the last one exactly the end of the range.
+- `RangeEdges` (internal) reads `range: [lo, hi]` with `width` or `n_bins`, and checks the bin count before building the edges.
 - `CheckEdges` (internal) names the first edge that is not above the previous one, and checks the bin count.
 - `ReadAxis` (internal) reads one `tags:` entry into a `TagAxis`.
 
@@ -88,16 +89,20 @@ Reading back: `ParseTag` / `Bins` / `DecodeBin` turn a tag into value intervals;
 ### `output/EventTagOutput` — the tag file
 
 - `kTagBranch` is the branch name `evtag`, `kTagTree` the tree name `evTree`.
+- `kReadMe` is the name `ReadMe` of the `TMacro`, `kNorm` the name `norm` of the stored norms.
 - `RunName(input)` returns the input file name up to its first dot (`00001` for `00001.analysistree.root`).
 - `TagFilePath(out_dir, input)` returns `<out_dir>/<run name>.evtag.root`.
+- `ReadMeLines(cfg)` returns the ReadMe text: the tag layout, a table with one row per axis, and the norms; `WriteReadMe(dir, cfg)` stores it.
+- `Norms(cfg)` returns the norms, one per axis in config order; `WriteNorms(dir, cfg)` stores them and `ReadNorms(tag_file)` reads them back, throwing if the file has none.
 - `EncodeFile(input, cfg, out_dir)` writes `<run>.evtag.root` with one tag per event of the input, and returns the event count.
 
 ### `filter/EventTagFilter` — tags near a tag
 
-- `TagFilter(center, max_distance)` holds one cut without a config, the center given as text; `TagFilter(center, n_axes, max_distance)` takes it as a number, e.g. from `ParseTag(cfg, text)`. Both reject a negative or non-finite distance, printing the number as the config reader does.
-- The constructor splits the center into its bins and turns the distance into an integer limit on the squared distance, so each call is integer arithmetic only and never allocates.
-- `Distance2(tag)` returns the squared Euclidean distance to the center in bin indices; `Pass(tag)` is true when it is at most `max_distance²`. Both throw for a tag with more axes than the center.
-- `NearEvent` holds one found event: entry number, tag and squared distance.
+- `TagFilter(center, max_distance)` holds one cut without a config, the center given as text; `TagFilter(center, n_axes, max_distance)` takes it as a number, e.g. from `ParseTag(cfg, text)`. Both reject a negative or non-finite distance, printing the number as the config reader does, and both take an optional last argument `norm`, one finite value > 0 per axis.
+- `SetDefaultNorm(norm)` sets the norm of a distance cut that wasn't given its own; before the first call it is all ones. `NearEvents` calls it with the tag file's norm, `TagSelection` with that of each tag file it reaches, or of the `EventTagTask` it was given.
+- The constructor splits the center into its bins and squares the distance, so each call only sums over the axes and never allocates.
+- `Distance2(tag)` returns the squared Euclidean distance to the center in bin indices, each axis's difference divided by its norm; `Pass(tag)` is true when it is at most `max_distance²`. Both throw for a tag with more axes than the center.
+- `NearEvent` holds one found event: entry number, tag and squared distance (a `double`, fractional with a norm).
 - `NearEvents(tag_file, filter)` walks a tag file; each `Next(event)` fills the next event that passes the filter, in file order, and returns false at the end. Nothing is collected, so a scan doesn't allocate per event.
 
 ## Task (`src/task/EventTagTask`)
@@ -138,7 +143,8 @@ Reading back: `ParseTag` / `Bins` / `DecodeBin` turn a tag into value intervals;
 
 ## Rules worth knowing
 
-- Config: `input.tree` is required; unknown keys and blank values are errors; tag names must be unique; a tag gives either increasing `edges`, or `range` + `width` with `width` dividing the range evenly, and giving both is an error.
+- Config: `input.tree` is required; unknown keys and blank values are errors; tag names must be unique; a tag gives either increasing `edges`, or `range` with exactly one of `width` (dividing the range evenly) and `n_bins` (a whole number from 1 to 98); mixing `edges` with the others is an error.
+- `norm` is one finite number > 0 per tag. It never affects bins or tags, but the tag files carry it, so changing it means encoding again.
 - Edges are checked against each input: whole numbers on int/bool fields.
 - `EventTagTask` must see every event: event cuts on it and runs that skip events are errors.
 - Output files are written as they go: an error in the middle of a file, or a run stopped after N events, leaves that file with the events written so far. Inputs without events get no tag file.

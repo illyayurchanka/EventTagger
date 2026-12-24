@@ -4,6 +4,7 @@
 #include <array>
 #include <filesystem>
 #include <iomanip>
+#include <memory>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -58,6 +59,11 @@ std::vector<std::string> ReadMeLines(const Config& cfg) {
     line << row.back();
     lines.push_back(line.str());
   }
+
+  std::string norms = "norm per axis:";
+  for (const TagAxis& a : cfg.axes) norms += " " + Show(a.norm);
+  lines.push_back("");
+  lines.push_back(norms);
   return lines;
 }
 
@@ -65,6 +71,24 @@ void WriteReadMe(TDirectory& dir, const Config& cfg) {
   TMacro readme(kReadMe, "how to read evtag");
   for (const std::string& line : ReadMeLines(cfg)) readme.AddLine(line.c_str());
   dir.WriteObject(&readme, kReadMe);
+}
+
+std::vector<double> Norms(const Config& cfg) {
+  std::vector<double> norms;
+  for (const TagAxis& a : cfg.axes) norms.push_back(a.norm);
+  return norms;
+}
+
+void WriteNorms(TDirectory& dir, const Config& cfg) {
+  const std::vector<double> norms = Norms(cfg);
+  dir.WriteObject(&norms, kNorm);
+}
+
+std::vector<double> ReadNorms(TDirectory& tag_file) {
+  const std::unique_ptr<std::vector<double>> norms(tag_file.Get<std::vector<double>>(kNorm));
+  if (!norms)
+    throw std::runtime_error("no " + std::string(kNorm) + " in " + tag_file.GetName() + ", encode it again");
+  return *norms;
 }
 
 Long64_t EncodeFile(const std::string& in_path, const Config& cfg, const std::string& out_dir) {
@@ -85,6 +109,7 @@ Long64_t EncodeFile(const std::string& in_path, const Config& cfg, const std::st
     tags->Fill();
   }
   out.Write();
+  WriteNorms(out, cfg);
   WriteReadMe(out, cfg);
   return n;
 }

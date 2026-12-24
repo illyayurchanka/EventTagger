@@ -165,7 +165,7 @@ def test_pass_compares_the_squared_distance_with_the_squared_limit(tag, center, 
 def test_a_distance_beyond_the_largest_possible_passes_every_tag():
     cut = cpp.TagFilter("99" * 9, 1e300)
     assert cut.Pass(0)
-    assert cut.MaxDistance2() == 9 * 99 * 99
+    assert cut.Distance2(0) == 9 * 99 * 99
 
 
 @pytest.mark.parametrize("center, n_axes, message", [
@@ -191,6 +191,80 @@ def test_a_filter_accepts_zero_and_positive_distances(distance):
 def test_a_filter_rejects_negative_and_non_finite_distances(distance, message):
     with raises(message):
         cpp.TagFilter("010203", distance)
+
+
+def normalised_filters(distance, norm):
+    return [cpp.TagFilter("040203", distance, norm), cpp.TagFilter(40203, 3, distance, norm)]
+
+
+@pytest.mark.parametrize("tag, distance2", [
+    (40203, 0.),
+    (50203, 0.25),
+    (40303, 1.),
+    (40205, 16.),
+    (70005, 2.25 + 4. + 16.),
+    (40200, 36.),
+    (49903, 97. ** 2),
+])
+def test_a_norm_divides_the_bin_difference_of_its_axis(tag, distance2):
+    for cut in normalised_filters(0., [2., 1., 0.5]):
+        assert cut.Distance2(tag) == distance2
+
+
+@pytest.mark.parametrize("tag, distance, passes", [
+    (70203, 0.3, True),
+    (70203, 0.29, False),
+    (40204, 1.9, False),
+    (40204, 2., True),
+    (70303, 1., False),
+    (70303, 1.05, True),
+])
+def test_pass_uses_the_normalised_distance(tag, distance, passes):
+    for cut in normalised_filters(distance, [10., 1., 0.5]):
+        assert cut.Pass(tag) == passes
+
+
+@pytest.mark.parametrize("tag", [0, 40203, 50104, 70005, 999999])
+def test_a_norm_of_ones_equals_no_norm(tag):
+    for cut in normalised_filters(2., [1., 1., 1.]):
+        assert cut.Distance2(tag) == cpp.TagFilter("040203", 2.).Distance2(tag)
+        assert cut.Pass(tag) == cpp.TagFilter("040203", 2.).Pass(tag)
+
+
+def test_a_wildcard_axis_ignores_its_norm():
+    cut = cpp.TagFilter("04--03", 0.5, [2., 0.1, 1.])
+    assert cut.Distance2(59903) == 0.25
+    assert cut.Pass(59903)
+    assert not cut.Pass(49904)
+
+
+@pytest.mark.parametrize("norm, message", [
+    ([], "TagFilter: 3 axes, 0 norms"),
+    ([1., 1.], "TagFilter: 3 axes, 2 norms"),
+    ([1., 1., 1., 1.], "TagFilter: 3 axes, 4 norms"),
+    ([1., 0., 1.], "TagFilter: norm 0 of axis 1: must be a number > 0"),
+    ([1., -2., 1.], "TagFilter: norm -2 of axis 1: must be a number > 0"),
+    ([1., NAN, 1.], "TagFilter: norm nan of axis 1: must be a number > 0"),
+    ([1., math.inf, 1.], "TagFilter: norm inf of axis 1: must be a number > 0"),
+])
+def test_a_norm_needs_one_positive_number_per_axis(norm, message):
+    norm = cpp.std.vector["double"](norm)
+    with raises(message):
+        cpp.TagFilter("040203", 1., norm)
+    with raises(message):
+        cpp.TagFilter("04--03", 1., norm)
+    with raises(message):
+        cpp.TagFilter(40203, 3, 1., norm)
+
+
+def test_near_events_with_a_norm_yields_the_normalised_distance(tmp_path):
+    path = write_tags(tmp_path / "evtag.sample.root", [40203, 50203, 40303, 60203, 70203])
+    near = cpp.NearEvents(path, cpp.TagFilter("040203", 1., [2., 0.5, 1.]))
+    event = cpp.NearEvent()
+    events = []
+    while near.Next(event):
+        events.append((event.entry, event.distance2))
+    assert events == [(0, 0.), (1, 0.25), (3, 1.)]
 
 
 def near_events(path, center, distance):
@@ -234,3 +308,35 @@ def test_near_events_reports_a_file_without_the_tag_tree(tmp_path):
     sample = write_sample(tmp_path / "input.root")
     with raises("no tree 'evTree'"):
         near_events(sample, 10203, 1.)
+
+
+NORMED_AXES = """
+input: {tree: rTree}
+tags:
+  - {name: b, branch: SimEventHeader, field: b, range: [0, 16], n_bins: 8, norm: 2}
+  - {name: M, branch: RecEventHeader, field: M, edges: [0, 50, 100, 400, 1000]}
+"""
+
+
+@pytest.mark.parametrize("cut, found", [
+    (("0202", 0.5), [(102, 0.25), (202, 0.)]),
+    ((202, 2, 0.5), [(102, 0.25), (202, 0.)]),
+    (("0202", 0.5, [1., 1.]), [(202, 0.)]),
+    (("0202", [1, 0]), [(102, 1.), (202, 0.)]),
+])
+def test_near_events_uses_the_norm_of_the_tag_file_unless_the_filter_has_its_own_or_is_a_box(tmp_path, cut, found):
+    sample = write_sample(tmp_path / "sample.analysistree.root")
+    cpp.EncodeFile(sample, read_config(tmp_path, NORMED_AXES), str(tmp_path))
+    near = cpp.NearEvents(cpp.TagFilePath(str(tmp_path), sample), cpp.TagFilter(*cut))
+    event = cpp.NearEvent()
+    events = []
+    while near.Next(event):
+        events.append((event.tag, event.distance2))
+    assert events == found
+
+
+def test_near_events_throws_when_the_tag_file_has_another_number_of_axes(tmp_path):
+    sample = write_sample(tmp_path / "sample.analysistree.root")
+    cpp.EncodeFile(sample, read_config(tmp_path, NORMED_AXES), str(tmp_path))
+    with raises("TagFilter: 3 axes, 2 norms"):
+        cpp.NearEvents(cpp.TagFilePath(str(tmp_path), sample), cpp.TagFilter("000202", 1.))

@@ -70,13 +70,13 @@ def test_tag_file_path_is_the_input_run_name_with_evtag_root_inside_the_output_f
     assert cpp.TagFilePath(out_dir, in_path) == tag_file
 
 
-def test_the_tag_file_holds_tree_evtree_with_one_ulong64_branch_evtag_and_tmacro_readme(tmp_path):
+def test_the_tag_file_holds_tree_evtree_with_one_ulong64_branch_evtag_tmacro_readme_and_the_norms(tmp_path):
     sample = write_sample(tmp_path / "sample.analysistree.root")
     cpp.EncodeFile(sample, read_config(tmp_path, AXES), str(tmp_path))
     file = ROOT.TFile.Open(cpp.TagFilePath(str(tmp_path), sample), "READ")
     assert file and not file.IsZombie()
     keys = {key.GetName(): key.GetClassName() for key in file.GetListOfKeys()}
-    assert keys == {cpp.kTagTree: "TTree", cpp.kReadMe: "TMacro"}
+    assert keys == {cpp.kTagTree: "TTree", cpp.kReadMe: "TMacro", cpp.kNorm: "vector<double>"}
     tree = file.Get(cpp.kTagTree)
     assert tree
     assert tree.GetListOfBranches().GetEntries() == 1
@@ -117,7 +117,16 @@ AXES_README = [
     "axis  branch.field      from    to  bins  bin =          edges",
     "b     SimEventHeader.b     0    16     8  evtag/100%100  0 2 4 6 8 10 12 14 16",
     "M     RecEventHeader.M     0  1000     4  evtag%100      0 50 100 400 1000",
+    "",
+    "norm per axis: 1 1",
 ]
+AXES_WITH_NORMS = """
+input: {tree: rTree}
+tags:
+  - {name: b, branch: SimEventHeader, field: b, range: [0, 16], n_bins: 8, norm: 2}
+  - {name: M, branch: RecEventHeader, field: M, edges: [0, 50, 100, 400, 1000]}
+  - {name: psi, branch: SimEventHeader, field: psi, edges: [0, 3, 6], norm: 0.0833}
+"""
 
 
 def test_readme_lines_give_the_layout_then_an_aligned_table_with_one_row_per_axis_first_axis_first(tmp_path):
@@ -128,6 +137,33 @@ def test_the_readme_in_the_tag_file_holds_the_readme_lines(tmp_path):
     sample = write_sample(tmp_path / "sample.analysistree.root")
     cpp.EncodeFile(sample, read_config(tmp_path, AXES), str(tmp_path))
     assert read_readme(cpp.TagFilePath(str(tmp_path), sample)) == AXES_README
+
+
+def test_the_last_readme_line_gives_the_norms_in_config_order(tmp_path):
+    assert list(cpp.ReadMeLines(read_config(tmp_path, AXES_WITH_NORMS)))[-2:] == ["", "norm per axis: 2 1 0.0833"]
+
+
+@pytest.mark.parametrize("yaml, norms", [(AXES, [1, 1]), (AXES_WITH_NORMS, [2, 1, 0.0833])])
+def test_read_norms_gives_back_the_norms_of_the_config_that_encoded_the_file(tmp_path, yaml, norms):
+    sample = write_sample(tmp_path / "sample.analysistree.root")
+    cpp.EncodeFile(sample, read_config(tmp_path, yaml), str(tmp_path))
+    assert read_norms(cpp.TagFilePath(str(tmp_path), sample)) == norms
+
+
+def test_norms_do_not_change_the_tags(tmp_path):
+    sample = write_sample(tmp_path / "sample.analysistree.root")
+    tags = []
+    for name, yaml in [("ones", AXES), ("norms", AXES.replace("width: 2", "width: 2, norm: 3"))]:
+        (tmp_path / name).mkdir()
+        cpp.EncodeFile(sample, read_config(tmp_path, yaml), str(tmp_path / name))
+        tags.append(read_tags(cpp.TagFilePath(str(tmp_path / name), sample)))
+    assert tags[0] == tags[1]
+
+
+def test_read_norms_throws_on_a_file_without_norms(tmp_path):
+    path = write_branch(tmp_path / "bare.evtag.root", cpp.kTagTree, cpp.kTagBranch, "Q", [101])
+    with raises(f"no norm in {path}, encode it again"):
+        read_norms(path)
 
 
 @needs_root

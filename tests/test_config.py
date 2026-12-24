@@ -55,7 +55,7 @@ def test_every_tag_entry_is_a_map_with_branch_and_field_named_by_position(tmp_pa
 
 
 @pytest.mark.parametrize("yaml, message", [
-    (one_tag("edges: [0, 1], bins: 4"), "tags[0]: unknown key 'bins'"),
+    (one_tag("edges: [0, 1], bin: 4"), "tags[0]: unknown key 'bin'"),
     (INPUT + "tags:\n"
              "  - {name: x, branch: SimEventHeader, field: b, edges: [0, 1]}\n"
              "  - {name: x, branch: SimEventHeader, field: psi, edges: [0, 1]}\n", "tags[1]: duplicate tag name 'x'"),
@@ -68,9 +68,10 @@ def test_unknown_keys_and_duplicate_names_are_errors(tmp_path, yaml, message):
         read_config(tmp_path, yaml)
 
 
-def test_a_tag_needs_edges_or_range(tmp_path):
-    with raises("tags[0]: needs 'edges', or 'range' and 'width'"):
-        read_config(tmp_path, one_tag("name: imp"))
+@pytest.mark.parametrize("body", ["name: imp", "n_bins: 4", "width: 2"])
+def test_a_tag_needs_edges_or_range(tmp_path, body):
+    with raises("tags[0]: needs 'edges', or 'range' with 'width' or 'n_bins'"):
+        read_config(tmp_path, one_tag(body))
 
 
 def test_a_missing_config_file_is_named_in_the_error(tmp_path):
@@ -145,11 +146,77 @@ def test_decimal_range_and_width_give_the_same_edges_as_the_written_list(tmp_pat
     ("range: [], width: 1", "tags[0].range: " + BAD_RANGE),
     ("range: [0, 1], width: 0", "tags[0].width: " + BAD_WIDTH),
     ("range: [0, 1], width: -0.5", "tags[0].width: " + BAD_WIDTH),
-    ("range: [0, 1]", "tags[0]: needs 'width'"),
+    ("range: [0, 1]", "tags[0]: 'range' needs exactly one of 'width' and 'n_bins'"),
+    ("range: [0, 1], width: 0.5, n_bins: 2", "tags[0]: 'range' needs exactly one of 'width' and 'n_bins'"),
 ])
 def test_bad_range_or_width_is_an_error(tmp_path, body, message):
     with raises(message):
         read_config(tmp_path, one_tag(body))
+
+
+@pytest.mark.parametrize("range_, bins, written", [
+    ("[0, 16]", 8, [0, 2, 4, 6, 8, 10, 12, 14, 16]),
+    ("[0, 1]", 10, [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1]),
+    ("[-0.3, 0.3]", 6, [-0.3, -0.2, -0.1, 0, 0.1, 0.2, 0.3]),
+    ("[-3, -1]", 4, [-3, -2.5, -2, -1.5, -1]),
+    ("[0, 6.283185307179586]", 1, [0, 6.283185307179586]),
+])
+def test_range_and_bins_give_the_same_edges_as_the_written_list(tmp_path, range_, bins, written):
+    assert edges(read_config(tmp_path, one_tag(f"range: {range_}, n_bins: {bins}"))) == written
+
+
+def test_range_and_bins_keep_the_exact_last_edge_when_the_width_is_not_a_round_number(tmp_path):
+    built = edges(read_config(tmp_path, one_tag("range: [0, 6.283185307179586], n_bins: 7")))
+    assert len(built) == 8
+    assert built[-1] == 6.283185307179586
+    assert built == pytest.approx([i * 6.283185307179586 / 7 for i in range(8)], abs=1e-13)
+
+
+def test_range_and_bins_equal_range_and_width(tmp_path):
+    assert edges(read_config(tmp_path, one_tag("range: [0, 16], n_bins: 8"))) == \
+        edges(read_config(tmp_path, one_tag("range: [0, 16], width: 2")))
+
+
+@pytest.mark.parametrize("body, message", [
+    ("range: [0, 1], n_bins: 0", "tags[0].n_bins: expected a whole number >= 1"),
+    ("range: [0, 1], n_bins: -2", "tags[0].n_bins: expected a whole number >= 1"),
+    ("range: [0, 1], n_bins: 2.5", "tags[0].n_bins: expected a whole number >= 1"),
+    ("range: [0, 1], n_bins: .nan", "tags[0].n_bins: expected a whole number >= 1"),
+    ("range: [0, 1], n_bins: abc", "tags[0].n_bins: yaml-cpp: error at line 3"),
+    ("range: [0, 1], n_bins: ", "tags[0].n_bins: no value"),
+    ("range: [0, 99], n_bins: 99", "tags[0].n_bins: 99 bins, at most 98 fit in a 2-digit tag"),
+    ("range: [0, 1], n_bins: 1e12", "tags[0].n_bins: 1000000000000 bins, at most 98"),
+    ("range: [1, 0], n_bins: 2", "tags[0].range: " + BAD_RANGE),
+    ("range: [0, .inf], n_bins: 2", "tags[0].range: expected finite numbers"),
+])
+def test_bad_bins_is_an_error(tmp_path, body, message):
+    with raises(message):
+        read_config(tmp_path, one_tag(body))
+
+
+def test_98_bins_from_range_and_bins_are_allowed(tmp_path):
+    assert len(edges(read_config(tmp_path, one_tag("range: [0, 9.8], n_bins: 98")))) == 99
+
+
+@pytest.mark.parametrize("body, norm", [("", 1), (", norm: 2", 2), (", norm: 0.25", 0.25)])
+def test_norm_is_one_number_per_tag_and_defaults_to_1(tmp_path, body, norm):
+    config = read_config(tmp_path, one_tag("edges: [0, 1, 2]" + body))
+    assert config.axes[0].norm == norm
+    assert edges(config) == [0, 1, 2]
+
+
+@pytest.mark.parametrize("norm, message", [
+    ("0", "expected a finite number > 0"),
+    ("-1", "expected a finite number > 0"),
+    (".nan", "expected a finite number > 0"),
+    (".inf", "expected a finite number > 0"),
+    ("abc", "yaml-cpp: error at line 3"),
+    ("[1, 2]", "yaml-cpp: error at line 3"),
+    ("", "no value"),
+])
+def test_bad_norm_is_an_error(tmp_path, norm, message):
+    with raises("tags[0].norm: " + message):
+        read_config(tmp_path, one_tag(f"edges: [0, 1, 2], norm: {norm}"))
 
 
 def test_edges_are_taken_as_written(tmp_path):
@@ -277,9 +344,10 @@ def test_wrong_value_types_name_the_key_and_the_line(tmp_path, body, message):
     "name: x, edges: [0, 1], range: [0, 50], width: 1",
     "name: x, edges: [0, 1], range: [0, 50]",
     "name: x, edges: [0, 1], width: 1",
+    "name: x, edges: [0, 1], n_bins: 1",
 ])
-def test_edges_together_with_range_or_width_names_the_tag_and_refuses(tmp_path, body):
-    with raises("tags[0]: needs 'edges' or 'range' and 'width', not both"):
+def test_edges_together_with_range_width_or_bins_names_the_tag_and_refuses(tmp_path, body):
+    with raises("tags[0]: 'edges' excludes 'range', 'width' and 'n_bins'"):
         read_config(tmp_path, one_tag(body))
 
 
