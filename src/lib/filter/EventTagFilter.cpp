@@ -55,7 +55,9 @@ std::string PaddedTag(ULong64_t tag, std::size_t n_axes) {
 }
 
 TagFilter::TagFilter(const std::string& center, double max_distance)
-    : TagFilter(center, max_distance, std::vector<double>(center.size() / kDigitsPerAxis, 1.)) {}
+    : TagFilter(center, max_distance, std::vector<double>(center.size() / kDigitsPerAxis, 1.)) {
+  own_norm_ = false;
+}
 
 TagFilter::TagFilter(const std::string& center, double max_distance, const std::vector<double>& norm)
     : TagFilter(ParseCenter(center), center.size() / kDigitsPerAxis, max_distance, norm) {
@@ -74,10 +76,13 @@ TagFilter::TagFilter(const std::string& center, const std::vector<int>& widths) 
     widths_[k] = widths[k];
   }
   box_ = true;
+  own_norm_ = true;
 }
 
 TagFilter::TagFilter(ULong64_t center, std::size_t n_axes, double max_distance)
-    : TagFilter(center, n_axes, max_distance, std::vector<double>(CheckAxes(n_axes), 1.)) {}
+    : TagFilter(center, n_axes, max_distance, std::vector<double>(CheckAxes(n_axes), 1.)) {
+  own_norm_ = false;
+}
 
 TagFilter::TagFilter(ULong64_t center, std::size_t n_axes, double max_distance, const std::vector<double>& norm)
     : n_axes_(CheckAxes(n_axes)),
@@ -85,6 +90,14 @@ TagFilter::TagFilter(ULong64_t center, std::size_t n_axes, double max_distance, 
       max_distance2_(SquaredLimit(max_distance)),
       first_tag_with_more_axes_(Pow10(static_cast<int>(n_axes) * kDigitsPerAxis)) {
   center_text_ = PaddedTag(center, n_axes_);
+  SetNorm(norm);
+}
+
+void TagFilter::SetDefaultNorm(const std::vector<double>& norm) {
+  if (!own_norm_) SetNorm(norm.empty() ? std::vector<double>(n_axes_, 1.) : norm);
+}
+
+void TagFilter::SetNorm(const std::vector<double>& norm) {
   if (norm.size() != n_axes_)
     throw std::runtime_error("TagFilter: " + std::to_string(n_axes_) + " axes, " + std::to_string(norm.size()) +
                              " norms");
@@ -131,6 +144,7 @@ NearEvents::NearEvents(const std::string& tag_file, const TagFilter& filter)
   if (tree_->SetBranchAddress(kTagBranch, &tag_) < 0)
     throw std::runtime_error("no branch '" + std::string(kTagBranch) + "' in " + tag_file);
   entries_ = tree_->GetEntries();
+  filter_.SetDefaultNorm(ReadNorms(*file_));
 }
 
 bool NearEvents::Next(NearEvent& event) {

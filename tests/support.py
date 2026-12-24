@@ -200,6 +200,13 @@ def read_tags(path):
     return [int(v) for v in read_branch(path, cpp.kTagTree, cpp.kTagBranch)]
 
 
+def read_norms(path):
+    file = ROOT.TFile.Open(str(path), "READ")
+    norms = list(cpp.ReadNorms(file))
+    file.Close()
+    return norms
+
+
 def app(name):
     return str(pathlib.Path(PATHS["apps_dir"]) / name)
 

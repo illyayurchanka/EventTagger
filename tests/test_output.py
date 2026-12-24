@@ -70,13 +70,13 @@ def test_tag_file_path_is_the_input_run_name_with_evtag_root_inside_the_output_f
     assert cpp.TagFilePath(out_dir, in_path) == tag_file
 
 
-def test_the_tag_file_holds_tree_evtree_with_one_ulong64_branch_evtag_and_tmacro_readme(tmp_path):
+def test_the_tag_file_holds_tree_evtree_with_one_ulong64_branch_evtag_tmacro_readme_and_the_norms(tmp_path):
     sample = write_sample(tmp_path / "sample.analysistree.root")
     cpp.EncodeFile(sample, read_config(tmp_path, AXES), str(tmp_path))
     file = ROOT.TFile.Open(cpp.TagFilePath(str(tmp_path), sample), "READ")
     assert file and not file.IsZombie()
     keys = {key.GetName(): key.GetClassName() for key in file.GetListOfKeys()}
-    assert keys == {cpp.kTagTree: "TTree", cpp.kReadMe: "TMacro"}
+    assert keys == {cpp.kTagTree: "TTree", cpp.kReadMe: "TMacro", cpp.kNorm: "vector<double>"}
     tree = file.Get(cpp.kTagTree)
     assert tree
     assert tree.GetListOfBranches().GetEntries() == 1
@@ -129,16 +129,6 @@ tags:
 """
 
 
-def write_readme(path, lines):
-    file = ROOT.TFile.Open(str(path), "RECREATE")
-    readme = ROOT.TMacro(cpp.kReadMe, "")
-    for line in lines:
-        readme.AddLine(line)
-    file.WriteObject(readme, cpp.kReadMe)
-    file.Close()
-    return str(path)
-
-
 def test_readme_lines_give_the_layout_then_an_aligned_table_with_one_row_per_axis_first_axis_first(tmp_path):
     assert list(cpp.ReadMeLines(read_config(tmp_path, AXES))) == AXES_README
 
@@ -157,7 +147,7 @@ def test_the_last_readme_line_gives_the_norms_in_config_order(tmp_path):
 def test_read_norms_gives_back_the_norms_of_the_config_that_encoded_the_file(tmp_path, yaml, norms):
     sample = write_sample(tmp_path / "sample.analysistree.root")
     cpp.EncodeFile(sample, read_config(tmp_path, yaml), str(tmp_path))
-    assert list(cpp.ReadNorms(cpp.TagFilePath(str(tmp_path), sample))) == norms
+    assert read_norms(cpp.TagFilePath(str(tmp_path), sample)) == norms
 
 
 def test_norms_do_not_change_the_tags(tmp_path):
@@ -170,23 +160,8 @@ def test_norms_do_not_change_the_tags(tmp_path):
     assert tags[0] == tags[1]
 
 
-def test_read_norms_throws_on_a_missing_file(tmp_path):
-    missing = str(tmp_path / "missing.evtag.root")
-    with raises(f"cannot open {missing}"):
-        cpp.ReadNorms(missing)
-
-
-def test_read_norms_throws_on_a_file_without_readme(tmp_path):
-    tag_file = write_tags(tmp_path / "bare.evtag.root", [101])
-    with raises(f"no ReadMe in {tag_file}: encode again"):
-        cpp.ReadNorms(tag_file)
-
-
-@pytest.mark.parametrize("lines", [AXES_README[:-2], []])
-def test_read_norms_throws_on_a_readme_without_norms(tmp_path, lines):
-    tag_file = write_readme(tmp_path / "old.evtag.root", lines)
-    with raises(f"no norms in the ReadMe of {tag_file}: encode again"):
-        cpp.ReadNorms(tag_file)
+def test_a_tag_file_without_norms_gives_an_empty_list(tmp_path):
+    assert read_norms(write_tags(tmp_path / "old.evtag.root", [101])) == []
 
 
 @needs_root

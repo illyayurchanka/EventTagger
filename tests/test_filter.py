@@ -310,24 +310,41 @@ def test_near_events_reports_a_file_without_the_tag_tree(tmp_path):
         near_events(sample, 10203, 1.)
 
 
-def test_norms_from_the_config_reach_the_filter_through_the_tag_file(tmp_path):
-    sample = write_sample(tmp_path / "sample.analysistree.root")
-    config = read_config(tmp_path, """
+NORMED_AXES = """
 input: {tree: rTree}
 tags:
   - {name: b, branch: SimEventHeader, field: b, range: [0, 16], n_bins: 8, norm: 2}
   - {name: M, branch: RecEventHeader, field: M, edges: [0, 50, 100, 400, 1000]}
-""")
-    cpp.EncodeFile(sample, config, str(tmp_path))
-    path = cpp.TagFilePath(str(tmp_path), sample)
+"""
 
-    def entries(cut):
-        near = cpp.NearEvents(path, cut)
-        event = cpp.NearEvent()
-        found = []
-        while near.Next(event):
-            found.append((event.tag, event.distance2))
-        return found
 
-    assert entries(cpp.TagFilter("0202", 0.5)) == [(202, 0.)]
-    assert entries(cpp.TagFilter("0202", 0.5, cpp.ReadNorms(path))) == [(102, 0.25), (202, 0.)]
+@pytest.mark.parametrize("cut, found", [
+    (("0202", 0.5), [(102, 0.25), (202, 0.)]),
+    ((202, 2, 0.5), [(102, 0.25), (202, 0.)]),
+    (("0202", 0.5, [1., 1.]), [(202, 0.)]),
+    (("0202", [1, 0]), [(102, 1.), (202, 0.)]),
+])
+def test_near_events_uses_the_norm_of_the_tag_file_unless_the_filter_has_its_own_or_is_a_box(tmp_path, cut, found):
+    sample = write_sample(tmp_path / "sample.analysistree.root")
+    cpp.EncodeFile(sample, read_config(tmp_path, NORMED_AXES), str(tmp_path))
+    near = cpp.NearEvents(cpp.TagFilePath(str(tmp_path), sample), cpp.TagFilter(*cut))
+    event = cpp.NearEvent()
+    events = []
+    while near.Next(event):
+        events.append((event.tag, event.distance2))
+    assert events == found
+
+
+def test_near_events_throws_when_the_tag_file_has_another_number_of_axes(tmp_path):
+    sample = write_sample(tmp_path / "sample.analysistree.root")
+    cpp.EncodeFile(sample, read_config(tmp_path, NORMED_AXES), str(tmp_path))
+    with raises("TagFilter: 3 axes, 2 norms"):
+        cpp.NearEvents(cpp.TagFilePath(str(tmp_path), sample), cpp.TagFilter("000202", 1.))
+
+
+def test_an_empty_default_norm_puts_every_axis_back_to_one():
+    cut = cpp.TagFilter("0202", 1.)
+    cut.SetDefaultNorm([2., 1.])
+    assert cut.Distance2(402) == 1.
+    cut.SetDefaultNorm(cpp.std.vector["double"]())
+    assert cut.Distance2(402) == 4.

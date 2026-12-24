@@ -12,7 +12,6 @@
 
 #include <TDirectory.h>
 #include <TFile.h>
-#include <TList.h>
 #include <TMacro.h>
 #include <TTree.h>
 
@@ -61,7 +60,7 @@ std::vector<std::string> ReadMeLines(const Config& cfg) {
     lines.push_back(line.str());
   }
 
-  std::string norms = kNormLine;
+  std::string norms = "norm per axis:";
   for (const TagAxis& a : cfg.axes) norms += " " + Show(a.norm);
   lines.push_back("");
   lines.push_back(norms);
@@ -74,23 +73,20 @@ void WriteReadMe(TDirectory& dir, const Config& cfg) {
   dir.WriteObject(&readme, kReadMe);
 }
 
-std::vector<double> ReadNorms(const std::string& tag_file) {
-  const std::unique_ptr<TFile> file(TFile::Open(tag_file.c_str(), "READ"));
-  if (!file || file->IsZombie()) throw std::runtime_error("cannot open " + tag_file);
-  const std::unique_ptr<TMacro> readme(file->Get<TMacro>(kReadMe));
-  if (!readme) throw std::runtime_error("no " + std::string(kReadMe) + " in " + tag_file + ": encode again");
-
-  const std::string prefix = kNormLine;
-  const TList* lines = readme->GetListOfLines();
-  const std::string last = lines && lines->Last() ? lines->Last()->GetName() : "";
+std::vector<double> Norms(const Config& cfg) {
   std::vector<double> norms;
-  if (last.rfind(prefix, 0) == 0) {
-    std::istringstream values(last.substr(prefix.size()));
-    for (double norm = 0; values >> norm;) norms.push_back(norm);
-  }
-  if (norms.empty())
-    throw std::runtime_error("no norms in the " + std::string(kReadMe) + " of " + tag_file + ": encode again");
+  for (const TagAxis& a : cfg.axes) norms.push_back(a.norm);
   return norms;
+}
+
+void WriteNorms(TDirectory& dir, const Config& cfg) {
+  const std::vector<double> norms = Norms(cfg);
+  dir.WriteObject(&norms, kNorm);
+}
+
+std::vector<double> ReadNorms(TDirectory& tag_file) {
+  const std::unique_ptr<std::vector<double>> norms(tag_file.Get<std::vector<double>>(kNorm));
+  return norms ? *norms : std::vector<double>{};
 }
 
 Long64_t EncodeFile(const std::string& in_path, const Config& cfg, const std::string& out_dir) {
@@ -111,6 +107,7 @@ Long64_t EncodeFile(const std::string& in_path, const Config& cfg, const std::st
     tags->Fill();
   }
   out.Write();
+  WriteNorms(out, cfg);
   WriteReadMe(out, cfg);
   return n;
 }

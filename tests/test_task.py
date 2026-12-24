@@ -356,6 +356,25 @@ def test_a_tag_selection_on_event_tag_task_passes_the_same_events(tmp_path):
     assert selected.passed == [4, 5]
 
 
+NORMED_AXES = SAMPLE_AXES.replace("width: 2", "width: 2, norm: 10")
+
+
+def test_a_tag_selection_uses_the_norm_of_each_friended_tag_file(tmp_path):
+    first = write_sample(tmp_path / "first.analysistree.root", 0, 5)
+    second = write_sample(tmp_path / "second.analysistree.root", 0, 5)
+    encode_all(tagger_config(tmp_path, "norm", "", NORMED_AXES), [first, second], tmp_path / "out")
+    assert run_selected(tmp_path, [first, second], tag_friend(tmp_path / "out")) == [3, 4, 8, 9]
+
+
+def test_a_tag_selection_on_event_tag_task_uses_the_norm_of_its_config(tmp_path):
+    sample, files = one_sample_file(tmp_path)
+    task = cpp.EventTagTask(tagger_config(tmp_path, "norm_task", tmp_path / "out", NORMED_AXES))
+    selected = SelectedEvents(cpp.TagSelection(cpp.TagFilter(*NEAR_090302), task))
+    run_job([task, selected], files)
+    assert selected.passed == [3, 4, 5]
+    assert read_norms(cpp.TagFilePath(str(tmp_path / "out"), sample)) == [10, 1, 1]
+
+
 def test_a_tag_selection_throws_when_a_hand_made_friend_has_the_tag_files_in_another_order(tmp_path):
     first = write_sample(tmp_path / "first.analysistree.root", 0, 4)
     second = write_sample(tmp_path / "second.analysistree.root", 4, 4)

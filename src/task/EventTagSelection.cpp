@@ -42,7 +42,9 @@ void AddTagFriend(AnalysisTree::Chain& chain, const std::vector<std::string>& ta
 
 TagSelection::TagSelection(TagFilter filter) : filter_(std::move(filter)) {}
 
-TagSelection::TagSelection(TagFilter filter, const EventTagTask& tagger) : filter_(std::move(filter)), tagger_(&tagger) {}
+TagSelection::TagSelection(TagFilter filter, const EventTagTask& tagger) : filter_(std::move(filter)), tagger_(&tagger) {
+  filter_.SetDefaultNorm(Norms(tagger.GetConfig()));
+}
 
 bool TagSelection::Pass() { return filter_.Pass(CurrentTag()); }
 
@@ -69,6 +71,7 @@ void TagSelection::FollowFile() {
   if (tags != events)
     throw std::runtime_error("TagSelection: " + in + " has " + std::to_string(events) + " events, its tag file " +
                              tag_file + " has " + std::to_string(tags));
+  filter_.SetDefaultNorm(ReadNorms(*tags_->GetCurrentFile()));
   leaf_ = tags_->GetTree()->GetLeaf(kTagBranch);
   if (!leaf_) throw std::runtime_error("TagSelection: no branch '" + std::string(kTagBranch) + "' in " + tag_file);
   tree_number_ = chain->GetTreeNumber();

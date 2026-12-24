@@ -85,7 +85,7 @@ Each entry of `tags:` gives its bins in one of three ways:
 
 At most 98 bins fit in one entry.
 
-`norm` is an optional number > 0 per entry, 1 by default, e.g. `norm: 2`. The filter divides the entry's bin difference by it, so a larger norm makes the axis count less in the distance. It changes neither the bins nor the tags, but the tag files carry it: after changing it, encode again.
+`norm` is an optional number > 0 per entry, 1 by default, e.g. `norm: 2`. The filter divides the entry's bin difference by it, so a larger norm makes the axis count less in the distance. It changes neither the bins nor the tags, but it is stored in the tag files, where the filter finds it: after changing it, encode again.
 
 ### Tag layout
 
@@ -131,7 +131,7 @@ STS_Mull   5      STS_Mull < 0        6: STS_Mull >= 1000 or NaN
 
 No event is dropped for being out of range. To keep only values inside the edges, cut the two outer bins away, e.g. `evtag/10000%100 >= 1 && evtag/10000%100 <= 8` keeps `0 <= b < 16`.
 
-Every `<run>.evtag.root` also holds this rule and one line per entry of `tags:`, then the norms, as a `TMacro` named `ReadMe`, next to `evTree`:
+Every `<run>.evtag.root` also holds this rule and one line per entry of `tags:`, and the norms, as a `TMacro` named `ReadMe`, next to `evTree`:
 
 ```
 $ root -l run.evtag.root
@@ -147,7 +147,7 @@ STS_Mull  RecEventHeader.M          0    1000     5  evtag%100        0 50 100 2
 norm per axis: 1 1 1
 ```
 
-`ReadNorms(tag_file)` (`output/EventTagOutput.hpp`) reads the norms back from a tag file, one per axis.
+The norms are also stored as numbers, in the `std::vector<double>` named `norm`. The filter reads that one, not the text.
 
 ## Usage
 
@@ -228,7 +228,7 @@ box.Pass(50205);                         // true: every axis within its width
 ```
 
 - **Distance:** `Pass(tag)` is true when `tag` is at most the distance from the center.
-- **Norm:** a distance cut can weigh the axes, see below. Without a norm every axis counts as 1.
+- **Norm:** a distance cut can weigh the axes, see [Normalised distance](#normalised-distance).
 - **Any bin:** write `--` for an axis in the center. That axis is not cut on and adds nothing to the distance. It works with both the distance and the box.
 - **Box:** give one width per axis instead of a distance. Every axis must be within its width of the center, |bin − center| ≤ width. The widths need exactly one entry per axis, `--` axes included (their width is ignored), and none may be negative. Widths are symmetric around the center, so a window with no middle bin, like 3..6, needs a cut of your own with `BinOf` (`tag/EventTagLayout.hpp`).
 
@@ -243,17 +243,17 @@ for (NearEvent e; near.Next(e);) std::cout << e.entry << " " << e.tag << " " << 
 
 #### Normalised distance
 
-One bin means something different on each axis. To weigh the axes, give a distance cut one norm per axis, in config order: either the norms stored in a tag file, or your own numbers.
+One bin means something different on each axis, so a distance cut divides the bin difference on each axis by the axis's norm: distance² = Σ ((bin − center) / norm)². A larger norm makes an axis count less.
+
+The norm comes from the tag files, where it is stored from the config when they are encoded. `NearEvents` and `TagSelection` read it by themselves, so there is nothing to pass. Tag files from before norms existed count as all ones. To use other numbers, give them to the filter, one per axis in config order; they win over the tag file:
 
 ```cpp
-const TagFilter from_file("040203", 1., ReadNorms("evtag_out/00001.evtag.root"));   // output/EventTagOutput.hpp
-
-const TagFilter by_hand("040203", 1., {2, 1, 1});
-by_hand.Pass(60203);                     // true: two bins away on axis 0, distance 2 / 2 = 1
-by_hand.Pass(40403);                     // false: two bins away on axis 1, distance 2
+const TagFilter own_norm("040203", 1., {2, 1, 1});
+own_norm.Pass(60203);                    // true: two bins away on axis 0, distance 2 / 2 = 1
+own_norm.Pass(40403);                    // false: two bins away on axis 1, distance 2
 ```
 
-The bin difference on each axis is divided by the axis's norm: distance² = Σ ((bin − center) / norm)². A larger norm makes an axis count less. The norm needs exactly one value per axis, `--` axes included (their norm is ignored), and each must be a finite number above 0. `Distance2` and `NearEvents` then give the normalised squared distance. The box takes no norm: its widths are always in bins.
+The norm needs exactly one value per axis, `--` axes included (their norm is ignored), and each must be a finite number above 0. `Distance2` and `NearEvents` give the normalised squared distance. The box takes no norm: its widths are always in bins. Encode all files you read together with the same config, or the same cut means something different in each.
 
 ### AT::Task
 
@@ -308,7 +308,7 @@ man->AddTask(new MyTask(TagSelection(TagFilter("04----", {0, 0, 0}))));    // ax
 man->AddTask(new MyTask(TagSelection(TagFilter("----03", {0, 0, 2}))));    // axis 2 in 1..5, the rest free
 ```
 
-A task that already has the tag, from `tagger->GetTag()` or its own reading, can call the filter directly: `if (cut.Pass(tag))`.
+A task that already has the tag, from `tagger->GetTag()` or its own reading, can call the filter directly: `if (cut.Pass(tag))`. Such a filter reads no tag file, so its norm is all ones unless you give it one; `TagSelection` takes care of that for you.
 
 The `TaskManager` still reads every event; `Pass()` only lets `Exec()` skip the ones that fail.
 

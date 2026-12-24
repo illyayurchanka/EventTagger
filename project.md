@@ -6,7 +6,7 @@ The config lists up to 9 event-header fields (axes), each with bin edges. For ev
 
 **Tag format.** Two decimal digits per axis, first axis in the most significant digits: bins 7, 4, 1 give `70401`, written as text `070401`. For an axis with N bins (N+1 edges `e0..eN`), index 0 is underflow (`value < e0`), `1..N` are the bins (`e(i-1) ≤ value < e(i)`), and N+1 is overflow (`value ≥ eN`, and NaN). At most 98 bins per axis (so N+1 fits in two digits) and 9 axes (18 digits fit in a `ULong64_t`).
 
-**Tag file.** For input `<run>.analysistree.root`, `<output.dir>/<run>.evtag.root` holds one tree `evTree` with one branch `evtag` (`ULong64_t`) and one entry per input event, in the input's order. Next to it, the `TMacro` `ReadMe` explains the tag layout, lists the axes, and gives the norm of every axis in its last line.
+**Tag file.** For input `<run>.analysistree.root`, `<output.dir>/<run>.evtag.root` holds one tree `evTree` with one branch `evtag` (`ULong64_t`) and one entry per input event, in the input's order. Next to it, the `TMacro` `ReadMe` explains the tag layout, lists the axes and their norms, and the `std::vector<double>` `norm` holds the norms for the filter.
 
 ## Data flow
 
@@ -89,16 +89,17 @@ Reading back: `ParseTag` / `Bins` / `DecodeBin` turn a tag into value intervals;
 ### `output/EventTagOutput` — the tag file
 
 - `kTagBranch` is the branch name `evtag`, `kTagTree` the tree name `evTree`.
-- `kReadMe` is the name `ReadMe` of the `TMacro`, `kNormLine` the start of its norm line.
+- `kReadMe` is the name `ReadMe` of the `TMacro`, `kNorm` the name `norm` of the stored norms.
 - `RunName(input)` returns the input file name up to its first dot (`00001` for `00001.analysistree.root`).
 - `TagFilePath(out_dir, input)` returns `<out_dir>/<run name>.evtag.root`.
 - `ReadMeLines(cfg)` returns the ReadMe text: the tag layout, a table with one row per axis, and the norms; `WriteReadMe(dir, cfg)` stores it.
-- `ReadNorms(tag_file)` reads the norms back from the ReadMe, one per axis in config order; a file without them must be encoded again.
+- `Norms(cfg)` returns the norms, one per axis in config order; `WriteNorms(dir, cfg)` stores them and `ReadNorms(tag_file)` reads them back, empty for a tag file without norms.
 - `EncodeFile(input, cfg, out_dir)` writes `<run>.evtag.root` with one tag per event of the input, and returns the event count.
 
 ### `filter/EventTagFilter` — tags near a tag
 
-- `TagFilter(center, max_distance)` holds one cut without a config, the center given as text; `TagFilter(center, n_axes, max_distance)` takes it as a number, e.g. from `ParseTag(cfg, text)`. Both reject a negative or non-finite distance, printing the number as the config reader does, and both take an optional last argument `norm`, one finite value > 0 per axis (all ones when left out).
+- `TagFilter(center, max_distance)` holds one cut without a config, the center given as text; `TagFilter(center, n_axes, max_distance)` takes it as a number, e.g. from `ParseTag(cfg, text)`. Both reject a negative or non-finite distance, printing the number as the config reader does, and both take an optional last argument `norm`, one finite value > 0 per axis.
+- `SetDefaultNorm(norm)` sets the norm of a distance cut that wasn't given its own; empty means all ones, as before the first call. `NearEvents` calls it with the tag file's norm, `TagSelection` with that of each tag file it reaches, or of the `EventTagTask` it was given.
 - The constructor splits the center into its bins and squares the distance, so each call only sums over the axes and never allocates.
 - `Distance2(tag)` returns the squared Euclidean distance to the center in bin indices, each axis's difference divided by its norm; `Pass(tag)` is true when it is at most `max_distance²`. Both throw for a tag with more axes than the center.
 - `NearEvent` holds one found event: entry number, tag and squared distance (a `double`, fractional with a norm).

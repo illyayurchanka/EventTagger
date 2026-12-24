@@ -1,6 +1,8 @@
 /*
  * Selecting events near a tag: the distance between two tags is the Euclidean distance between their
- * bin indices, each axis divided by its norm (1 unless given; a larger norm makes an axis count less).
+ * bin indices, each axis divided by its norm (a larger norm makes an axis count less).
+ * A norm given to the constructor always holds. Otherwise SetDefaultNorm sets it (all ones until then, or if empty):
+ * NearEvents and the task's TagSelection pass it the norm of the tag file they read.
  * TagFilter holds one cut, a center tag and a maximum distance; Distance2(tag) gives the squared distance
  * and Pass(tag) applies the cut without allocating, as the task's TagSelection does per event.
  * A center given as text may write "--" for an axis ("04--03"): that axis takes any bin and adds nothing to the distance.
@@ -30,10 +32,13 @@ class TagFilter {
   TagFilter(ULong64_t center, std::size_t n_axes, double max_distance);
   TagFilter(ULong64_t center, std::size_t n_axes, double max_distance, const std::vector<double>& norm);
 
+  void SetDefaultNorm(const std::vector<double>& norm);
+
   double Distance2(ULong64_t tag) const;
   bool Pass(ULong64_t tag) const;
 
  private:
+  void SetNorm(const std::vector<double>& norm);
   void CheckAxesOf(ULong64_t tag) const;
   bool InBox(ULong64_t tag) const;
 
@@ -42,6 +47,7 @@ class TagFilter {
   std::array<int, kMaxAxes> center_bins_{};
   std::array<bool, kMaxAxes> any_bin_{};
   std::array<double, kMaxAxes> norm_{};
+  bool own_norm_{true};
   std::array<int, kMaxAxes> widths_{};
   bool box_{false};
   double max_distance2_{0};
