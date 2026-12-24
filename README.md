@@ -75,6 +75,18 @@ tags:
   - {name: STS_Mull, branch: RecEventHeader, field: M,      edges: [0, 50, 100, 200, 400, 1000]}
 ```
 
+Each entry of `tags:` gives its bins in one of three ways:
+
+| Keys | Example | Bins |
+|---|---|---|
+| `edges` | `edges: [0, 50, 100, 400]` | as written |
+| `range` + `width` | `range: [0, 16], width: 2` | 2 wide each; the width must divide the range evenly |
+| `range` + `bins` | `range: [0, 16], bins: 8` | 8 equal ones |
+
+At most 98 bins fit in one entry.
+
+`norm` is an optional number > 0 per entry, 1 by default, e.g. `norm: 2`. The filter divides the entry's bin difference by it, so a larger norm makes the axis count less in the distance. It changes neither the bins nor the tags, but the tag files carry it: after changing it, encode again.
+
 ### Tag layout
 
 The tag is packed in **decimal digits, not bits**: every entry of `tags:` takes 2 decimal digits (bin 00–99: 0 underflow, 1..N bins, N+1 overflow or NaN), and **the first entry is in the most significant digits (MSB-first), the last in the two lowest digits**. For `n` entries, entry `k` (counting from 0, top to bottom) is
@@ -119,7 +131,7 @@ STS_Mull   5      STS_Mull < 0        6: STS_Mull >= 1000 or NaN
 
 No event is dropped for being out of range. To keep only values inside the edges, cut the two outer bins away, e.g. `evtag/10000%100 >= 1 && evtag/10000%100 <= 8` keeps `0 <= b < 16`.
 
-Every `<run>.evtag.root` also holds this rule and one line per entry of `tags:` as a `TMacro` named `ReadMe`, next to `evTree`:
+Every `<run>.evtag.root` also holds this rule and one line per entry of `tags:`, then the norms, as a `TMacro` named `ReadMe`, next to `evTree`:
 
 ```
 $ root -l run.evtag.root
@@ -131,7 +143,11 @@ axis      branch.field           from      to  bins  bin =            edges
 b         SimEventHeader.b          0      16     8  evtag/10000%100  0 2 4 6 8 10 12 14 16
 psi       SimEventHeader.psi_RP     0  6.2832     4  evtag/100%100    0 1.5708 3.1416 4.7124 6.2832
 STS_Mull  RecEventHeader.M          0    1000     5  evtag%100        0 50 100 200 400 1000
+
+norm per axis: 1 1 1
 ```
+
+`ReadNorms(tag_file)` (`output/EventTagOutput.hpp`) reads the norms back from a tag file, one per axis.
 
 ## Usage
 
