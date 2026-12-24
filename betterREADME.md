@@ -1,12 +1,35 @@
 # EventTagger
 
-Tags every event of [AnalysisTree](https://github.com/HeavyIonAnalysis/AnalysisTree) with a pre-configured tag system for a fast filtering and file selection. 
+Tags every event of [AnalysisTree](https://github.com/HeavyIonAnalysis/AnalysisTree) with a pre-configured tag system for fast filtering and file selection.
 
-It consists from 3 parts:
+It consists of 3 parts:
 
-1. Main library that build whole logic behind the EventTagger.
-2. CLI tools that gives you basic EventTagger functionality.
-3. **EventTagTask** - an AnalysisTree task library that allows you to integrate EventTagger inside of your own `AT::Task`.
+1. The main library that holds the whole logic behind EventTagger.
+2. CLI tools that give you the basic EventTagger functionality.
+3. **EventTagTask** - an AnalysisTree task library that allows you to integrate EventTagger into your own `AT::Task`.
+
+## Table of contents
+
+- [Building from source](#building-from-source)
+  - [Prerequisites](#1-prerequisites)
+  - [Building](#2-building)
+  - [Check](#3-check)
+- [EventTag](#eventtag)
+  - [Single Feature Tag](#single-feature-tag)
+  - [Multiple Feature Tag](#multiple-feature-tag)
+  - [Tags configuration](#tags-configuration)
+- [Tagging an event](#tagging-an-event)
+  - [CLI Tools](#cli-tools)
+  - [AT::Task](#attask)
+  - [Output](#output)
+- [Filtering](#filtering)
+  - [ROOT](#root)
+  - [Normalised distance](#normalised-distance)
+  - [AT::Task](#attask-1)
+- [Integration](#integration)
+  - [ROOT macro](#root-macro)
+  - [Your own CMake project](#your-own-cmake-project)
+  - [Common errors](#common-errors)
 
 # Building from source
 
@@ -31,12 +54,14 @@ If cmake can't find a dependency, point it there:
 - AnalysisTree somewhere else: `-DAnalysisTree_DIR=/path/to/AT/install/lib/cmake/AnalysisTree`
 - yaml-cpp from cbmanalysistools: `-DCMAKE_PREFIX_PATH=/path/to/cbmanalysistools/build/external/install`
 
-Options: 
-    `-DEVENTTAGGER_BUILD_TASK=OFF`: no EventTagTask library
-    `-DEVENTTAGGER_BUILD_APP=OFF`: no CLI apps
-    
-## 3. Check 
-If you didn't set `-DEVENTTAGGER_BUILD_APP` flag to `OFF` you should be able to do this:
+Options:
+
+- `-DEVENTTAGGER_BUILD_TASK=OFF`: no EventTagTask library
+- `-DEVENTTAGGER_BUILD_APPS=OFF`: no CLI apps
+
+## 3. Check
+
+If you didn't set the `-DEVENTTAGGER_BUILD_APPS` flag to `OFF`, you should be able to do this:
 
 ```bash
 build/EventTagCodec --help
@@ -44,11 +69,11 @@ build/EventTagCodec --help
 
 The programs work straight from `build/`.
 
-# EventTag 
+# EventTag
 
 ## Single Feature Tag
 
-Core feature of this tool are tags. The tag is number that describes you characteristics of an event. Every entry of `tags` consists of 2 digits in range `[00-N+1]`, where `00` describes an underflow, `[01, N]` describes our bins and `N+1` describes overflow (as you can see `N` can be up to `98`). For example a `psi` parameter with values in range `[0, 3.1416]` can be describe by a tag with 6 bins in following way:
+The core feature of this tool is tags. A tag is a number that describes the characteristics of an event. Every entry of `tags` takes 2 digits in the range `[00-N+1]`, where `00` describes an underflow, `[01, N]` describes our bins and `N+1` describes an overflow (as you can see, `N` can be up to `98`). For example, a `psi` parameter with values in the range `[0, 3.1416)` can be described by a tag with 6 bins in the following way:
 
 | Bin  | Range of `psi`       |
 |------|----------------------|
@@ -66,7 +91,7 @@ Every bin includes its lower edge and excludes its upper edge, so an event with 
 
 ## Multiple Feature Tag
 
-EventTag can consist with up to 9 features (18 digits). For `n` entries, entry `k` (counting from 0, top to bottom) can be accessed in a following way:
+An EventTag can consist of up to 9 features (18 digits). For `n` entries, entry `k` (counting from 0, top to bottom) can be accessed in the following way:
 
 ```
 bin_k = ( tag / 100^(n-1-k) ) % 100        (integer division)
@@ -75,7 +100,7 @@ bin_k = ( tag / 100^(n-1-k) ) % 100        (integer division)
 
 ## Tags configuration
 
-Heaving an AnalysisTree file (or files) we want to select our features that will be used in our tags and configure them. It is done via configuration file with `.yaml` format. Here is an example:
+Having an AnalysisTree file (or files), we want to select the features that will be used in our tags and configure them. This is done via a configuration file in `.yaml` format. Here is an example:
 
 ```yaml
 input:
@@ -90,9 +115,10 @@ tags:
 ```
 
 It consists of 3 blocks:
-1. **Input**: Under `filelist` a `.txt` file provided that lists AnalysisTree binaries. It uses the same format as ATKFPF and other AnalysisTree based tools: one file per line and each file should be given with a full path. Under `tree` a tree name that is used in AnalysisTree binaries should be provided.
-2. **Output**: `dir` sets a name for an output directory. More on output can be read here:
-3. **Tags**: Sets our tags. `branch` and `field` properties are showing where the features locates inside AnalysisTree binary, while `name` sets a feature name inside tag. More on tags configuration below.
+
+1. **Input**: Under `filelist`, provide a `.txt` file that lists the AnalysisTree binaries. It uses the same format as ATKFPF and other AnalysisTree-based tools: one file per line, and each file should be given with a full path. Under `tree`, provide the tree name that is used in the AnalysisTree binaries.
+2. **Output**: `dir` sets the name of the output directory. More on the output can be read here: [Output](#output).
+3. **Tags**: Sets our tags. `branch` and `field` show where the feature is located inside the AnalysisTree binary, while `name` sets the feature name inside the tag. More on the tags configuration below.
 
 Each feature can be configured in one of three ways:
 
@@ -102,40 +128,40 @@ Each feature can be configured in one of three ways:
 | `range` + `n_bins` | `range: [0, 16], n_bins: 8` | 8 equal ones |
 | `edges` | `edges: [0, 50, 100, 400]` | as written |
 
-`norm` is an optional number > 0 per entry, 1 by default. It is used in filtering, you can read more about it here: .
+`norm` is an optional number > 0 per entry, 1 by default. It is used in filtering; you can read more about it here: [Normalised distance](#normalised-distance).
 
-Features are packed in most significant first order.
+Features are packed in most-significant-first order: the first entry of `tags` takes the leftmost digits.
 
 # Tagging an event
 
-There are 2 main ways to tag files: via a CLI tool or as a part of you own `AT::Task`. You also can use plain library part in yours ROOT macros if you don't want to use AnalysisTree framework.
+There are 2 main ways to tag files: via a CLI tool or as a part of your own `AT::Task`. You can also use the plain library in your ROOT macros if you don't want to use the AnalysisTree framework, see [Integration](#integration).
 
 ## CLI Tools
 
-Main CLI tool is `EventTagCodec` that allows you to encode and decode tags. Here is an example for some arbitrary `config.yaml`:
+The main CLI tool is `EventTagCodec`, which allows you to encode and decode tags. Here is an example for some arbitrary `config.yaml`:
 
 ```bash
 # Move to directory with config.yaml
 # 1. Encode: one tag file per input into output.dir (evtag_out/)
-path_to_EvenTagger/EventTagger/build/EventTagCodec encode -i config.yaml
+path_to_EventTagger/EventTagger/build/EventTagCodec encode -i config.yaml
 # You can also use flags if you want to change input or output:
 # -f other_files.txt / -o other_dir override the config
 
 # 2. Decode a tag back into value intervals
-path_to_EvenTagger/EventTagger/build/EventTagCodec decode -i config.yaml 040201
+path_to_EventTagger/EventTagger/build/EventTagCodec decode -i config.yaml 040201
 #   SimEventHeader.b       6 <= b < 8  (bin 4 of 8)
-#   SimEventHeader.psi_RP  1.5708 <= psi < 3.1416  (bin 2 of 4)
+#   SimEventHeader.psi_RP  1.0472 <= psi < 2.0944  (bin 2 of 6)
 #   RecEventHeader.M       0 <= STS_Mull < 50  (bin 1 of 5)
 ```
 
-There is also `EventTagViz` tool that can visualize you a how binning separates data:
+There is also the `EventTagViz` tool that can show you how the binning separates the data:
 
 ```bash
 # 3. Plots: evtag_viz.pdf / .png in output.dir
-path_to_EvenTagger/EventTagger/build/EventTagViz -i config.yaml
+path_to_EventTagger/EventTagger/build/EventTagViz -i config.yaml
 ```
 
-PUT AN EXAMLE PICTURE HERE
+![EventTagViz output: one histogram per feature with its bins](example/results/evtag_viz.png)
 
 ## AT::Task
 
@@ -144,7 +170,7 @@ PUT AN EXAMLE PICTURE HERE
 ROOT needs the EventTagger and AnalysisTree libraries and headers on its paths. Load them once per shell:
 
 ```bash
-source path_to_EvenTagger/EventTagger/build/evtag_env.sh                 # build tree
+source path_to_EventTagger/EventTagger/build/evtag_env.sh                 # build tree
 ```
 
 In your own macro, add `EventTagTask` to the `TaskManager` before the tasks that need the tag; they read the current event's tag with `GetTag()` (see [Filtering](#filtering)):
@@ -167,15 +193,15 @@ void my_analysis() {
 
 ## Output
 
-After tagging your data you will get `<run>.evtag.root` file, for each run binary. It will consists of 3 elements:
+After tagging your data you will get one `<run>.evtag.root` file for each run binary. It consists of 3 elements:
 
-1. `evTree`: a `TTree` where our tags for each event in a run a stored.
-2. `norm`: a `vector` that have a normalization values inside of it. If none were provided than it will consists of 1.
-3. `ReadMe`: a `TMacro` that describes a configuration file that was used. To see it use: `ReadMe->Print()` inside of ROOT session.
+1. `evTree`: a `TTree` where the tags for each event in a run are stored.
+2. `norm`: a `vector` that has the normalisation values inside of it. If none were provided, it consists of ones.
+3. `ReadMe`: a `TMacro` that describes the configuration that was used. To see it, use `ReadMe->Print()` inside a ROOT session.
 
 # Filtering
 
-Filtering allows to select only events that are falling under restrictions that can be derived from EventTag. You can select events by their tag in your own code. It works on the tag files written by `EventTagCodec encode` or `EventTagTask`, or on the tag of the current event while `EventTagTask` runs. You can filter data in a plain ROOT macro or inside yours `AT::Task`.
+Filtering allows you to select only the events that fall under restrictions that can be derived from an EventTag. You can select events by their tag in your own code. It works on the tag files written by `EventTagCodec encode` or `EventTagTask`, or on the tag of the current event while `EventTagTask` runs. You can filter data in a plain ROOT macro or inside your `AT::Task`.
 
 
 ## ROOT
@@ -199,12 +225,12 @@ const TagFilter box("040203", {1, 0, 2});
 box.Pass(50205);                         // true: every axis within its width
 ```
 
-- **Distance:** `Pass(tag)` is true when `tag` is at most the distance from the center.
+- **Distance:** `Pass(tag)` is true when `tag` is at most the given distance from the center.
 - **Norm:** a distance cut can weigh the axes, see [Normalised distance](#normalised-distance).
 - **Any bin:** write `--` for an axis in the center. That axis is not cut on and adds nothing to the distance. It works with both the distance and the box.
 - **Box:** give one width per axis instead of a distance. Every axis must be within its width of the center, |bin − center| ≤ width. The widths need exactly one entry per axis, `--` axes included (their width is ignored), and none may be negative. Widths are symmetric around the center, so a window with no middle bin, like 3..6, needs a cut of your own with `BinOf` (`tag/EventTagLayout.hpp`).
 
-`Pass` throws for a tag with more axes than the center. `Distance2(tag)` gives the squared distance to the center over the axes that are cut on, for every kind of cut.
+`Pass` throws an exception for a tag with more axes than the center. `Distance2(tag)` gives the squared distance to the center over the axes that are cut on, for every kind of cut.
 
 To list the passing events of one tag file, `NearEvents` walks it and yields each entry that passes with its tag and squared distance:
 
@@ -263,7 +289,7 @@ If the tag files aren't all in one folder, pass them as a list instead, one per 
 AddTagFriend(*man->GetChain(), ReadFileList("tags.txt"));
 ```
 
-`AddTagFriend` throws if an input has no tag file, if the list has another number of files than the chain has inputs, or if a tag file's run name isn't its input's. On each new input file `TagSelection` checks that the tag file is the input's (same run name) and has as many entries, and throws if not. The friend is a plain ROOT friend, so `evTree.evtag` also works in `chain->Draw` and `chain->GetEntries(selection)`. The chain owns the tag chain and deletes it with itself.
+`AddTagFriend` throws an exception if an input has no tag file, if the list has another number of files than the chain has inputs, or if a tag file's run name isn't its input's. On each new input file `TagSelection` checks that the tag file is the input's (same run name) and has as many entries, and throws an exception if not. The friend is a plain ROOT friend, so `evTree.evtag` also works in `chain->Draw` and `chain->GetEntries(selection)`. The chain owns the tag chain and deletes it with itself.
 
 With `EventTagTask` in the same `TaskManager`, take the tag from it instead and skip the tag files: `TagSelection(TagFilter("040203", 1.), *tagger)`, with the tagger added before your task.
 
@@ -282,34 +308,38 @@ The `TaskManager` still reads every event; `Pass()` only lets `Exec()` skip the 
 
 ### Multiple Filters
 
-If you want complex condition you can pass multiple conditions in yours task
+If you want a complex condition, you can pass multiple filters to your task. This one selects an event if at least one of its filters passes:
 
 ```cpp
 class MyMultiTask : public AnalysisTree::Task {
  public:
-  MyMultiTask(std::vector<TagFilter> filters)
-      : selections_(std::move(filters)) {}
+  explicit MyMultiTask(const std::vector<TagFilter>& filters) : selections_(filters.begin(), filters.end()) {}
 
+  void Init() override {}
   void Exec() override {
-    bool pass = true;
-    for (TagSelection& s : selections_)
-      pass = (pass || s.Pass());
+    bool pass = false;
+    for (TagSelection& s : selections_) pass = pass || s.Pass();
     if (pass) ++passed_;
   }
+  void Finish() override { std::cout << passed_ << " events passed\n"; }
 
  private:
-  std::vector<TagSelection> selections_;   // moved from the filters
+  std::vector<TagSelection> selections_;
+  long passed_ = 0;
 };
 ```
 
-And than just pass multiple filters:
+And then just pass multiple filters:
+
 ```cpp
 man->AddTask(new MyMultiTask({
-                    TagFilter("040203", 1.), 
-                    TagFilter("04----", {0, 0, 0}), 
-                    TagFilter("----03", {0, 0, 2})}
-));
+    TagFilter("040203", 1.),
+    TagFilter("04----", {0, 0, 0}),
+    TagFilter("----03", {0, 0, 2}),
+}));
 ```
+
+To select an event only if every filter passes, start with `pass = true` and use `pass = pass && s.Pass()`.
 
 ### Optimization
 
