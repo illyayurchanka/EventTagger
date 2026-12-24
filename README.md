@@ -81,7 +81,7 @@ Each entry of `tags:` gives its bins in one of three ways:
 |---|---|---|
 | `edges` | `edges: [0, 50, 100, 400]` | as written |
 | `range` + `width` | `range: [0, 16], width: 2` | 2 wide each; the width must divide the range evenly |
-| `range` + `bins` | `range: [0, 16], bins: 8` | 8 equal ones |
+| `range` + `n_bins` | `range: [0, 16], n_bins: 8` | 8 equal ones |
 
 At most 98 bins fit in one entry.
 

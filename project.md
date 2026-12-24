@@ -51,14 +51,14 @@ Reading back: `ParseTag` / `Bins` / `DecodeBin` turn a tag into value intervals;
 - `Config` holds the tree name, file list, output dir and the axes.
 - `ReadConfig(path)` parses and validates the YAML file; an error names the file and the path down to the bad value (`tags[1].edges`), and yaml-cpp's conversion errors add the line.
 - `Show(v)` prints a number the way the error messages want it: 15 significant digits.
-- `OnlyKeys` (internal) checks a node is a map with only the allowed keys, so a typo like `bin:` is an error.
+- `OnlyKeys` (internal) checks a node is a map with only the allowed keys, so a typo like `bins:` is an error.
 - `Need` (internal) returns a required child or throws "needs 'key'".
 - `As<T>` (internal) converts a value with yaml-cpp, naming the path; a blank value is an error, not the text "null".
 - `Home` (internal) replaces a leading `~/` with `$HOME/`.
 - `CheckBinCount` (internal) throws the "at most 98 bins" error.
 - `DropRoundingNoise` (internal) rounds an edge to 15 significant digits of the range, so `range` edges equal the same values written as `edges:`.
 - `EvenEdges` (internal) builds evenly spaced edges, the last one exactly the end of the range.
-- `RangeEdges` (internal) reads `range: [lo, hi]` with `width` or `bins`, and checks the bin count before building the edges.
+- `RangeEdges` (internal) reads `range: [lo, hi]` with `width` or `n_bins`, and checks the bin count before building the edges.
 - `CheckEdges` (internal) names the first edge that is not above the previous one, and checks the bin count.
 - `ReadAxis` (internal) reads one `tags:` entry into a `TagAxis`.
 
@@ -142,7 +142,7 @@ Reading back: `ParseTag` / `Bins` / `DecodeBin` turn a tag into value intervals;
 
 ## Rules worth knowing
 
-- Config: `input.tree` is required; unknown keys and blank values are errors; tag names must be unique; a tag gives either increasing `edges`, or `range` with exactly one of `width` (dividing the range evenly) and `bins` (a whole number from 1 to 98); mixing `edges` with the others is an error.
+- Config: `input.tree` is required; unknown keys and blank values are errors; tag names must be unique; a tag gives either increasing `edges`, or `range` with exactly one of `width` (dividing the range evenly) and `n_bins` (a whole number from 1 to 98); mixing `edges` with the others is an error.
 - `norm` is one finite number > 0 per tag. It never affects bins or tags, but the tag files carry it, so changing it means encoding again.
 - Edges are checked against each input: whole numbers on int/bool fields.
 - `EventTagTask` must see every event: event cuts on it and runs that skip events are errors.

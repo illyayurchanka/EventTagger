@@ -315,7 +315,7 @@ def test_norms_from_the_config_reach_the_filter_through_the_tag_file(tmp_path):
     config = read_config(tmp_path, """
 input: {tree: rTree}
 tags:
-  - {name: b, branch: SimEventHeader, field: b, range: [0, 16], bins: 8, norm: 2}
+  - {name: b, branch: SimEventHeader, field: b, range: [0, 16], n_bins: 8, norm: 2}
   - {name: M, branch: RecEventHeader, field: M, edges: [0, 50, 100, 400, 1000]}
 """)
     cpp.EncodeFile(sample, config, str(tmp_path))

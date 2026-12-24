@@ -123,7 +123,7 @@ AXES_README = [
 AXES_WITH_NORMS = """
 input: {tree: rTree}
 tags:
-  - {name: b, branch: SimEventHeader, field: b, range: [0, 16], bins: 8, norm: 2}
+  - {name: b, branch: SimEventHeader, field: b, range: [0, 16], n_bins: 8, norm: 2}
   - {name: M, branch: RecEventHeader, field: M, edges: [0, 50, 100, 400, 1000]}
   - {name: psi, branch: SimEventHeader, field: psi, edges: [0, 3, 6], norm: 0.0833}
 """

@@ -67,16 +67,16 @@ std::vector<double> EvenEdges(double lo, double hi, long n, double step, double 
 }
 
 std::vector<double> RangeEdges(const YAML::Node& tag, const std::string& where) {
-  if (static_cast<bool>(tag["width"]) == static_cast<bool>(tag["bins"]))
-    Fail(where, "'range' needs exactly one of 'width' and 'bins'");
+  if (static_cast<bool>(tag["width"]) == static_cast<bool>(tag["n_bins"]))
+    Fail(where, "'range' needs exactly one of 'width' and 'n_bins'");
   const auto r = As<std::vector<double>>(tag["range"], where + ".range");
   if (r.size() != 2 || !(r[0] < r[1])) Fail(where + ".range", "expected [lo, hi] with lo < hi");
   const double span = r[1] - r[0];
 
-  if (tag["bins"]) {
-    const double n = As<double>(tag["bins"], where + ".bins");
-    if (!(n >= 1) || n != std::floor(n)) Fail(where + ".bins", "expected a whole number >= 1");
-    CheckBinCount(n, where + ".bins");
+  if (tag["n_bins"]) {
+    const double n = As<double>(tag["n_bins"], where + ".n_bins");
+    if (!(n >= 1) || n != std::floor(n)) Fail(where + ".n_bins", "expected a whole number >= 1");
+    CheckBinCount(n, where + ".n_bins");
     if (!std::isfinite(span)) Fail(where + ".range", "expected finite numbers");
     return EvenEdges(r[0], r[1], std::lround(n), span, n);
   }
@@ -101,7 +101,7 @@ void CheckEdges(const std::vector<double>& e, const std::string& where) {
 }
 
 TagAxis ReadAxis(const YAML::Node& tag, const std::string& where) {
-  OnlyKeys(tag, where, {"name", "branch", "field", "edges", "range", "width", "bins", "norm"});
+  OnlyKeys(tag, where, {"name", "branch", "field", "edges", "range", "width", "n_bins", "norm"});
   TagAxis axis;
   axis.branch = As<std::string>(Need(tag, "branch", where), where + ".branch");
   axis.field = As<std::string>(Need(tag, "field", where), where + ".field");
@@ -110,8 +110,8 @@ TagAxis ReadAxis(const YAML::Node& tag, const std::string& where) {
     axis.norm = As<double>(tag["norm"], where + ".norm");
     if (!std::isfinite(axis.norm) || !(axis.norm > 0)) Fail(where + ".norm", "expected a finite number > 0");
   }
-  if (tag["edges"] && (tag["range"] || tag["width"] || tag["bins"]))
-    Fail(where, "'edges' excludes 'range', 'width' and 'bins'");
+  if (tag["edges"] && (tag["range"] || tag["width"] || tag["n_bins"]))
+    Fail(where, "'edges' excludes 'range', 'width' and 'n_bins'");
   if (tag["edges"]) {
     axis.edges = As<std::vector<double>>(tag["edges"], where + ".edges");
     CheckEdges(axis.edges, where + ".edges");
@@ -119,7 +119,7 @@ TagAxis ReadAxis(const YAML::Node& tag, const std::string& where) {
     axis.edges = RangeEdges(tag, where);
     CheckEdges(axis.edges, where + ".range");
   } else {
-    Fail(where, "needs 'edges', or 'range' with 'width' or 'bins'");
+    Fail(where, "needs 'edges', or 'range' with 'width' or 'n_bins'");
   }
   return axis;
 }

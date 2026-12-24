@@ -1,6 +1,6 @@
 /*
  * The YAML config: input tree and file list, output dir, and the list of TagAxis entries
- * (name, event-header branch and field, bin edges given as edges, range + width or range + bins, and norm,
+ * (name, event-header branch and field, bin edges given as edges, range + width or range + n_bins, and norm,
  * the number the filter divides the axis's bin differences by; it never affects bins or tags).
  * ReadConfig parses and validates the file into a Config; TagAxis::Bin maps a value to its bin
  * (0 underflow, 1..N, N+1 overflow or NaN). Every later step (input/, codec/, format/, output/) takes a Config.
