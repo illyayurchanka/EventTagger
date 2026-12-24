@@ -92,7 +92,7 @@ No event is dropped for being out of range. To keep only values inside the edges
 
 ### Tag with several features
 
-A tag can hold up to 9 features (18 digits). They are packed most significant first: the first entry of `tags` takes the leftmost digits. For example, tag `040201` means bin 4 of the first feature, bin 2 of the second and bin 1 of the third.
+A tag can hold up to 9 features (18 digits). They are packed most significant first: the first entry of `tags` takes the leftmost digits. For example, tag `040201` means bin 4 of the first feature, bin 2 of the second and bin 1 of the third (it is stored as a number, so without the leading zero: `40201`).
 
 With `n` features, the bin of feature `k` (counting from 0) is:
 
@@ -149,7 +149,7 @@ If you don't want to use the AnalysisTree framework, you can call the library fr
 path_to_EventTagger/EventTagger/build/EventTagCodec encode -i config.yaml
 #   -f other_files.txt and -o other_dir override the config
 
-# 2. Decode a tag back into value intervals
+# 2. Decode a tag back into value intervals (several tags at once: decode -i config.yaml 040201 050803)
 path_to_EventTagger/EventTagger/build/EventTagCodec decode -i config.yaml 040201
 #   SimEventHeader.b       6 <= b < 8  (bin 4 of 8)
 #   SimEventHeader.psi_RP  1.0472 <= psi < 2.0944  (bin 2 of 6)
@@ -161,6 +161,7 @@ path_to_EventTagger/EventTagger/build/EventTagCodec decode -i config.yaml 040201
 ```bash
 # Plots: evtag_viz.pdf / .png in output.dir
 path_to_EventTagger/EventTagger/build/EventTagViz -i config.yaml
+#   -f other_files.txt and -o other_dir override the config
 ```
 
 ![EventTagViz output: one histogram per feature with its bins](example/results/evtag_viz.png)
@@ -192,6 +193,8 @@ void my_analysis() {
   man->Finish();
 }
 ```
+
+`tagger->SetOutputDir("other_dir")`, called before `Init`, replaces `output.dir` from the config.
 
 ### Output
 
