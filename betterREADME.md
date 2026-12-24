@@ -2,6 +2,8 @@
 
 Tags every event of [AnalysisTree](https://github.com/HeavyIonAnalysis/AnalysisTree) with a pre-configured tag system for fast filtering and file selection.
 
+Tags can be built from any event-header field; integer fields, such as a multiplicity, need whole-number bin edges.
+
 It has three parts:
 
 1. **EventTag**: the main library that holds the program logic.
@@ -98,6 +100,16 @@ With `n` features, the bin of feature `k` (counting from 0) is:
 
 ```
 bin_k = ( tag / 100^(n-1-k) ) % 100        (integer division)
+```
+
+To read a single bin, for example the second of three features (`k = 1`, `n = 3`):
+
+```cpp
+#include "tag/EventTagLayout.hpp"
+
+BinOf(40201, 3, 1);                              // 2: BinOf(tag, n, k)
+Bins(40201, 3);                                  // {4, 2, 1, 0, ...}: all bins at once
+evTree->Draw("evtag", "evtag/100%100 == 2");     // the same bin as a cut in a tag file
 ```
 
 ### Configuration
@@ -198,7 +210,9 @@ void my_analysis() {
 
 ### Output
 
-Every input file `<run>.analysistree.root` gets its own tag file `<run>.evtag.root` with three objects:
+Every input file `<run>.analysistree.root` gets its own tag file `<run>.evtag.root`, where entry *i* is the tag of event *i*. `<run>` is the file name up to its first dot, so inputs that share it need different output folders.
+
+A tag file has three objects:
 
 1. `evTree`: a `TTree` where the tags for each event in a run are stored.
 2. `norm`: a `std::vector<double>` with the norm of every feature (1 where the configuration gives none).
