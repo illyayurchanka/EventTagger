@@ -129,18 +129,30 @@ tags:
 """
 
 
-def test_readme_lines_give_the_layout_then_an_aligned_table_with_one_row_per_axis_first_axis_first(tmp_path):
-    assert list(cpp.ReadMeLines(read_config(tmp_path, AXES))) == AXES_README
+def test_readme_lines_give_the_input_then_the_layout_then_an_aligned_table_with_one_row_per_axis_first_axis_first(tmp_path):
+    assert list(cpp.ReadMeLines(read_config(tmp_path, AXES), "/data/a.root")) == ["input: /data/a.root", "", *AXES_README]
 
 
 def test_the_readme_in_the_tag_file_holds_the_readme_lines(tmp_path):
     sample = write_sample(tmp_path / "sample.analysistree.root")
     cpp.EncodeFile(sample, read_config(tmp_path, AXES), str(tmp_path))
-    assert read_readme(cpp.TagFilePath(str(tmp_path), sample)) == AXES_README
+    assert read_readme(cpp.TagFilePath(str(tmp_path), sample)) == [f"input: {sample}", "", *AXES_README]
+
+
+def test_the_readme_gives_a_relative_input_as_a_full_path(tmp_path, monkeypatch):
+    (tmp_path / "work").mkdir()
+    monkeypatch.chdir(tmp_path / "work")
+    lines = cpp.ReadMeLines(read_config(tmp_path, AXES), "../run/a.root")
+    assert lines[0] == f"input: {tmp_path.resolve()}/run/a.root"
+
+
+def test_the_readme_gives_an_input_url_unchanged(tmp_path):
+    url = "root://server//data/a.root"
+    assert cpp.ReadMeLines(read_config(tmp_path, AXES), url)[0] == f"input: {url}"
 
 
 def test_the_last_readme_line_gives_the_norms_in_config_order(tmp_path):
-    assert list(cpp.ReadMeLines(read_config(tmp_path, AXES_WITH_NORMS)))[-2:] == ["", "norm per axis: 2 1 0.0833"]
+    assert list(cpp.ReadMeLines(read_config(tmp_path, AXES_WITH_NORMS), "a.root"))[-2:] == ["", "norm per axis: 2 1 0.0833"]
 
 
 @pytest.mark.parametrize("yaml, norms", [(AXES, [1, 1]), (AXES_WITH_NORMS, [2, 1, 0.0833])])
@@ -172,5 +184,6 @@ def test_readme_print_in_root_dash_l_shows_the_readme(tmp_path):
     cpp.EncodeFile(sample, read_config(tmp_path, AXES), str(tmp_path))
     code, out = run(PATHS["root"], "-l", "-b", "-q", cpp.TagFilePath(str(tmp_path), sample), "-e", "ReadMe->Print();")
     assert code == 0, out
+    assert f"input: {sample}" in out
     for line in AXES_README[3:]:
         assert line in out

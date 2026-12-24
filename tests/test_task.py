@@ -117,7 +117,7 @@ def test_event_tag_task_writes_the_readme_lines_into_each_tag_file(tmp_path):
     sample, files = one_sample_file(tmp_path)
     task = cpp.EventTagTask(tagger_config(tmp_path, "readme", tmp_path / "out"))
     run_job([task], files)
-    assert read_readme(cpp.TagFilePath(str(tmp_path / "out"), sample)) == list(cpp.ReadMeLines(task.GetConfig()))
+    assert read_readme(cpp.TagFilePath(str(tmp_path / "out"), sample)) == list(cpp.ReadMeLines(task.GetConfig(), sample))
 
 
 def test_a_consumer_after_event_tag_task_sees_the_current_tag_and_sim_particles(tmp_path):
@@ -156,6 +156,7 @@ def test_three_files_get_one_tag_file_each_with_the_same_tags_as_encode_file(tmp
         tags = read_tags(cpp.TagFilePath(out, sample))
         assert len(tags) == count, sample
         assert tags == expected, sample
+        assert read_readme(cpp.TagFilePath(out, sample))[0] == f"input: {sample}"
         all_tags += expected
 
         encode_dir = tmp_path / f"encode{i}"
