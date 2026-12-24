@@ -17,7 +17,7 @@ Tags every event of [AnalysisTree](https://github.com/HeavyIonAnalysis/AnalysisT
 ```bash
 git clone https://git.cbm.gsi.de/i.yurchanka/eventtagger.git EventTagger
 cd EventTagger
-cmake -S . -B build -DEVENTTAGGER_TESTS=OFF
+cmake -S . -B build
 cmake --build build -j
 ```
 
@@ -26,9 +26,7 @@ If cmake can't find a dependency, point it there:
 - AnalysisTree somewhere else: `-DAnalysisTree_DIR=/path/to/AT/install/lib/cmake/AnalysisTree`
 - yaml-cpp from cbmanalysistools: `-DCMAKE_PREFIX_PATH=/path/to/cbmanalysistools/build/external/install`
 
-Leave out `-DEVENTTAGGER_TESTS=OFF` once the Python environment from [Tests](#tests) exists.
-
-Options: `-DEVENTTAGGER_BUILD_TASK=OFF` (no `EventTagTask`), `-DEVENTTAGGER_BUILD_APPS=OFF` (library only), `-DEVENTTAGGER_TESTS=OFF`.
+Options: `-DEVENTTAGGER_BUILD_TASK=OFF` (no `EventTagTask`), `-DEVENTTAGGER_BUILD_APPS=OFF` (library only), `-DEVENTTAGGER_TESTS=ON` (off by default, see [Tests](#tests)).
 
 ### 3. Check
 
@@ -59,7 +57,7 @@ uv pip install pytest
 
 Without a `.venv`, cmake uses `python3`; it stops with a hint if that Python can't import ROOT and pytest. If uv answers "Broken Python installation" (Homebrew Python on macOS 26.2 links an old system `libexpat`), put `DYLD_LIBRARY_PATH=/opt/homebrew/opt/expat/lib` in front of both uv commands.
 
-Then run them all with `ctest --test-dir build --output-on-failure`, or one file with `cd tests && ../.venv/bin/python -m pytest test_config.py`. To use another Python, pass `-DEVENTTAGGER_PYTHON=/path/to/python` to cmake.
+The tests are off by default. Turn them on with `cmake -S . -B build -DEVENTTAGGER_TESTS=ON` and build, then run them all with `ctest --test-dir build --output-on-failure`, or one file with `cd tests && ../.venv/bin/python -m pytest test_config.py`. To use another Python, pass `-DEVENTTAGGER_PYTHON=/path/to/python` to cmake.
 
 ## Config
 
