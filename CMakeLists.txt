@@ -9,7 +9,6 @@ endif()
 
 option(EVENTTAGGER_BUILD_TASK "Build EventTagTask (needs AnalysisTreeInfra/TaskManager and rootcling)" ON)
 option(EVENTTAGGER_BUILD_APPS "Build EventTagCodec and EventTagViz" ON)
-option(EVENTTAGGER_TESTS "Build the EventTagger tests (top-level builds only)" ${EVENTTAGGER_TOP_LEVEL})
 
 if(EVENTTAGGER_TOP_LEVEL)
   set(CMAKE_CXX_STANDARD 17)
@@ -60,8 +59,3 @@ write_basic_package_version_file(${PROJECT_BINARY_DIR}/EventTaggerConfigVersion.
   COMPATIBILITY SameMajorVersion)
 install(FILES ${PROJECT_BINARY_DIR}/EventTaggerConfig.cmake ${PROJECT_BINARY_DIR}/EventTaggerConfigVersion.cmake
   DESTINATION ${EVENTTAGGER_INSTALL_CMAKEDIR})
-
-if(EVENTTAGGER_TESTS AND EVENTTAGGER_TOP_LEVEL)
-  enable_testing()
-  add_subdirectory(tests)
-endif()

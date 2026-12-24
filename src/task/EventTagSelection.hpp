@@ -8,8 +8,6 @@
 #include <TLeaf.h>
 #include <TTree.h>
 
-#include <AnalysisTree/Chain.hpp>
-
 #include "EventTagTask.hpp"
 #include "filter/EventTagFilter.hpp"
 
