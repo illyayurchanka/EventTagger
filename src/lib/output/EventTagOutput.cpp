@@ -21,6 +21,14 @@
 
 namespace fs = std::filesystem;
 
+namespace {
+
+std::string FullPath(const std::string& path) {
+  return path.find("://") == std::string::npos ? fs::weakly_canonical(path).string() : path;
+}
+
+}
+
 std::string RunName(const std::string& in_path) {
   const std::string name = fs::path(in_path).filename().string();
   return name.substr(0, name.find('.'));
@@ -30,7 +38,7 @@ std::string TagFilePath(const std::string& out_dir, const std::string& in_path) 
   return (fs::path(out_dir) / (RunName(in_path) + ".evtag.root")).string();
 }
 
-std::vector<std::string> ReadMeLines(const Config& cfg) {
+std::vector<std::string> ReadMeLines(const Config& cfg, const std::string& in_path) {
   using Row = std::array<std::string, 7>;
   const std::array<bool, 7> right = {false, false, true, true, true, false, false};
   std::vector<Row> rows = {{"axis", "branch.field", "from", "to", "bins", "bin =", "edges"}};
@@ -50,6 +58,7 @@ std::vector<std::string> ReadMeLines(const Config& cfg) {
     for (std::size_t c = 0; c < row.size(); ++c) width[c] = std::max(width[c], row[c].size());
 
   std::vector<std::string> lines = {
+      "input: " + FullPath(in_path), "",
       "evtag: one ULong64_t per event, 2 decimal digits per axis, first axis in the most significant digits",
       "bin 0 = underflow, 1..N = bins, N+1 = overflow or NaN", ""};
   for (const Row& row : rows) {
@@ -67,9 +76,9 @@ std::vector<std::string> ReadMeLines(const Config& cfg) {
   return lines;
 }
 
-void WriteReadMe(TDirectory& dir, const Config& cfg) {
+void WriteReadMe(TDirectory& dir, const Config& cfg, const std::string& in_path) {
   TMacro readme(kReadMe, "how to read evtag");
-  for (const std::string& line : ReadMeLines(cfg)) readme.AddLine(line.c_str());
+  for (const std::string& line : ReadMeLines(cfg, in_path)) readme.AddLine(line.c_str());
   dir.WriteObject(&readme, kReadMe);
 }
 
@@ -110,6 +119,6 @@ Long64_t EncodeFile(const std::string& in_path, const Config& cfg, const std::st
   }
   out.Write();
   WriteNorms(out, cfg);
-  WriteReadMe(out, cfg);
+  WriteReadMe(out, cfg, in_path);
   return n;
 }

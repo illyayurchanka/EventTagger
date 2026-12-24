@@ -39,16 +39,16 @@ void EventTagTask::Init() {
 void EventTagTask::OpenFile() {
   CloseFile();
   fTreeNumber = fChain->GetTreeNumber();
-  const std::string in = fChain->GetFile()->GetName();
+  fInput = fChain->GetFile()->GetName();
   auto* conf = fChain->GetFile()->Get<Configuration>("Configuration");
-  if (!conf) throw std::runtime_error("EventTagTask: no Configuration in " + in);
+  if (!conf) throw std::runtime_error("EventTagTask: no Configuration in " + fInput);
   try {
     ResolveFields(fCfg, *conf);
   } catch (const std::exception& e) {
-    throw std::runtime_error("EventTagTask: " + in + ": " + e.what());
+    throw std::runtime_error("EventTagTask: " + fInput + ": " + e.what());
   }
 
-  const std::string out = TagFilePath(fOutputDir, in);
+  const std::string out = TagFilePath(fOutputDir, fInput);
   TDirectory::TContext keep_dir;
   fFile.reset(TFile::Open(out.c_str(), "RECREATE"));
   if (!fFile || fFile->IsZombie()) throw std::runtime_error("EventTagTask: cannot create " + out);
@@ -63,7 +63,7 @@ void EventTagTask::CloseFile() {
   fFile->cd();
   fTree->Write();
   WriteNorms(*fFile, fCfg);
-  WriteReadMe(*fFile, fCfg);
+  WriteReadMe(*fFile, fCfg, fInput);
   fFile.reset();
   fTree = nullptr;
 }

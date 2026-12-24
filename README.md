@@ -131,11 +131,13 @@ STS_Mull   5      STS_Mull < 0        6: STS_Mull >= 1000 or NaN
 
 No event is dropped for being out of range. To keep only values inside the edges, cut the two outer bins away, e.g. `evtag/10000%100 >= 1 && evtag/10000%100 <= 8` keeps `0 <= b < 16`.
 
-Every `<run>.evtag.root` also holds this rule and one line per entry of `tags:`, and the norms, as a `TMacro` named `ReadMe`, next to `evTree`:
+Every `<run>.evtag.root` also holds the full path of its input file, this rule, one line per entry of `tags:` and the norms, as a `TMacro` named `ReadMe`, next to `evTree`:
 
 ```
 $ root -l run.evtag.root
 root [1] ReadMe->Print()
+input: /data/run.analysistree.root
+
 evtag: one ULong64_t per event, 2 decimal digits per axis, first axis in the most significant digits
 bin 0 = underflow, 1..N = bins, N+1 = overflow or NaN
 

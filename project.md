@@ -6,7 +6,7 @@ The config lists up to 9 event-header fields (axes), each with bin edges. For ev
 
 **Tag format.** Two decimal digits per axis, first axis in the most significant digits: bins 7, 4, 1 give `70401`, written as text `070401`. For an axis with N bins (N+1 edges `e0..eN`), index 0 is underflow (`value < e0`), `1..N` are the bins (`e(i-1) ≤ value < e(i)`), and N+1 is overflow (`value ≥ eN`, and NaN). At most 98 bins per axis (so N+1 fits in two digits) and 9 axes (18 digits fit in a `ULong64_t`).
 
-**Tag file.** For input `<run>.analysistree.root`, `<output.dir>/<run>.evtag.root` holds one tree `evTree` with one branch `evtag` (`ULong64_t`) and one entry per input event, in the input's order. Next to it, the `TMacro` `ReadMe` explains the tag layout, lists the axes and their norms, and the `std::vector<double>` `norm` holds the norms for the filter.
+**Tag file.** For input `<run>.analysistree.root`, `<output.dir>/<run>.evtag.root` holds one tree `evTree` with one branch `evtag` (`ULong64_t`) and one entry per input event, in the input's order. Next to it, the `TMacro` `ReadMe` gives the full path of the input file, explains the tag layout, lists the axes and their norms, and the `std::vector<double>` `norm` holds the norms for the filter.
 
 ## Data flow
 
@@ -92,7 +92,7 @@ Reading back: `ParseTag` / `Bins` / `DecodeBin` turn a tag into value intervals;
 - `kReadMe` is the name `ReadMe` of the `TMacro`, `kNorm` the name `norm` of the stored norms.
 - `RunName(input)` returns the input file name up to its first dot (`00001` for `00001.analysistree.root`).
 - `TagFilePath(out_dir, input)` returns `<out_dir>/<run name>.evtag.root`.
-- `ReadMeLines(cfg)` returns the ReadMe text: the tag layout, a table with one row per axis, and the norms; `WriteReadMe(dir, cfg)` stores it.
+- `ReadMeLines(cfg, input)` returns the ReadMe text: the full path of the input (a URL as given), the tag layout, a table with one row per axis, and the norms; `WriteReadMe(dir, cfg, input)` stores it.
 - `Norms(cfg)` returns the norms, one per axis in config order; `WriteNorms(dir, cfg)` stores them and `ReadNorms(tag_file)` reads them back, throwing if the file has none.
 - `EncodeFile(input, cfg, out_dir)` writes `<run>.evtag.root` with one tag per event of the input, and returns the event count.
 
