@@ -31,3 +31,18 @@ def test_decode_app(tmp_path):
     code, out = run(app("EventTagCodec"), "decode", "-i", config, "02")
     assert code == 0
     assert "H.x  1 <= x < 2" in out
+
+
+@needs_task
+@needs_root
+def test_a_root_macro_can_include_only_the_selection_header(tmp_path):
+    macro = write(tmp_path / "only_selection.C", """#include "EventTagSelection.hpp"
+R__LOAD_LIBRARY(libEventTagTask)
+void only_selection() {
+  TagSelection selection(TagFilter("040203", 1.));
+  std::cout << "bin " << BinOf(40201, 3, 1) << std::endl;
+}
+""")
+    code, out = run_root(macro)
+    assert "bin 2" in out, out
+    assert "error:" not in out, out
