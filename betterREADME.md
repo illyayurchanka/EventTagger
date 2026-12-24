@@ -1,12 +1,12 @@
 # EventTagger
 
-EventTagger gives every event of an [AnalysisTree](https://github.com/HeavyIonAnalysis/AnalysisTree) file a tag: one number built from binned event-header fields. With the tags you can select events and files quickly.
+Tags every event of [AnalysisTree](https://github.com/HeavyIonAnalysis/AnalysisTree) with a pre-configured tag system for fast filtering and file selection.
 
 It has three parts:
 
-1. **EventTag**: the main library with all the logic.
+1. **EventTag**: the main library that holds the program logic.
 2. **EventTagCodec** and **EventTagViz**: command-line tools to tag files, decode tags and plot the binning.
-3. **EventTagTask**: an AnalysisTree task library, to tag and select events in your own `AT::Task`.
+3. **EventTagTask**: an AnalysisTree task library, to tag and filter events in your own `AT::Task`.
 
 ## Table of contents
 
@@ -73,13 +73,7 @@ The programs work straight from `build/`.
 
 ### Tag with one feature
 
-A tag is a number that describes an event. Each feature, i.e. each entry of `tags` in the configuration, takes two digits of it, which give the bin the event falls into:
-
-- `00`: underflow
-- `01` to `N`: the bins, at most 98
-- `N+1`: overflow
-
-For example, `psi` in the range `[0, 3.1416)` with 6 bins:
+The core feature of this tool is tags. A tag is a number that describes the characteristics of an event. Every entry of `tags` takes 2 digits in the range `[00-N+1]`, where `00` describes an underflow, `[01, N]` describes our bins and `N+1` describes an overflow (as you can see, `N` can be up to `98`). For example, a `psi` parameter with values in the range `[0, 3.1416)` can be described by a tag with 6 bins in the following way:
 
 | Bin  | Range of `psi`       |
 |------|----------------------|
@@ -108,7 +102,7 @@ bin_k = ( tag / 100^(n-1-k) ) % 100        (integer division)
 
 ### Configuration
 
-The features and their bins are set in a `.yaml` configuration file:
+Having an AnalysisTree file (or files), we want to select the features that will be used in our tags and configure them. This is done via a configuration file in `.yaml` format. Here is an example:
 
 ```yaml
 input:
@@ -132,17 +126,17 @@ The bins of a feature can be given in one of three ways:
 
 | Keys | Example | Bins |
 |---|---|---|
-| `range` + `width` | `range: [0, 16], width: 2` | each 2 wide; the width must divide the range evenly |
-| `range` + `n_bins` | `range: [0, 16], n_bins: 8` | 8 bins of equal width |
-| `edges` | `edges: [0, 50, 100, 400]` | between the edges as written |
+| `range` + `width` | `range: [0, 16], width: 2` | 2 wide each; the width must divide the range evenly |
+| `range` + `n_bins` | `range: [0, 16], n_bins: 8` | 8 equal ones |
+| `edges` | `edges: [0, 50, 100, 400]` | as written |
 
-`norm` is optional: a number above 0, 1 by default. It sets how much the feature counts in a distance cut, see [Normalised distance](#normalised-distance).
+`norm` is an optional number > 0 per entry, 1 by default. It sets how much the feature counts in a distance cut, see [Normalised distance](#normalised-distance).
 
 ## Tagging an event
 
 There are two ways to tag files: with a command-line tool, or as part of your own `AT::Task`.
 
-If you don't want to use the AnalysisTree framework, you can call the library from a plain ROOT macro, see [Integration](#integration).
+If you don't want to use the AnalysisTree framework, you can call the library from a plain ROOT macro.
 
 ### Command line
 
@@ -203,9 +197,9 @@ void my_analysis() {
 
 Every input file `<run>.analysistree.root` gets its own tag file `<run>.evtag.root` with three objects:
 
-1. `evTree`: a `TTree` with the tag of every event, in the order of the input file.
+1. `evTree`: a `TTree` where the tags for each event in a run are stored.
 2. `norm`: a `std::vector<double>` with the norm of every feature (1 where the configuration gives none).
-3. `ReadMe`: a `TMacro` that describes the tag and its bins. To see it, open the file in ROOT and call `ReadMe->Print()`.
+3. `ReadMe`: a `TMacro` that describes the configuration that was used. To see it, use `ReadMe->Print()` inside a ROOT session.
 
 ## Filtering
 
