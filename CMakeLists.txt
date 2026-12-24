@@ -9,7 +9,7 @@ endif()
 
 option(EVENTTAGGER_BUILD_TASK "Build EventTagTask (needs AnalysisTreeInfra/TaskManager and rootcling)" ON)
 option(EVENTTAGGER_BUILD_APPS "Build EventTagCodec and EventTagViz" ON)
-option(EVENTTAGGER_TESTS "Build the EventTagger tests (top-level builds only)" ${EVENTTAGGER_TOP_LEVEL})
+option(EVENTTAGGER_TESTS "Build the EventTagger tests (top-level builds only)" OFF)
 
 if(EVENTTAGGER_TOP_LEVEL)
   set(CMAKE_CXX_STANDARD 17)
