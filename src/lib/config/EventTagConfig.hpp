@@ -1,6 +1,7 @@
 /*
  * The YAML config: input tree and file list, output dir, and the list of TagAxis entries
- * (name, event-header branch and field, bin edges given as edges or range + width).
+ * (name, event-header branch and field, bin edges given as edges, range + width or range + bins, and norm,
+ * the number the filter divides the axis's bin differences by; it never affects bins or tags).
  * ReadConfig parses and validates the file into a Config; TagAxis::Bin maps a value to its bin
  * (0 underflow, 1..N, N+1 overflow or NaN). Every later step (input/, codec/, format/, output/) takes a Config.
  */
@@ -19,6 +20,7 @@ constexpr int kMaxBin = static_cast<int>(kAxisBase) - 1;
 struct TagAxis {
   std::string name, branch, field;
   std::vector<double> edges;
+  double norm{1.};
   AnalysisTree::Types type{AnalysisTree::Types::kFloat};
   int field_id{0};
 

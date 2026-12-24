@@ -4,6 +4,7 @@
 #include <array>
 #include <filesystem>
 #include <iomanip>
+#include <memory>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -11,6 +12,7 @@
 
 #include <TDirectory.h>
 #include <TFile.h>
+#include <TList.h>
 #include <TMacro.h>
 #include <TTree.h>
 
@@ -58,6 +60,11 @@ std::vector<std::string> ReadMeLines(const Config& cfg) {
     line << row.back();
     lines.push_back(line.str());
   }
+
+  std::string norms = kNormLine;
+  for (const TagAxis& a : cfg.axes) norms += " " + Show(a.norm);
+  lines.push_back("");
+  lines.push_back(norms);
   return lines;
 }
 
@@ -65,6 +72,25 @@ void WriteReadMe(TDirectory& dir, const Config& cfg) {
   TMacro readme(kReadMe, "how to read evtag");
   for (const std::string& line : ReadMeLines(cfg)) readme.AddLine(line.c_str());
   dir.WriteObject(&readme, kReadMe);
+}
+
+std::vector<double> ReadNorms(const std::string& tag_file) {
+  const std::unique_ptr<TFile> file(TFile::Open(tag_file.c_str(), "READ"));
+  if (!file || file->IsZombie()) throw std::runtime_error("cannot open " + tag_file);
+  const std::unique_ptr<TMacro> readme(file->Get<TMacro>(kReadMe));
+  if (!readme) throw std::runtime_error("no " + std::string(kReadMe) + " in " + tag_file + ": encode again");
+
+  const std::string prefix = kNormLine;
+  const TList* lines = readme->GetListOfLines();
+  const std::string last = lines && lines->Last() ? lines->Last()->GetName() : "";
+  std::vector<double> norms;
+  if (last.rfind(prefix, 0) == 0) {
+    std::istringstream values(last.substr(prefix.size()));
+    for (double norm = 0; values >> norm;) norms.push_back(norm);
+  }
+  if (norms.empty())
+    throw std::runtime_error("no norms in the " + std::string(kReadMe) + " of " + tag_file + ": encode again");
+  return norms;
 }
 
 Long64_t EncodeFile(const std::string& in_path, const Config& cfg, const std::string& out_dir) {
