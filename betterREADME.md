@@ -102,16 +102,6 @@ With `n` features, the bin of feature `k` (counting from 0) is:
 bin_k = ( tag / 100^(n-1-k) ) % 100        (integer division)
 ```
 
-To read a single bin, for example the second of three features (`k = 1`, `n = 3`):
-
-```cpp
-#include "tag/EventTagLayout.hpp"
-
-BinOf(40201, 3, 1);                              // 2: BinOf(tag, n, k)
-Bins(40201, 3);                                  // {4, 2, 1, 0, ...}: all bins at once
-evTree->Draw("evtag", "evtag/100%100 == 2");     // the same bin as a cut in a tag file
-```
-
 ### Configuration
 
 Having an AnalysisTree file (or files), we want to select the features that will be used in our tags and configure them. This is done via a configuration file in `.yaml` format. Here is an example:
@@ -250,7 +240,7 @@ box.Pass(50205);                         // true: every axis within its width
 - **Any bin:** write `--` for an axis in the center. That axis is not cut on and adds nothing to the distance. It works with both the distance and the box.
 - **Box:** give one width per axis instead of a distance. Every axis must be within its width of the center: |bin − center| ≤ width.
   - Give exactly one width per axis, none negative. An `--` axis needs one too, but it is ignored.
-  - Widths are symmetric around the center. A window with no middle bin, like 3..6, needs a cut of your own with `BinOf` (`tag/EventTagLayout.hpp`).
+  - Widths are symmetric around the center. A window with no middle bin, like 3..6, needs a cut of your own, see [Reading a single bin](#reading-a-single-bin).
 
 `Pass` throws an exception for a tag with more axes than the center. `Distance2(tag)` gives the squared distance to the center over the axes that are cut on, for every kind of cut.
 
@@ -259,6 +249,18 @@ To list the passing events of one tag file, `NearEvents` walks it and yields eac
 ```cpp
 NearEvents near("evtag_out/00001.evtag.root", TagFilter("04--03", {1, 0, 0}));
 for (NearEvent e; near.Next(e);) std::cout << e.entry << " " << e.tag << " " << e.distance2 << "\n";
+```
+
+#### Reading a single bin
+
+For a cut of your own, read the bins directly. `n` is the number of axes and `k` the axis:
+
+```cpp
+#include "filter/EventTagFilter.hpp"
+
+BinOf(40201, 3, 1);                              // 2: BinOf(tag, n, k)
+Bins(40201, 3);                                  // {4, 2, 1, 0, ...}: all bins at once
+evTree->Draw("evtag", "evtag/100%100 == 2");     // the same bin as a cut in a tag file
 ```
 
 ### Normalised distance
@@ -403,6 +405,8 @@ This chapter shows how to use EventTagger in your own code, step by step. First 
 | Only a ROOT macro, nothing to compile | [ROOT macro](#root-macro) |
 | Your own task in a project with a `CMakeLists.txt` | [Your own CMake project](#your-own-cmake-project) |
 
+Include `EventTagSelection.hpp` for everything from EventTagger in this README, or `filter/EventTagFilter.hpp` if you don't use `AT::Task`.
+
 In both cases the input files must be tagged already, see [Tagging an event](#tagging-an-event).
 
 ### ROOT macro
@@ -416,10 +420,14 @@ In both cases the input files must be tagged already, see [Tagging an event](#ta
 2. Add these lines at the top of your macro:
 
    ```cpp
+   #include <AnalysisTree/TaskManager.hpp>
+
    #include "EventTagSelection.hpp"
 
    R__LOAD_LIBRARY(libEventTagTask)
    ```
+
+   Keep `TaskManager.hpp` first: with `EventTagSelection.hpp` first, ROOT can fail with `unknown type name 'BranchChannel'`.
 
 Now `TagFilter`, `TagSelection`, `AddTagFriend` and `EventTagTask` work in the macro. A full example is in [Filtering](#filtering).
 
@@ -559,6 +567,7 @@ root -l -b -q run.C
 | `Could not find a package configuration file provided by "EventTagger"` | EventTagger isn't installed, or CMake doesn't know where. Do steps 1 and 4. |
 | `'EventTagSelection.hpp' file not found` while compiling | `EventTagger::Task` isn't linked to the library your task is in. Do step 2. |
 | `'EventTagSelection.hpp' file not found` (or `'AnalysisTree/TaskManager.hpp'`) while running a macro | ROOT doesn't know where EventTagger is. `source evtag_env.sh` in this terminal. |
+| `unknown type name 'BranchChannel'` in a macro | `EventTagSelection.hpp` is included first. Include `<AnalysisTree/TaskManager.hpp>` before it. |
 | `TagSelection: no friend tree 'evTree'` | `AddTagFriend` is missing. Call it after `Init`. |
 | `AddTagFriend: no tag file ...` | This input isn't tagged yet, or the folder is wrong. |
 | `no norm in ..., encode it again` | The tag file was made by an older EventTagger. Encode it again. |
